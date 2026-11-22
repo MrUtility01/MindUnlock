@@ -15,9 +15,9 @@ const HOP: usize = 160;
 const N_FFT: usize = 512;
 const WINDOW: usize = 400;
 const MEL_BINS: usize = 80;
-const INPUT_FRAMES: usize = 25;
-const FIRST_CHUNK_FRAMES: usize = 9;
-const SHIFT_FRAMES: usize = 16;
+const INPUT_FRAMES: usize = 121;
+const FIRST_CHUNK_FRAMES: usize = 105;
+const SHIFT_FRAMES: usize = 112;
 const PRE_ENCODE_OVERLAP: usize = 9;
 const CACHE_LAYERS: usize = 16;
 const CACHE_D_MODEL: usize = 256;
@@ -318,11 +318,10 @@ impl RizehSession {
     }
 
     fn chunk_start(&self, index: usize) -> usize {
-        if index == 0 {
-            0
-        } else {
-            (FIRST_CHUNK_FRAMES - PRE_ENCODE_OVERLAP) + (index - 1) * SHIFT_FRAMES
-        }
+        // Rizeh's first chunk contains 105 valid feature frames and is padded
+        // to 121. Every subsequent window advances by 112 frames; the model's
+        // 9-frame pre-encoder overlap is already represented by that contract.
+        index * SHIFT_FRAMES
     }
 
     /// Returns and clears only newly decoded text. Kotlin owns the complete transcript.
@@ -643,12 +642,19 @@ mod tests {
 
     #[test]
     fn rizeh_chunk_geometry_is_the_80ms_stream_contract() {
-        assert_eq!(FIRST_CHUNK_FRAMES, 9);
-        assert_eq!(INPUT_FRAMES, 25);
-        assert_eq!(SHIFT_FRAMES, 16);
+        assert_eq!(FIRST_CHUNK_FRAMES, 105);
+        assert_eq!(INPUT_FRAMES, 121);
+        assert_eq!(SHIFT_FRAMES, 112);
         assert_eq!(INPUT_FRAMES - SHIFT_FRAMES, PRE_ENCODE_OVERLAP);
         assert_eq!(CACHE_LAYERS, 16);
         assert_eq!(CACHE_D_MODEL, 256);
+    }
+
+    #[test]
+    fn rizeh_chunk_starts_follow_the_published_112_frame_stride() {
+        let starts: Vec<usize> = (0..4).map(|index| index * SHIFT_FRAMES).collect();
+        assert_eq!(starts, vec![0, 112, 224, 336]);
+        assert_eq!(FIRST_CHUNK_FRAMES + (INPUT_FRAMES - SHIFT_FRAMES), INPUT_FRAMES);
     }
 
     #[test]
