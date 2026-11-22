@@ -654,7 +654,8 @@ mod tests {
     fn rizeh_chunk_starts_follow_the_published_112_frame_stride() {
         let starts: Vec<usize> = (0..4).map(|index| index * SHIFT_FRAMES).collect();
         assert_eq!(starts, vec![0, 112, 224, 336]);
-        assert_eq!(FIRST_CHUNK_FRAMES + (INPUT_FRAMES - SHIFT_FRAMES), INPUT_FRAMES);
+        assert_eq!(INPUT_FRAMES - SHIFT_FRAMES, PRE_ENCODE_OVERLAP);
+        assert!(FIRST_CHUNK_FRAMES < INPUT_FRAMES);
     }
 
     #[test]
