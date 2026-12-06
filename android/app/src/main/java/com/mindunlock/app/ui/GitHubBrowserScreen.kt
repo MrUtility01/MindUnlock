@@ -89,7 +89,6 @@ fun GitHubBrowserScreen() {
             load("")
             refreshBranches()
         }) }
-        item { SpeechMirrorSettingsCard() }
         item { key(settingsVersion) { GitHubContentSyncCard() } }
         item {
             Text("شاخه فعال: ${GitHubRepositorySettingsStore.read(context).branch}", fontWeight = FontWeight.SemiBold)
