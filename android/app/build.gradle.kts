@@ -14,8 +14,8 @@ android {
         applicationId = "com.mindunlock.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 49
-        versionName = "0.6.34"
+        versionCode = 50
+        versionName = "0.6.35"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // GitHub App Client ID is a public identifier, not a credential or secret.
         buildConfigField("String", "GITHUB_APP_CLIENT_ID", "\"Iv23li8i213BD0rRdrpI\"")
@@ -36,13 +36,11 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
     buildFeatures { compose = true; buildConfig = true }
     packaging {
-        resources.excludes += "sherpa-onnx/native/**"
          resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
 dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
-    implementation("com.github.k2-fsa:sherpa-onnx:v1.13.8") { exclude(group = "com.github.k2-fsa.sherpa-onnx", module = "sherpa-onnx-jvm") }
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)

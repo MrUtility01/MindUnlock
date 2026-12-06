@@ -103,7 +103,6 @@ fun MindDumpScreen(userDatabase: UserDatabase) {
             minLines = 3,
             maxLines = 6
         )
-        PersianVoiceInputButton { spoken -> draft = listOf(draft, spoken).filter { it.isNotBlank() }.joinToString("\n") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         }
         Text("نوع ورودی", style = MaterialTheme.typography.labelLarge)

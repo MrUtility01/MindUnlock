@@ -17,6 +17,9 @@ interface ChapterDao {
     @Query("SELECT * FROM chapters ORDER BY orderIndex ASC, title COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<ChapterEntity>>
 
+    @Query("SELECT id FROM chapters WHERE id LIKE 'roadmap-path-%' AND itemCount > 0 ORDER BY orderIndex")
+    fun observeAvailableRoadmapIds(): Flow<List<String>>
+
     @Query("SELECT * FROM chapters ORDER BY orderIndex ASC, title COLLATE NOCASE ASC")
     suspend fun getAll(): List<ChapterEntity>
 

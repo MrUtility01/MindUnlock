@@ -225,7 +225,6 @@ fun KnowledgeArchiveScreen(db: AppDatabase, onOpenItem: (String) -> Unit) {
             label = { Text("جست‌وجو در عنوان، خلاصه و متن مطالب") },
             singleLine = true
         )
-        PersianVoiceInputButton(compact = true) { spoken -> query = listOf(query, spoken).filter { it.isNotBlank() }.joinToString(" ") }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             kindOptions.forEach { option ->
                 FilterChip(selected = kind == option, onClick = { kind = option }, label = { Text(option) })
@@ -545,7 +544,6 @@ fun DashboardScreen(
                     Text("انرژی بعد از جلسه: ${feedbackEnergyAfter} از ۵")
                     Slider(value = feedbackEnergyAfter.toFloat(), onValueChange = { feedbackEnergyAfter = it.roundToInt().coerceIn(1, 5) }, valueRange = 1f..5f, steps = 3)
                     OutlinedTextField(value = feedbackNote, onValueChange = { if (it.length <= 2000) feedbackNote = it }, label = { Text("یادداشت اختیاری") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                    PersianVoiceInputButton { spoken -> feedbackNote = listOf(feedbackNote, spoken).filter { it.isNotBlank() }.joinToString("\n").take(2000) }
                     Button(
                         onClick = {
                             if (!isSavingFeedback) {
@@ -655,7 +653,6 @@ fun SubjectListScreen(db: AppDatabase, onSubjectClick: (String) -> Unit) {
         .filter { it.key.contains(query, true) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجوی موضوع") }, singleLine = true)
-        PersianVoiceInputButton(compact = true) { spoken -> query = listOf(query, spoken).filter { it.isNotBlank() }.joinToString(" ") }
         Text("${subjects.size} موضوع · ${chapters.size} فصل · ${allItemsCount} مطلب", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(subjects, key = { it.key }) { entry ->
@@ -693,7 +690,6 @@ fun ChapterListScreen(db: AppDatabase, subject: String, onChapterClick: (String)
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(subject, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در فصل‌ها") }, singleLine = true)
-        PersianVoiceInputButton(compact = true) { spoken -> query = listOf(query, spoken).filter { it.isNotBlank() }.joinToString(" ") }
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(filtered, key = { it.id }) { chapter ->
                 val originalGrowthGroup = chapter.groupName
@@ -787,7 +783,6 @@ fun ChapterContentScreen(db: AppDatabase, chapterId: String, onItemClick: (Strin
         if (!chapter?.description.isNullOrBlank()) Text(chapter?.description.orEmpty(), style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در مطالب") }, singleLine = true)
-        PersianVoiceInputButton(compact = true) { spoken -> query = listOf(query, spoken).filter { it.isNotBlank() }.joinToString(" ") }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             kindOptions.forEach { option -> FilterChip(selected = kind == option, onClick = { kind = option }, label = { Text(option) }) }
         }
@@ -1039,7 +1034,7 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
     }
     if (noteDialog) {
         AlertDialog(onDismissRequest = { noteDialog = false }, title = { Text("یادداشت برای این مطلب") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(noteText, { noteText = it }, label = { Text("متن یادداشت") }, minLines = 3); PersianVoiceInputButton { spoken -> noteText = listOf(noteText, spoken).filter { it.isNotBlank() }.joinToString("\n") } } },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(noteText, { noteText = it }, label = { Text("متن یادداشت") }, minLines = 3) } },
             confirmButton = { TextButton(onClick = {
                 if (noteText.isNotBlank()) scope.launch { userDb.noteDao().upsert(NoteEntity(itemUid = current.uid, chapterId = current.chapterId, title = current.title ?: "یادداشت", body = noteText.trim())) }
                 noteText = ""; noteDialog = false
@@ -1167,13 +1162,6 @@ private fun LabScenarioReaderPanel(
                         minLines = 2,
                         maxLines = 5
                     )
-                    PersianVoiceInputButton { spoken ->
-                        val updatedAnswer = listOf(answerDrafts[index] ?: answerValues[index].orEmpty(), spoken)
-                            .filter { it.isNotBlank() }.joinToString("\n")
-                        answerDrafts = answerDrafts + (index to updatedAnswer)
-                        answerSaveErrors = answerSaveErrors - index
-                        saveLabAnswer(index, updatedAnswer)
-                    }
                     if (index in answerSaveErrors) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1567,7 +1555,6 @@ fun NotesScreen(userDb: UserDatabase) {
             modifier = Modifier.fillMaxWidth()
         ) { Icon(Icons.Default.Download, null); Text("خروجی همه یادداشت‌ها") }
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در یادداشت‌ها") }, singleLine = true)
-        PersianVoiceInputButton(compact = true) { spoken -> query = listOf(query, spoken).filter { it.isNotBlank() }.joinToString(" ") }
         if (exportMessage.isNotBlank()) Text(exportMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
             if (visible.isEmpty()) {
@@ -1619,9 +1606,7 @@ fun NotesScreen(userDb: UserDatabase) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text("عنوان") }, singleLine = true)
-                PersianVoiceInputButton { spoken -> title = listOf(title, spoken).filter { it.isNotBlank() }.joinToString(" ") }
                 OutlinedTextField(body, { body = it }, label = { Text("متن") }, minLines = 4)
-                PersianVoiceInputButton { spoken -> body = listOf(body, spoken).filter { it.isNotBlank() }.joinToString("\n") }
             }
         },
         confirmButton = {
@@ -1672,7 +1657,6 @@ fun LabsScreen(db: AppDatabase, userDb: UserDatabase, onOpenItem: (String) -> Un
             MetricCard("پروژه‌ها", projectTasks.size.toString(), Modifier.weight(1f))
         }
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجوی سناریو، دستور یا موضوع") }, singleLine = true)
-        PersianVoiceInputButton(compact = true) { spoken -> query = listOf(query, spoken).filter { it.isNotBlank() }.joinToString(" ") }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("همه", "آزمایشگاه", "تمرین", "دستور", "مثال", "پروژه").forEach { label ->
                 FilterChip(selected = selected == label, onClick = { selected = label }, label = { Text(label) })
@@ -1857,9 +1841,7 @@ fun PlannerScreen(userDb: UserDatabase) {
             }
         }
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("عنوان") }, singleLine = true)
-        PersianVoiceInputButton { spoken -> title = listOf(title, spoken).filter { it.isNotBlank() }.joinToString(" ") }
         OutlinedTextField(details, { details = it }, Modifier.fillMaxWidth(), label = { Text("توضیحات") }, minLines = 2)
-        PersianVoiceInputButton { spoken -> details = listOf(details, spoken).filter { it.isNotBlank() }.joinToString("\n") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = type == "task", onClick = { type = "task" }, label = { Text("کار مطالعاتی") })
             FilterChip(selected = type == "project", onClick = { type = "project" }, label = { Text("پروژه") })
@@ -2398,7 +2380,6 @@ fun ProgressScreen(db: AppDatabase, userDb: UserDatabase) {
                     Text("انرژی پس از جلسه: ${feedbackEnergyAfter}/۵")
                     Slider(value = feedbackEnergyAfter.toFloat(), onValueChange = { feedbackEnergyAfter = it.roundToInt() }, valueRange = 1f..5f, steps = 3)
                     OutlinedTextField(value = feedbackNote, onValueChange = { if (it.length <= 2000) feedbackNote = it }, label = { Text("یادداشت اختیاری") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                    PersianVoiceInputButton { spoken -> feedbackNote = listOf(feedbackNote, spoken).filter { it.isNotBlank() }.joinToString("\n").take(2000) }
                 }
             },
             confirmButton = {
@@ -2447,7 +2428,6 @@ fun BookmarksScreen(db: AppDatabase, userDb: UserDatabase, onOpenItem: (String) 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("نشانک‌ها · " + bookmarks.size, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در نشانک‌ها") }, singleLine = true)
-        PersianVoiceInputButton(compact = true) { spoken -> query = listOf(query, spoken).filter { it.isNotBlank() }.joinToString(" ") }
         if (bookmarkMessage.isNotBlank()) {
             Text(bookmarkMessage, style = MaterialTheme.typography.bodySmall, color = if (bookmarkMessage.startsWith("حذف نشانک ناموفق")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
         }
@@ -2531,21 +2511,8 @@ fun SettingsScreen(
     var passwordMessage by remember { mutableStateOf("") }
     var settingsMessage by remember { mutableStateOf("") }
     var showResetDialog by remember { mutableStateOf(false) }
-    var hfMirrorAddresses by remember {
-        mutableStateOf(
-            preferences.getString(SpeechDownloadMirrors.PREF_HF_MIRRORS, null)
-                ?.takeIf { it.isNotBlank() }
-                ?: SpeechDownloadMirrors.defaultEditableText(SpeechMirrorSource.HUGGING_FACE)
-        )
-    }
-    var mirrorSettingsMessage by remember { mutableStateOf("") }
-    var asrModelPresent by remember { mutableStateOf(OfflinePersianSpeech.isInstalled(context)) }
-    var asrDownloading by remember { mutableStateOf(false) }
-    var asrDownloadProgress by remember { mutableIntStateOf(0) }
-    var asrDownloadMessage by remember { mutableStateOf("") }
     var diagnosticsRunning by remember { mutableStateOf(false) }
     var diagnosticsReport by remember { mutableStateOf("") }
-    var showDeleteAsrDialog by remember { mutableStateOf(false) }
     var showDeletePersonalDataDialog by remember { mutableStateOf(false) }
     var deletingPersonalData by remember { mutableStateOf(false) }
     val settingsScope = rememberCoroutineScope()
@@ -2583,18 +2550,9 @@ fun SettingsScreen(
                         val removed = probe.delete()
                         readable && removed
                     }.getOrDefault(false)
-                    val microphonePermission = androidx.core.content.ContextCompat.checkSelfPermission(
-                        context, android.Manifest.permission.RECORD_AUDIO
-                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                    val audioBuffer = android.media.AudioRecord.getMinBufferSize(
-                        16_000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT
-                    )
                     buildList {
                         add("پایگاه‌داده محلی: " + if (databaseOk) "سالم" else "خطا در اجرای Query")
                         add("ذخیره‌سازی خصوصی: " + if (storageOk) "خواندن/نوشتن موفق" else "خطا در خواندن یا نوشتن")
-                        add("میکروفون: " + if (microphonePermission) "مجوز صادر شده" else "مجوز صادر نشده")
-                        add("سازگاری ضبط ۱۶ کیلوهرتز: " + if (audioBuffer > 0) "پشتیبانی می‌شود" else "در این دستگاه پشتیبانی نشد")
-                        add("مدل تشخیص گفتار آفلاین: " + if (OfflinePersianSpeech.isInstalled(context)) "نصب و فایل‌های اصلی موجود" else "نصب نشده یا ناقص")
                         add("گزارش کرش قبلی: " + if (CrashDiagnostics.readLastReport(context).isBlank()) "گزارشی ثبت نشده" else "گزارش موجود است")
                         add("نسخه: $appVersion · Android ${android.os.Build.VERSION.RELEASE} · API ${android.os.Build.VERSION.SDK_INT}")
                     }
@@ -2613,57 +2571,8 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("مرکز تنظیمات MindUnlock", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("تنظیمات ظاهری، مطالعه، تایپ صوتی فارسی، امنیت، فضای ذخیره‌سازی و اتصال را از این بخش مدیریت کن.", style = MaterialTheme.typography.bodyMedium)
+        Text("تنظیمات ظاهری، مطالعه، امنیت، فضای ذخیره‌سازی و اتصال را از این بخش مدیریت کن.", style = MaterialTheme.typography.bodyMedium)
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("میرورهای دانلود مدل تشخیص گفتار", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "هر خط یک میرور و به ترتیب اولویت است. فهرست‌های پیش‌فرض آماده‌اند؛ می‌توانی میرور داخلی خودت را به ابتدای فهرست اضافه کنی، ترتیب را عوض کنی یا هر نشانی را ویرایش و حذف کنی. سرور اصلی همیشه آخرین مسیر جایگزین است.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    "پیش‌فرض‌های قابل ویرایش: Hugging Face: hf-mirror.com و beta.hf-mirror.com. میرور ایرانی عمومیِ تأییدشده‌ای برای همین فایل‌های مدل در اختیار ندارم؛ نشانی سرور داخلی را می‌توانی در ابتدای فهرست قرار بدهی.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = hfMirrorAddresses,
-                    onValueChange = { hfMirrorAddresses = it.take(3000) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("میرورهای Hugging Face · تشخیص گفتار") },
-                    minLines = 2,
-                    maxLines = 5
-                )
-                Text(
-                    "می‌توانی نشانی پایه مانند https://mirror.example.ir یا الگوی پراکسی دارای {url} / {encodedUrl} وارد کنی. فقط HTTPS پذیرفته می‌شود. برای استفاده از میرور ایرانی، نشانی سرویس داخلی خودت را اینجا وارد کن.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedButton(
-                    onClick = {
-                        hfMirrorAddresses = SpeechDownloadMirrors.defaultEditableText(SpeechMirrorSource.HUGGING_FACE)
-                        preferences.edit()
-                            .putString(SpeechDownloadMirrors.PREF_HF_MIRRORS, hfMirrorAddresses)
-                            .apply()
-                        mirrorSettingsMessage = "میرورهای پیش‌فرض بازنشانی و ذخیره شدند."
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("بازنشانی میرورها به پیش‌فرض") }
-                Button(
-                    onClick = {
-                        preferences.edit()
-                            .putString(SpeechDownloadMirrors.PREF_HF_MIRRORS, hfMirrorAddresses.trim())
-                            .apply()
-                        mirrorSettingsMessage = "ترتیب میرورها ذخیره شد؛ دانلودهای بعدی از همین ترتیب استفاده می‌کنند."
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("ذخیره ترتیب میرورها") }
-                if (mirrorSettingsMessage.isNotBlank()) {
-                    Text(mirrorSettingsMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2727,72 +2636,6 @@ fun SettingsScreen(
         }
 
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("تشخیص گفتار فارسی آفلاین", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    if (asrModelPresent) "مدل Shenava روی همین گوشی نصب است؛ تبدیل گفتار بدون اینترنت و بدون ارسال صدا انجام می‌شود."
-                    else "مدل فارسی هنوز نصب نشده است. می‌توانی همین‌جا آن را دانلود و اعتبارسنجی کنی؛ پس از نصب، تایپ صوتی آفلاین می‌شود.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Text("موتور: sherpa-onnx · مدل فارسی Shenava Rizeh · مجوز Apache 2.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (asrModelPresent) {
-                    Text(
-                        "فضای اشغال‌شده توسط مدل: " + String.format(java.util.Locale.US, "%.1f", OfflinePersianSpeech.modelSizeBytes(context) / (1024.0 * 1024.0)) + " MB",
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                    OutlinedButton(onClick = { showDeleteAsrDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Delete, contentDescription = null)
-                        Text("حذف مدل تشخیص گفتار و آزادسازی فضا")
-                    }
-                } else {
-                    Button(
-                        enabled = !asrDownloading,
-                        onClick = {
-                            settingsScope.launch {
-                                asrDownloading = true
-                                asrDownloadProgress = 0
-                                asrDownloadMessage = "آماده‌سازی دانلود مدل تشخیص گفتار…"
-                                try {
-                                    OfflinePersianSpeech.downloadModel(context) { percent ->
-                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                            asrDownloadProgress = percent
-                                            asrDownloadMessage = "دریافت و بررسی مدل: $percent٪"
-                                        }
-                                    }
-                                    asrModelPresent = OfflinePersianSpeech.isInstalled(context)
-                                    asrDownloadMessage = if (asrModelPresent) "مدل تشخیص گفتار با موفقیت نصب و بررسی شد." else "فایل‌های مدل ناقص هستند."
-                                    storageBytes = privateDataSize()
-                                } catch (error: Exception) {
-                                    asrDownloadMessage = "دانلود یا نصب مدل ناموفق بود: ${error.message ?: error.javaClass.simpleName}"
-                                } finally {
-                                    asrDownloading = false
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (asrDownloading) "در حال دریافت مدل…" else "دانلود و نصب مدل تایپ صوتی") }
-                    if (asrDownloading) LinearProgressIndicator(progress = asrDownloadProgress / 100f, modifier = Modifier.fillMaxWidth())
-                }
-                if (asrDownloadMessage.isNotBlank()) Text(asrDownloadMessage, color = if (asrDownloadMessage.contains("ناموفق") || asrDownloadMessage.contains("ناقص")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        if (showDeleteAsrDialog) {
-            AlertDialog(
-                onDismissRequest = { showDeleteAsrDialog = false },
-                title = { Text("حذف مدل گفتار فارسی؟") },
-                text = { Text("فایل مدل حدود ۱۱۷ مگابایت است. با حذف آن، تشخیص گفتار آفلاین تا دریافت دوباره مدل غیرفعال می‌شود؛ نوشته‌ها و داده‌های برنامه دست‌نخورده می‌مانند.") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        OfflinePersianSpeech.deleteModel(context)
-                        asrModelPresent = OfflinePersianSpeech.isInstalled(context)
-                        storageBytes = privateDataSize()
-                        showDeleteAsrDialog = false
-                    }) { Text("حذف مدل") }
-                },
-                dismissButton = { TextButton(onClick = { showDeleteAsrDialog = false }) { Text("انصراف") } }
-            )
-        }
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2895,7 +2738,7 @@ fun SettingsScreen(
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("آزمون سلامت اجزای برنامه", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("این آزمون، پایگاه‌داده، ذخیره‌سازی، مجوز و توانایی ضبط، وضعیت فایل مدل‌های صوتی و گزارش کرش را بررسی می‌کند. صدایی ضبط یا به سرور ارسال نمی‌شود.", style = MaterialTheme.typography.bodySmall)
+                Text("این آزمون پایگاه‌داده، ذخیره‌سازی و گزارش کرش را بررسی می‌کند.", style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { runHealthCheck() }, enabled = !diagnosticsRunning, modifier = Modifier.fillMaxWidth()) {
                     Text(if (diagnosticsRunning) "در حال بررسی اجزا…" else "اجرای بررسی سلامت")
                 }
@@ -3008,7 +2851,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
             title = { Text("بازنشانی همه تنظیمات؟") },
-            text = { Text("قالب، اندازه متن، فاصله خطوط، حاشیه مطالعه و روشن‌ماندن صفحه به حالت پیش‌فرض بازمی‌گردند. رمز قفل، یادداشت‌ها، نشانک‌ها، پیشرفت و فایل‌های صوتی حذف نمی‌شوند.") },
+            text = { Text("قالب، اندازه متن، فاصله خطوط، حاشیه مطالعه و روشن‌ماندن صفحه به حالت پیش‌فرض بازمی‌گردند. رمز قفل، یادداشت‌ها، نشانک‌ها، پیشرفت حذف نمی‌شوند.") },
             confirmButton = {
                 Button(onClick = {
                     onThemeChange("dark")
@@ -3044,6 +2887,7 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
     var username by rememberSaveable { mutableStateOf("admin") }
     var password by rememberSaveable { mutableStateOf("") }
     var manifest by remember { mutableStateOf<List<ManifestChapter>>(emptyList()) }
+    var manifestPage by remember { mutableIntStateOf(0) }
     val selected = remember { mutableStateListOf<String>() }
     var busy by remember { mutableStateOf(false) }
     var syncJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -3082,7 +2926,7 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
             }
         }
         Button(enabled = !busy && host.isNotBlank() && ((port.toIntOrNull() ?: 0) in 1..65535), onClick = {
-            busy = true; message = "در حال اتصال و دریافت فهرست فصل‌ها…"; manifest = emptyList(); selected.clear()
+            busy = true; message = "در حال اتصال و دریافت فهرست فصل‌ها…"; manifest = emptyList(); manifestPage = 0; selected.clear()
             scope.launch {
                 runCatching { repository.fetchManifest(host, port.toIntOrNull() ?: 82, username, password) }
                     .onSuccess { data -> manifest = data; selected.addAll(data.map { it.id }); message = "${data.size} فصل پیدا شد؛ فصل‌های موردنیاز را تیک بزن و دانلود کن." }
@@ -3096,7 +2940,12 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
                 Text("انتخاب فصل‌ها (${selected.size}/${manifest.size})", fontWeight = FontWeight.Bold)
                 TextButton(onClick = { if (selected.size == manifest.size) selected.clear() else { selected.clear(); selected.addAll(manifest.map { it.id }) } }) { Text(if (selected.size == manifest.size) "لغو همه" else "انتخاب همه") }
             }
-            manifest.forEach { ch ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(enabled = manifestPage > 0, onClick = { manifestPage-- }) { Text("قبلی") }
+                Text("صفحه ${manifestPage+1} از ${(manifest.size+39)/40}")
+                TextButton(enabled = (manifestPage+1)*40 < manifest.size, onClick = { manifestPage++ }) { Text("بعدی") }
+            }
+            manifest.drop(manifestPage*40).take(40).forEach { ch ->
                 Card {
                     Row(Modifier.fillMaxWidth().clickable {
                         if (selected.contains(ch.id)) selected.remove(ch.id) else selected.add(ch.id)

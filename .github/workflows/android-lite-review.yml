@@ -1,0 +1,23 @@
+name: Build Android Lite review candidate
+on:
+  push:
+    branches: [review/mobile-lite-no-tts]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: bash android/ci/build_review_candidate.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mindunlock-lite-review-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

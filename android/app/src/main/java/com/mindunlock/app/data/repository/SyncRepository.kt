@@ -8,6 +8,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mindunlock.app.DownloadAuditLog
+import com.mindunlock.app.RoadmapCatalog
 import com.mindunlock.app.data.local.AppDatabase
 import com.mindunlock.app.data.local.ChapterEntity
 import com.mindunlock.app.data.local.ContentItemEntity
@@ -134,12 +135,17 @@ class SyncRepository(context: Context) {
     ): List<ManifestChapter> = withContext(Dispatchers.IO) {
         val base = baseUrl(host, port)
         ensureAuthenticated(base, username, password)
-        val root = getJson("$base/api/sync/manifest").asJsonObject
+        val localCatalog = RoadmapCatalog.load(appContext)
+        val remoteCatalog = getJson("$base/api/sync/roadmap/catalog").asJsonObject
+        RoadmapCatalog.requireMatches(localCatalog, remoteCatalog)
+        val root = getJson("$base/api/sync/manifest?roadmap_only=true").asJsonObject
         val chapters = root.getAsJsonArray("chapters") ?: JsonArray()
+        val validChapterIds = localCatalog.map { it.chapterId }.toHashSet()
         val result = chapters.mapNotNull { element ->
             if (!element.isJsonObject) return@mapNotNull null
             val obj = element.asJsonObject
             val id = string(obj, "id") ?: return@mapNotNull null
+            require(id in validChapterIds) { "فصل خارج از دانشنامه اصلی دریافت شد." }
             ManifestChapter(
                 id = id,
                 title = string(obj, "title") ?: id,
@@ -170,7 +176,7 @@ class SyncRepository(context: Context) {
         var downloaded = 0
         var skipped = 0
         val failures = mutableListOf<String>()
-        val mediaManifest = if (allMedia) runCatching { getJson("$base/api/sync/manifest").asJsonObject.getAsJsonArray("media_files") }.getOrNull() else null
+        val mediaManifest = if (allMedia) runCatching { getJson("$base/api/sync/manifest?roadmap_only=true").asJsonObject.getAsJsonArray("media_files") }.getOrNull() else null
         selected.forEachIndexed { index, chapter ->
             currentCoroutineContext().ensureActive()
             withContext(Dispatchers.Main) { onProgress(index + 1, selected.size, chapter.title) }
@@ -363,7 +369,15 @@ class SyncRepository(context: Context) {
             val builder = Request.Builder().url(url).header("Accept", "application/json")
             if (body == null) builder.get() else builder.post(body)
             client.newCall(builder.build()).execute().use { response ->
-                val text = response.body?.string().orEmpty()
+                val text = response.body?.source()?.let { source ->
+                    val buffer = okio.Buffer()
+                    while (true) {
+                        val count = source.read(buffer, 8192L)
+                        if (count < 0L) break
+                        require(buffer.size <= 8L * 1024L * 1024L) { "پاسخ بیش از حد بزرگ است؛ محتوا باید صفحه‌بندی شود." }
+                    }
+                    buffer.readUtf8()
+                }.orEmpty()
                 if (!response.isSuccessful) {
                     DownloadAuditLog.record(appContext, "SYNC_HTTP", "failure method=$method target=$target http=${response.code}")
                     failureLogged = true
