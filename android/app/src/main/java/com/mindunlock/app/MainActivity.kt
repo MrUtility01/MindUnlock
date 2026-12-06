@@ -96,7 +96,6 @@ import com.mindunlock.app.ui.theme.MindUnlockTheme
 import com.mindunlock.app.ui.GitHubBrowserScreen
 
 class MainActivity : ComponentActivity() {
-    private lateinit var speech: PersianSpeech
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,7 +111,6 @@ class MainActivity : ComponentActivity() {
         try {
             CrashDiagnostics.setCurrentScreen("MainActivity: preparing dependencies")
             enableEdgeToEdge()
-            speech = PersianSpeech(this)
 
             val app = application as MindUnlockApp
             val repository = app.repository
@@ -230,7 +228,6 @@ class MainActivity : ComponentActivity() {
                             MindUnlockRoot(
                                 repository = repository,
                                 userDatabase = userDatabase,
-                                speech = speech,
                                 initialTheme = theme,
                                 onThemeChange = { theme = it; preferences.edit().putString("theme", it).apply() },
                                 onFontScaleChange = { fontScale = it; preferences.edit().putFloat("font_scale", it).apply() },
@@ -258,13 +255,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        if (::speech.isInitialized) speech.stop(showStatus = false)
         CrashDiagnostics.markLaunchBackgrounded(this)
         super.onPause()
     }
 
     override fun onDestroy() {
-        if (::speech.isInitialized) speech.close()
         super.onDestroy()
     }
 }
@@ -274,7 +269,6 @@ class MainActivity : ComponentActivity() {
 private fun MindUnlockRoot(
     repository: SyncRepository,
     userDatabase: UserDatabase,
-    speech: PersianSpeech,
     initialTheme: String,
     onThemeChange: (String) -> Unit,
     onFontScaleChange: (Float) -> Unit,
@@ -350,16 +344,6 @@ private fun MindUnlockRoot(
                             Icon(Icons.Default.MoreHoriz, contentDescription = "منوی ابزارها")
                         }
                         DropdownMenu(expanded = showTopMenu, onDismissRequest = { showTopMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("خواندن عنوان صفحه") },
-                                leadingIcon = { Icon(Icons.Default.VolumeUp, contentDescription = null) },
-                                onClick = { showTopMenu = false; speech.speak("صفحه $title") }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("توقف صدا") },
-                                leadingIcon = { Icon(Icons.Default.Stop, contentDescription = null) },
-                                onClick = { showTopMenu = false; speech.stop() }
-                            )
                             if (screen == "home") DropdownMenuItem(
                                 text = { Text("اتصال به ویندوز") },
                                 leadingIcon = { Icon(Icons.Default.CloudDownload, contentDescription = null) },
@@ -428,7 +412,7 @@ private fun MindUnlockRoot(
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             androidx.compose.runtime.SideEffect { CrashDiagnostics.setCurrentScreen("screen=" + screen + "; item=" + selectedItem) }
         when (screen) {
-                "home" -> DashboardScreen(repository.database, userDatabase, speech, onNavigate = { screen = it }, onContinue = { target ->
+                "home" -> DashboardScreen(repository.database, userDatabase, onNavigate = { screen = it }, onContinue = { target ->
                     when {
                         target.startsWith("item:") -> {
                             val itemUid = target.removePrefix("item:")
@@ -452,23 +436,23 @@ private fun MindUnlockRoot(
                 "courses" -> SubjectListScreen(repository.database, onSubjectClick = { subject -> selectedSubject = subject; screen = "subject" })
                 "subject" -> ChapterListScreen(repository.database, selectedSubject, onChapterClick = { id -> selectedChapter = id; screen = "chapter" })
                 "chapter" -> ChapterContentScreen(repository.database, selectedChapter, onItemClick = { uid -> selectedItem = uid; previousScreen = "chapter"; screen = "reader" })
-                "archive" -> KnowledgeArchiveScreen(repository.database, speech, onOpenItem = { uid -> selectedItem = uid; previousScreen = "archive"; screen = "reader" })
+                "archive" -> KnowledgeArchiveScreen(repository.database, onOpenItem = { uid -> selectedItem = uid; previousScreen = "archive"; screen = "reader" })
                 "mindmap" -> MindMapScreen(userDatabase)
-                "reader" -> ReaderScreen(repository.database, userDatabase, selectedItem, speech, preferences)
-                "flashcards" -> FlashcardsScreen(repository.database, userDatabase, speech, preferences, reviewOnly = false)
-                "review" -> FlashcardsScreen(repository.database, userDatabase, speech, preferences, reviewOnly = true)
-                "notes" -> NotesScreen(userDatabase, speech)
-                "inbox" -> MindDumpScreen(userDatabase, speech)
-                "journal" -> JournalScreen(userDatabase, speech)
-                "later" -> LaterTopicsScreen(userDatabase, speech)
-                "quiz" -> QuizScreen(repository.database, userDatabase, speech, examMode = false)
-                "exam" -> QuizScreen(repository.database, userDatabase, speech, examMode = true)
-                "labs" -> LabsScreen(repository.database, userDatabase, speech, onOpenItem = { uid -> selectedItem = uid; previousScreen = "labs"; screen = "reader" })
-                "planner" -> PlannerScreen(userDatabase, speech)
-                "progress" -> ProgressScreen(repository.database, userDatabase, speech)
+                "reader" -> ReaderScreen(repository.database, userDatabase, selectedItem, preferences)
+                "flashcards" -> FlashcardsScreen(repository.database, userDatabase, preferences, reviewOnly = false)
+                "review" -> FlashcardsScreen(repository.database, userDatabase, preferences, reviewOnly = true)
+                "notes" -> NotesScreen(userDatabase)
+                "inbox" -> MindDumpScreen(userDatabase)
+                "journal" -> JournalScreen(userDatabase)
+                "later" -> LaterTopicsScreen(userDatabase)
+                "quiz" -> QuizScreen(repository.database, userDatabase, examMode = false)
+                "exam" -> QuizScreen(repository.database, userDatabase, examMode = true)
+                "labs" -> LabsScreen(repository.database, userDatabase, onOpenItem = { uid -> selectedItem = uid; previousScreen = "labs"; screen = "reader" })
+                "planner" -> PlannerScreen(userDatabase)
+                "progress" -> ProgressScreen(repository.database, userDatabase)
                 "backup" -> BackupRestoreScreen(userDatabase)
-                "bookmarks" -> BookmarksScreen(repository.database, userDatabase, speech, onOpenItem = { uid -> selectedItem = uid; previousScreen = "bookmarks"; screen = "reader" })
-                "settings" -> SettingsScreen(speech, userDatabase, preferences, initialTheme, onThemeChange, onFontScaleChange, onLockApp, { screen = "sync" })
+                "bookmarks" -> BookmarksScreen(repository.database, userDatabase, onOpenItem = { uid -> selectedItem = uid; previousScreen = "bookmarks"; screen = "reader" })
+                "settings" -> SettingsScreen(userDatabase, preferences, initialTheme, onThemeChange, onFontScaleChange, onLockApp, { screen = "sync" })
                 "about" -> AboutScreen()
                 "profile" -> LearningProfileScreen(preferences, userDatabase)
                 "learning" -> LearningEngineScreen(repository.database, userDatabase, preferences, onOpenChapter = { id -> selectedChapter = id; screen = "chapter" }, onNavigate = { screen = it })

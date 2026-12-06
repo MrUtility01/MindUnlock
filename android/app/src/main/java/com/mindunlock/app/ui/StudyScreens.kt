@@ -113,7 +113,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import com.mindunlock.app.JalaliDate
-import com.mindunlock.app.PersianSpeech
 import com.mindunlock.app.StudyReminderReceiver
 import com.mindunlock.app.data.local.AppDatabase
 import com.mindunlock.app.data.local.UserDatabase
@@ -171,7 +170,7 @@ fun ActionTile(label: String, destination: String, onNavigate: (String) -> Unit,
 }
 
 @Composable
-fun KnowledgeArchiveScreen(db: AppDatabase, speech: PersianSpeech, onOpenItem: (String) -> Unit) {
+fun KnowledgeArchiveScreen(db: AppDatabase, onOpenItem: (String) -> Unit) {
     val chapters by db.chapterDao().observeAll().collectAsState(initial = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf("همه") }
@@ -251,7 +250,6 @@ fun KnowledgeArchiveScreen(db: AppDatabase, speech: PersianSpeech, onOpenItem: (
                 Card(onClick = { onOpenItem(item.uid) }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(item.title ?: "بدون عنوان", fontWeight = FontWeight.SemiBold)
-                        OutlinedButton(onClick = { speech.speak(cleanHtml(listOfNotNull(item.title, item.summary).joinToString(". "))) }, enabled = !speech.loading.value) { Text("خواندن خلاصه") }
                         Text("${kindLabel(item.type)} · $chapterTitle", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         if (!item.summary.isNullOrBlank()) {
                             Text(cleanHtml(item.summary), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
@@ -291,7 +289,6 @@ fun KnowledgeArchiveScreen(db: AppDatabase, speech: PersianSpeech, onOpenItem: (
 fun DashboardScreen(
     db: AppDatabase,
     userDb: UserDatabase,
-    speech: PersianSpeech,
     onNavigate: (String) -> Unit,
     onContinue: (String) -> Unit
 ) {
@@ -871,7 +868,7 @@ private fun ContentItemCard(item: ContentItemEntity, onClick: () -> Unit) {
 }
 
 @Composable
-fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, speech: PersianSpeech, preferences: android.content.SharedPreferences) {
+fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, preferences: android.content.SharedPreferences) {
     val keepAwakeContext = androidx.compose.ui.platform.LocalContext.current
     val keepAwakeActivity = androidx.compose.runtime.remember(keepAwakeContext) {
         var node: android.content.Context? = keepAwakeContext
@@ -967,7 +964,7 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, speech:
         if (!current.summary.isNullOrBlank()) Text(cleanHtml(current.summary), style = MaterialTheme.typography.titleSmall)
         localImages.distinctBy { it.localPath }.forEach { cached -> SafeLocalCachedImage(cached.localPath) }
         if (labDetails.hasStructuredDetails) {
-            LabScenarioReaderPanel(item = current, details = labDetails, userDb = userDb, speech = speech, preferences = preferences)
+            LabScenarioReaderPanel(item = current, details = labDetails, userDb = userDb, preferences = preferences)
         }
         if (!current.content.isNullOrBlank()) {
                 GrowthMarkdownContent(
@@ -1024,13 +1021,6 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, speech:
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = {
-                val text = "${current.title}. $bodyText"
-                speech.speak(cleanHtml(text), preferences.getFloat("speech_rate", 1f), preferences.getString("speech_voice", null))
-            }, enabled = !speech.loading.value) { Icon(Icons.Default.PlayArrow, null); Text("خواندن فارسی") }
-            OutlinedButton(onClick = { speech.stop() }) { Icon(Icons.Default.Stop, null); Text("توقف صدا") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
                 scope.launch {
                     if (marked) userDb.bookmarkDao().delete(current.uid)
@@ -1062,7 +1052,6 @@ private fun LabScenarioReaderPanel(
     item: ContentItemEntity,
     details: LabScenarioMetadata,
     userDb: UserDatabase,
-    speech: PersianSpeech,
     preferences: android.content.SharedPreferences
 ) {
     val scope = rememberCoroutineScope()
@@ -1228,18 +1217,6 @@ private fun LabScenarioReaderPanel(
         ).joinToString(" · ")
         if (metadataLine.isNotBlank()) Text(metadataLine, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = {
-                    val script = buildString {
-                        append(details.goal)
-                        details.commands.forEachIndexed { index, value -> append(". مرحله ${index + 1}: $value") }
-                        details.expectedOutput.forEach { append(". خروجی مورد انتظار: $it") }
-                    }
-                    speech.speak(script, preferences.getFloat("speech_rate", 1f), preferences.getString("speech_voice", null))
-                },
-                enabled = !speech.loading.value,
-                modifier = Modifier.weight(1f)
-            ) { Text("خواندن مراحل") }
             Button(
                 onClick = {
                     scope.launch {
@@ -1266,7 +1243,7 @@ private fun LabScenarioReaderPanel(
 }
 
 @Composable
-fun FlashcardsScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech, preferences: android.content.SharedPreferences, reviewOnly: Boolean = false) {
+fun FlashcardsScreen(db: AppDatabase, userDb: UserDatabase, preferences: android.content.SharedPreferences, reviewOnly: Boolean = false) {
     val all by db.contentItemDao().observeByTypes(listOf("flashcard", "question", "quiz", "exercise", "practice", "exam")).collectAsState(initial = emptyList())
     val progress by userDb.progressDao().observeAll().collectAsState(initial = emptyList())
     val flashcards = all.filter { it.type == "flashcard" && it.sourceStatus == "verified" }
@@ -1345,7 +1322,6 @@ fun FlashcardsScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeec
             }
             val old = progress.firstOrNull { it.itemUid == current.uid }
             Text("تلاش‌ها: ${old?.attempts ?: 0} · درست: ${old?.correct ?: 0} · اشتباه: ${old?.wrong ?: 0} · فاصله: ${old?.intervalDays ?: 0} روز", style = MaterialTheme.typography.labelSmall)
-            OutlinedButton(onClick = { speech.speak(cleanHtml(current.title.orEmpty() + ". " + current.content.orEmpty()), preferences.getFloat("speech_rate", 1f), preferences.getString("speech_voice", "gyro")) }, enabled = !speech.loading.value) { Icon(Icons.Default.PlayArrow, null); Text("شنیدن کارت") }
             if (flipped) {
                 Text("کیفیت یادآوری را صادقانه ارزیابی کن", fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1387,7 +1363,7 @@ fun FlashcardsScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeec
 }
 
 @Composable
-fun QuizScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech, examMode: Boolean = false) {
+fun QuizScreen(db: AppDatabase, userDb: UserDatabase, examMode: Boolean = false) {
     val questions by db.contentItemDao().observeByTypes(listOf("question", "quiz", "exercise", "practice", "exam")).collectAsState(initial = emptyList())
     val valid = questions.filter { it.sourceStatus == "verified" && readStringArray(it.optionsJson ?: runCatching { JsonParser.parseString(it.metadataJson ?: "{}").asJsonObject.get("options")?.toString() }.getOrNull() ).isNotEmpty() }
     val scope = rememberCoroutineScope()
@@ -1416,7 +1392,6 @@ fun QuizScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech, exa
             Text(cleanHtml(item.content.orEmpty()), style = MaterialTheme.typography.bodyLarge)
             val meta = runCatching { JsonParser.parseString(item.metadataJson ?: "{}").asJsonObject }.getOrNull()
             val options = readStringArray(item.optionsJson ?: meta?.get("options")?.toString())
-            OutlinedButton(onClick = { speech.speak(item.title.orEmpty() + ". " + cleanHtml(item.content.orEmpty()) + ". " + options.joinToString(". ")) }, enabled = !speech.loading.value, modifier = Modifier.fillMaxWidth()) { Text("خواندن سؤال و گزینه‌ها") }
             options.forEachIndexed { i, option ->
                 Card(
                     onClick = { if (!checked) answer = i },
@@ -1470,7 +1445,7 @@ fun QuizScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech, exa
 }
 
 @Composable
-fun NotesScreen(userDb: UserDatabase, speech: PersianSpeech) {
+fun NotesScreen(userDb: UserDatabase) {
     val notes by userDb.noteDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -1616,7 +1591,6 @@ fun NotesScreen(userDb: UserDatabase, speech: PersianSpeech) {
                             }
                         }
                         Text(note.body, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                        OutlinedButton(onClick = { speech.speak(note.title + ". " + note.body) }, enabled = !speech.loading.value) { Text("خواندن یادداشت") }
                         if (note.sourceMindDumpId != null) {
                             Text("منبع: صندوق ورودی #${note.sourceMindDumpId}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             OutlinedButton(
@@ -1674,7 +1648,7 @@ fun NotesScreen(userDb: UserDatabase, speech: PersianSpeech) {
 }
 
 @Composable
-fun LabsScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech, onOpenItem: (String) -> Unit) {
+fun LabsScreen(db: AppDatabase, userDb: UserDatabase, onOpenItem: (String) -> Unit) {
     val content by db.contentItemDao().observeByTypes(listOf("lab", "command", "example", "exercise", "practice", "project", "troubleshooting", "checklist")).collectAsState(initial = emptyList())
     val tasks by userDb.studyTaskDao().observeAll().collectAsState(initial = emptyList())
     val progress by userDb.progressDao().observeAll().collectAsState(initial = emptyList())
@@ -1710,7 +1684,6 @@ fun LabsScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech, onO
                     item = item,
                     progress = progressByUid[item.uid],
                     onOpen = { onOpenItem(item.uid) },
-                    onSpeak = { speech.speak(listOfNotNull(item.title, item.summary).joinToString(". ")) }
                 )
             }
             items(projectTasks, key = { "project-${it.id}" }) { task ->
@@ -1719,7 +1692,6 @@ fun LabsScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech, onO
                         Text("پروژه شخصی", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         Text(task.title, fontWeight = FontWeight.SemiBold)
                         if (task.details.isNotBlank()) Text(task.details, style = MaterialTheme.typography.bodySmall)
-                        IconButton(onClick = { speech.speak(task.title + ". " + task.details) }, enabled = !speech.loading.value) { Icon(Icons.Default.VolumeUp, contentDescription = "خواندن کار") }
                         Text(if (task.completed) "تکمیل‌شده" else "در حال انجام", style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -1736,7 +1708,6 @@ private fun LabScenarioCard(
     item: ContentItemEntity,
     progress: ProgressEntity?,
     onOpen: () -> Unit,
-    onSpeak: () -> Unit
 ) {
     val details = remember(item.metadataJson) { LabScenarioParser.parse(item.metadataJson) }
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
@@ -1763,7 +1734,6 @@ private fun LabScenarioCard(
             if (metaLine.isNotBlank()) Text(metaLine, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!details.hasStructuredDetails) Text("جزئیات سناریو در متن کامل مطلب قرار دارد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onSpeak, modifier = Modifier.weight(1f)) { Text("خواندن راهنمای آزمایشگاه") }
                 Button(onClick = onOpen, modifier = Modifier.weight(1f)) { Text("شروع سناریو") }
             }
         }
@@ -1780,7 +1750,7 @@ private fun LabDetailLine(label: String, value: String) {
 
 
 @Composable
-fun PlannerScreen(userDb: UserDatabase, speech: PersianSpeech) {
+fun PlannerScreen(userDb: UserDatabase) {
     val tasks by userDb.studyTaskDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -2035,7 +2005,6 @@ fun PlannerScreen(userDb: UserDatabase, speech: PersianSpeech) {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("بازگردانی نسخه به صندوق ورودی") }
                     }
-                    OutlinedButton(onClick = { speech.speak(task.title + ". " + task.details) }, enabled = !speech.loading.value) { Text("خواندن کار") }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             enabled = task.id !in busyTaskIds,
@@ -2241,7 +2210,7 @@ fun PersianJalaliDatePicker(
 }
 
 @Composable
-fun ProgressScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech) {
+fun ProgressScreen(db: AppDatabase, userDb: UserDatabase) {
     val items by db.contentItemDao().observeAll().collectAsState(initial = emptyList())
     val chapters by db.chapterDao().observeAll().collectAsState(initial = emptyList())
     val progress by userDb.progressDao().observeAll().collectAsState(initial = emptyList())
@@ -2266,7 +2235,6 @@ fun ProgressScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech)
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("گزارش پیشرفت و تحلیل یادگیری", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text("آمار از محتوای تأییدشده و پیشرفت آموزشی همین دستگاه محاسبه می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = { speech.speak("گزارش پیشرفت. " + snapshot.completedItems + " از " + snapshot.totalItems + " مطلب تکمیل شده. " + snapshot.attempts + " تلاش و " + snapshot.accuracyPercent + " درصد دقت.") }, enabled = !speech.loading.value, modifier = Modifier.fillMaxWidth()) { Text("خواندن گزارش پیشرفت") }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -2458,7 +2426,7 @@ fun ProgressScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech)
 }
 
 @Composable
-fun BookmarksScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech, onOpenItem: (String) -> Unit) {
+fun BookmarksScreen(db: AppDatabase, userDb: UserDatabase, onOpenItem: (String) -> Unit) {
     val bookmarks by userDb.bookmarkDao().observeAll().collectAsState(initial = emptyList())
     val bookmarkUids = remember(bookmarks) { bookmarks.map { it.itemUid }.distinct() }
     val saved by db.contentItemDao().observeByUids(bookmarkUids).collectAsState(initial = emptyList())
@@ -2498,7 +2466,6 @@ fun BookmarksScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech
                             Text(kindLabel(item.type), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             if (!item.summary.isNullOrBlank()) {
                                 Text(cleanHtml(item.summary), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                                OutlinedButton(onClick = { speech.speak(item.title.orEmpty() + ". " + cleanHtml(item.summary.orEmpty())) }, enabled = !speech.loading.value) { Text("خواندن نشانک") }
                             }
                         }
                         IconButton(onClick = { pendingRemoval = item.uid }) {
@@ -2545,7 +2512,6 @@ fun BookmarksScreen(db: AppDatabase, userDb: UserDatabase, speech: PersianSpeech
 
 @Composable
 fun SettingsScreen(
-    speech: PersianSpeech,
     userDb: UserDatabase,
     preferences: android.content.SharedPreferences,
     theme: String,
@@ -2557,9 +2523,6 @@ fun SettingsScreen(
     var crashReportPreview by remember { mutableStateOf("") }
     val diagnosticContext = LocalContext.current
     val context = LocalContext.current
-    val voices = speech.voiceOptions
-    var speed by remember { mutableStateOf(preferences.getFloat("speech_rate", 1f).coerceIn(0.75f, 1.35f)) }
-    var voiceName by remember { mutableStateOf(preferences.getString("speech_voice", "gyro") ?: "gyro") }
     var fontScale by remember { mutableStateOf(preferences.getFloat("font_scale", 1f).coerceIn(0.85f, 1.35f)) }
     var readingLineSpacing by remember { mutableStateOf(preferences.getFloat("reading_line_spacing", 1.45f).coerceIn(1.1f, 2.2f)) }
     var readingHorizontalMargin by remember { mutableStateOf(preferences.getFloat("reading_horizontal_margin", 16f).coerceIn(8f, 32f)) }
@@ -2568,19 +2531,11 @@ fun SettingsScreen(
     var passwordMessage by remember { mutableStateOf("") }
     var settingsMessage by remember { mutableStateOf("") }
     var showResetDialog by remember { mutableStateOf(false) }
-    var showDeleteVoiceDialog by remember { mutableStateOf(false) }
     var hfMirrorAddresses by remember {
         mutableStateOf(
             preferences.getString(SpeechDownloadMirrors.PREF_HF_MIRRORS, null)
                 ?.takeIf { it.isNotBlank() }
                 ?: SpeechDownloadMirrors.defaultEditableText(SpeechMirrorSource.HUGGING_FACE)
-        )
-    }
-    var githubMirrorAddresses by remember {
-        mutableStateOf(
-            preferences.getString(SpeechDownloadMirrors.PREF_GITHUB_MIRRORS, null)
-                ?.takeIf { it.isNotBlank() }
-                ?: SpeechDownloadMirrors.defaultEditableText(SpeechMirrorSource.GITHUB_RELEASE)
         )
     }
     var mirrorSettingsMessage by remember { mutableStateOf("") }
@@ -2611,8 +2566,6 @@ fun SettingsScreen(
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "نامشخص"
         }.getOrDefault("نامشخص")
     }
-    val selectedVoice = voiceName.ifBlank { "gyro" }
-    val selectedVoiceLabel = voices.firstOrNull { it.first == selectedVoice }?.second ?: "نیما · مرد · Gyro"
 
     fun runHealthCheck() {
         if (diagnosticsRunning) return
@@ -2642,10 +2595,6 @@ fun SettingsScreen(
                         add("میکروفون: " + if (microphonePermission) "مجوز صادر شده" else "مجوز صادر نشده")
                         add("سازگاری ضبط ۱۶ کیلوهرتز: " + if (audioBuffer > 0) "پشتیبانی می‌شود" else "در این دستگاه پشتیبانی نشد")
                         add("مدل تشخیص گفتار آفلاین: " + if (OfflinePersianSpeech.isInstalled(context)) "نصب و فایل‌های اصلی موجود" else "نصب نشده یا ناقص")
-                        voices.forEach { voice ->
-                            val size = speech.downloadedVoiceBytes(voice.first)
-                            add("مدل گفتار ${voice.second}: " + if (size > 0L) "نصب‌شده · ${String.format(java.util.Locale.US, "%.1f", size / (1024.0 * 1024.0))} MB" else "نصب نشده")
-                        }
                         add("گزارش کرش قبلی: " + if (CrashDiagnostics.readLastReport(context).isBlank()) "گزارشی ثبت نشده" else "گزارش موجود است")
                         add("نسخه: $appVersion · Android ${android.os.Build.VERSION.RELEASE} · API ${android.os.Build.VERSION.SDK_INT}")
                     }
@@ -2664,17 +2613,17 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("مرکز تنظیمات MindUnlock", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("تنظیمات ظاهری، مطالعه، گفتار فارسی، امنیت، فضای ذخیره‌سازی و اتصال را از این بخش مدیریت کن.", style = MaterialTheme.typography.bodyMedium)
+        Text("تنظیمات ظاهری، مطالعه، تایپ صوتی فارسی، امنیت، فضای ذخیره‌سازی و اتصال را از این بخش مدیریت کن.", style = MaterialTheme.typography.bodyMedium)
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("میرورهای دانلود مدل‌های صوتی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("میرورهای دانلود مدل تشخیص گفتار", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     "هر خط یک میرور و به ترتیب اولویت است. فهرست‌های پیش‌فرض آماده‌اند؛ می‌توانی میرور داخلی خودت را به ابتدای فهرست اضافه کنی، ترتیب را عوض کنی یا هر نشانی را ویرایش و حذف کنی. سرور اصلی همیشه آخرین مسیر جایگزین است.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "پیش‌فرض‌های قابل ویرایش: Hugging Face: hf-mirror.com و beta.hf-mirror.com · GitHub: ghfast.top، gh-proxy.com و ghproxy.net. میرور ایرانی عمومیِ تأییدشده‌ای برای همین فایل‌های مدل در اختیار ندارم؛ نشانی سرور داخلی را می‌توانی در ابتدای فهرست قرار بدهی.",
+                    "پیش‌فرض‌های قابل ویرایش: Hugging Face: hf-mirror.com و beta.hf-mirror.com. میرور ایرانی عمومیِ تأییدشده‌ای برای همین فایل‌های مدل در اختیار ندارم؛ نشانی سرور داخلی را می‌توانی در ابتدای فهرست قرار بدهی.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2686,14 +2635,6 @@ fun SettingsScreen(
                     minLines = 2,
                     maxLines = 5
                 )
-                OutlinedTextField(
-                    value = githubMirrorAddresses,
-                    onValueChange = { githubMirrorAddresses = it.take(3000) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("میرورهای GitHub Release · صداهای خواندن") },
-                    minLines = 2,
-                    maxLines = 5
-                )
                 Text(
                     "می‌توانی نشانی پایه مانند https://mirror.example.ir یا الگوی پراکسی دارای {url} / {encodedUrl} وارد کنی. فقط HTTPS پذیرفته می‌شود. برای استفاده از میرور ایرانی، نشانی سرویس داخلی خودت را اینجا وارد کن.",
                     style = MaterialTheme.typography.labelSmall,
@@ -2702,10 +2643,8 @@ fun SettingsScreen(
                 OutlinedButton(
                     onClick = {
                         hfMirrorAddresses = SpeechDownloadMirrors.defaultEditableText(SpeechMirrorSource.HUGGING_FACE)
-                        githubMirrorAddresses = SpeechDownloadMirrors.defaultEditableText(SpeechMirrorSource.GITHUB_RELEASE)
                         preferences.edit()
                             .putString(SpeechDownloadMirrors.PREF_HF_MIRRORS, hfMirrorAddresses)
-                            .putString(SpeechDownloadMirrors.PREF_GITHUB_MIRRORS, githubMirrorAddresses)
                             .apply()
                         mirrorSettingsMessage = "میرورهای پیش‌فرض بازنشانی و ذخیره شدند."
                     },
@@ -2715,7 +2654,6 @@ fun SettingsScreen(
                     onClick = {
                         preferences.edit()
                             .putString(SpeechDownloadMirrors.PREF_HF_MIRRORS, hfMirrorAddresses.trim())
-                            .putString(SpeechDownloadMirrors.PREF_GITHUB_MIRRORS, githubMirrorAddresses.trim())
                             .apply()
                         mirrorSettingsMessage = "ترتیب میرورها ذخیره شد؛ دانلودهای بعدی از همین ترتیب استفاده می‌کنند."
                     },
@@ -2788,100 +2726,6 @@ fun SettingsScreen(
             }
         }
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("۳. موتور گفتار فارسی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("گوینده انتخاب‌شده: " + selectedVoiceLabel, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    if (speech.ready.value) "وضعیت موتور: آماده"
-                    else if (speech.loading.value) "وضعیت موتور: در حال دریافت یا بارگذاری"
-                    else "وضعیت موتور: آماده نیست",
-                    color = if (speech.ready.value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text("سرعت خواندن: " + String.format(java.util.Locale.US, "%.2f", speed) + " برابر")
-                Slider(
-                    value = speed,
-                    onValueChange = {
-                        speed = it
-                        preferences.edit().putFloat("speech_rate", it).apply()
-                    },
-                    valueRange = 0.75f..1.35f
-                )
-                Text("مدل‌های گفتار فارسی", fontWeight = FontWeight.SemiBold)
-                voices.forEach { voice ->
-                    val isSelected = selectedVoice == voice.first
-                    Card(
-                        onClick = {
-                            voiceName = voice.first
-                            preferences.edit().putString("speech_voice", voice.first).apply()
-                            speech.selectVoice(voice.first)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
-                                selected = isSelected,
-                                onClick = {
-                                    voiceName = voice.first
-                                    preferences.edit().putString("speech_voice", voice.first).apply()
-                                    speech.selectVoice(voice.first)
-                                }
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(voice.second, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    if (voice.first == "haaniye") "صدای زن · مدل Mimic3" else "صدای مرد · مدل Piper",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                                Text(
-                                    if (speech.isVoiceDownloaded(voice.first)) "فایل‌های مدل موجود است · آماده‌بودن موتور با آزمون تولید صدا سنجیده می‌شود" else "فایل‌های مدل موجود نیست · با انتخاب، دانلود می‌شود",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                                Text(
-                                    "حجم نصب‌شده: " + String.format(java.util.Locale.US, "%.1f", speech.downloadedVoiceBytes(voice.first) / (1024.0 * 1024.0)) +
-                                        " MB · حجم بسته: " + String.format(java.util.Locale.US, "%.1f", speech.expectedArchiveBytes(voice.first) / (1024.0 * 1024.0)) + " MB",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
-                    }
-                }
-                Text(speech.status.value, style = MaterialTheme.typography.bodySmall)
-                if (speech.loading.value) {
-                    LinearProgressIndicator(
-                        progress = speech.downloadProgress.value,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        "دریافت‌شده: " + String.format(java.util.Locale.US, "%.1f", speech.downloadedBytes.value / (1024f * 1024f)) + " مگابایت",
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-                speech.error.value?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                Button(
-                    onClick = {
-                        speech.speak(
-                            "سلام. این یک آزمایش صدای فارسی در برنامه مایندآنلاک است. کیفیت و سرعت گفتار را بررسی کن.",
-                            speed,
-                            selectedVoice
-                        )
-                    },
-                    enabled = !speech.loading.value,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("آزمایش صدای انتخاب‌شده") }
-                OutlinedButton(onClick = { speech.stop() }, modifier = Modifier.fillMaxWidth()) {
-                    Text("توقف پخش صدا")
-                }
-                OutlinedButton(onClick = { showDeleteVoiceDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("حذف مدل صوتی انتخاب‌شده از حافظه")
-                }
-            }
-        }
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -3091,8 +2935,6 @@ fun SettingsScreen(
                             "\nPackage: " + context.packageName +
                             "\nTheme: " + theme +
                             "\nFont scale: " + fontScale +
-                            "\nSpeech voice: " + selectedVoice +
-                            "\nSpeech status: " + speech.status.value +
                             "\nCache bytes: " + cacheBytes +
                             "\nPrivate data bytes: " + storageBytes
                         val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
@@ -3161,28 +3003,12 @@ fun SettingsScreen(
         )
     }
 
-    if (showDeleteVoiceDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteVoiceDialog = false },
-            title = { Text("حذف مدل گفتار؟") },
-            text = { Text("فقط فایل‌های مدل گوینده انتخاب‌شده حذف می‌شوند. برای استفاده دوباره باید آن مدل را مجدداً دریافت کنی.") },
-            confirmButton = {
-                Button(onClick = {
-                    speech.deleteDownloadedVoice(selectedVoice)
-                    showDeleteVoiceDialog = false
-                }) { Text("حذف مدل") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteVoiceDialog = false }) { Text("انصراف") }
-            }
-        )
-    }
 
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
             title = { Text("بازنشانی همه تنظیمات؟") },
-            text = { Text("قالب، اندازه متن، فاصله خطوط، حاشیه مطالعه، روشن‌ماندن صفحه، سرعت و گوینده گفتار به حالت پیش‌فرض بازمی‌گردند. رمز قفل، یادداشت‌ها، نشانک‌ها، پیشرفت و فایل‌های صوتی حذف نمی‌شوند.") },
+            text = { Text("قالب، اندازه متن، فاصله خطوط، حاشیه مطالعه و روشن‌ماندن صفحه به حالت پیش‌فرض بازمی‌گردند. رمز قفل، یادداشت‌ها، نشانک‌ها، پیشرفت و فایل‌های صوتی حذف نمی‌شوند.") },
             confirmButton = {
                 Button(onClick = {
                     onThemeChange("dark")
@@ -3191,18 +3017,13 @@ fun SettingsScreen(
                     readingLineSpacing = 1.45f
                     readingHorizontalMargin = 16f
                     keepScreenOnWhileReading = false
-                    speed = 1f
-                    voiceName = "gyro"
                     preferences.edit()
                         .putString("theme", "dark")
                         .putFloat("font_scale", 1f)
                         .putFloat("reading_line_spacing", 1.45f)
                         .putFloat("reading_horizontal_margin", 16f)
                         .putBoolean("keep_screen_on_while_reading", false)
-                        .putFloat("speech_rate", 1f)
-                        .putString("speech_voice", "gyro")
                         .apply()
-                    speech.stop()
                     settingsMessage = "تنظیمات بازنشانی شد؛ اطلاعات شخصی و رمز قفل حفظ شده‌اند."
                     showResetDialog = false
                 }) { Text("تأیید بازنشانی") }

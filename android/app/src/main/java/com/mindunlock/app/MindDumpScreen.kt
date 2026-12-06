@@ -43,7 +43,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun MindDumpScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
+fun MindDumpScreen(userDatabase: UserDatabase) {
     val scope = rememberCoroutineScope()
     val entries by userDatabase.mindDumpDao().observeAll().collectAsState(initial = emptyList())
     var draft by rememberSaveable { mutableStateOf("") }
@@ -105,7 +105,6 @@ fun MindDumpScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
         )
         PersianVoiceInputButton { spoken -> draft = listOf(draft, spoken).filter { it.isNotBlank() }.joinToString("\n") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            OutlinedButton(onClick = { speech.speak(draft) }, enabled = draft.isNotBlank()) { Text("خواندن متن") }
         }
         Text("نوع ورودی", style = MaterialTheme.typography.labelLarge)
         Row(
@@ -192,7 +191,6 @@ fun MindDumpScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
                 visibleEntries.forEach { entry ->
                     MindDumpCard(
                         entry = entry,
-                        speech = speech,
                         busy = entry.id in processingEntryIds,
                         onEdit = {
                             pendingEditEntryId = entry.id
@@ -354,7 +352,6 @@ fun MindDumpScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
 @Composable
 private fun MindDumpCard(
     entry: MindDumpEntity,
-    speech: PersianSpeech,
     busy: Boolean,
     onEdit: () -> Unit,
     onConvertToLater: (Int) -> Unit,
@@ -399,7 +396,6 @@ private fun MindDumpCard(
             }
             Text(entry.content, style = MaterialTheme.typography.bodyLarge)
             if (entry.status == "inbox") OutlinedButton(onClick = onEdit, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("ویرایش متن") }
-            OutlinedButton(onClick = { speech.speak(entry.content) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("خواندن با صدا") }
             Text(statusLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (entry.status == "archived") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

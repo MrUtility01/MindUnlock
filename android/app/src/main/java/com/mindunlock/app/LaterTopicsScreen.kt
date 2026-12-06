@@ -43,7 +43,7 @@ import java.time.ZoneId
 import androidx.compose.runtime.rememberCoroutineScope
 
 @Composable
-fun LaterTopicsScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
+fun LaterTopicsScreen(userDatabase: UserDatabase) {
     val scope = rememberCoroutineScope()
     val topics by userDatabase.laterTopicDao().observeAll().collectAsState(initial = emptyList())
     var title by rememberSaveable { mutableStateOf("") }
@@ -181,7 +181,6 @@ fun LaterTopicsScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
                     LaterTopicCard(
                         topic = topic,
                         busy = topic.id in processingTopicIds,
-                        onSpeak = { speech.speak(topic.title + ". " + topic.details) },
                         onStatus = { status ->
                             runTopicAction(topic.id, "وضعیت موضوع به‌روزرسانی شد.") {
                                 userDatabase.laterTopicDao().updateStatus(topic.id, status, System.currentTimeMillis())
@@ -322,7 +321,6 @@ private fun sideQuestionClassificationLabel(value: Int): String = when (value) {
 private fun LaterTopicCard(
     topic: LaterTopicEntity,
     busy: Boolean,
-    onSpeak: () -> Unit,
     onStatus: (String) -> Unit,
     onEdit: () -> Unit,
     onReturnToInbox: () -> Unit,
@@ -340,7 +338,6 @@ private fun LaterTopicCard(
             if (topic.details.isNotBlank()) Text(topic.details, style = MaterialTheme.typography.bodyMedium)
             Text("دسته: " + sideQuestionClassificationLabel(topic.priority) + " · " + dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(statusLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            OutlinedButton(onClick = onSpeak, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("خواندن با صدا") }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick = onEdit, enabled = !busy) { Text("ویرایش") }
                 if (topic.status != "active") OutlinedButton(onClick = { onStatus("active") }, enabled = !busy) { Text("پیگیری") }

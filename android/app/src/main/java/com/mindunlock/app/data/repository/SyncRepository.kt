@@ -13,6 +13,7 @@ import com.mindunlock.app.data.local.ChapterEntity
 import com.mindunlock.app.data.local.ContentItemEntity
 import com.mindunlock.app.data.local.MediaCacheEntity
 import com.mindunlock.app.data.local.ServerConfigEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -184,6 +185,8 @@ class SyncRepository(context: Context) {
                     downloaded++
                     if (allMedia && mediaManifest != null) downloadReferencedMedia(base, json, mediaManifest)
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 failures += "${chapter.title}: ${error.message ?: "خطای نامشخص"}"
             }
@@ -214,7 +217,9 @@ class SyncRepository(context: Context) {
     private suspend fun persistChapter(manifest: ManifestChapter, response: JsonObject) {
         val detail = response.getAsJsonObject("chapter") ?: JsonObject()
         val items = response.getAsJsonArray("items") ?: JsonArray()
-        val chapterId = string(detail, "id") ?: manifest.id
+        val chapterId = string(detail, "id") ?: throw IllegalArgumentException("شناسه فصل در پاسخ وجود ندارد.")
+        require(chapterId == manifest.id) { "شناسه فصل با فهرست همگام‌سازی منطبق نیست." }
+        require(items.size() == manifest.itemCount) { "تعداد مطالب تغییر کرده است؛ فهرست را دوباره دریافت کن." }
         val chapter = ChapterEntity(
             id = chapterId,
             title = string(detail, "title") ?: manifest.title,
@@ -232,7 +237,7 @@ class SyncRepository(context: Context) {
             val title = string(obj, "title") ?: return@mapIndexedNotNull null
             val sourceUid = string(obj, "source_uid") ?: string(obj, "uid") ?: string(obj, "id")
             val uid = sourceUid?.takeIf { it.isNotBlank() }
-                ?: "${chapterId}_${index}_${title.hashCode()}"
+                ?: throw IllegalArgumentException("شناسه پایدار مطلب وجود ندارد.")
             val metadata = obj.get("metadata")?.takeIf { it.isJsonObject }?.asJsonObject
             val options = obj.get("options") ?: metadata?.get("options")
             ContentItemEntity(
@@ -251,7 +256,14 @@ class SyncRepository(context: Context) {
                 rawJson = obj.toString()
             )
         }
+        require(mappedItems.size == items.size()) { "پاسخ فصل دارای رکورد ناقص است." }
+        require(mappedItems.map { it.uid }.toSet().size == mappedItems.size) { "شناسه تکراری در فصل؛ همگام‌سازی متوقف شد." }
         database.withTransaction {
+            mappedItems.map { it.uid }.chunked(200).forEach { batch ->
+                require(database.contentItemDao().countConflictingUids(chapterId, batch) == 0) {
+                    "تعارض شناسه با فصل دیگر؛ برای حفاظت از مطالب همگام‌سازی متوقف شد."
+                }
+            }
             database.chapterDao().upsert(chapter)
             database.contentItemDao().deleteForChapter(chapterId)
             if (mappedItems.isNotEmpty()) database.contentItemDao().upsertAll(mappedItems)
