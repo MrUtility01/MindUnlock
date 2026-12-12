@@ -19,3 +19,13 @@
 ## 2026-12-12 — A05 / 0.6.36 reference candidate
 - Concurrent A02 work advanced HEAD to ec75d853aa9397b93d78bd9f7cf730f75796b1fc; CI 48964245560 completed successfully. Preserved its dashboard, Room migrations, test and host benchmark changes. Rebased scope to reference only; earlier candidate 880f1f27cda3c36b5622dde32389b1ac4cd6718d not applied to branch. No force-push.
 - Native offline reference reachable from home, dashboard error fallback and More. 18 original public-safe diagnostic cards, category/search/Persian normalization/copy, source URLs and caveats. Some source pages checked, not execution on targets; no Windows import, favorites or SRS yet. JUnit QuickReferenceTest added; CI pending at this commit. No DB schema change relative to ec75d85, no private payload or release. Main unchanged.
+
+- نسخهٔ هم‌زمان ۰٫۶٫۳۶ در 7a64f30 حفظ شد. [اجرای 48964587661](https://github.com/MrUtility01/MindUnlock/actions/runs/48964587661) با ۱۶۶ آزمون موفق تأیید شد.
+- [اجرای 48964245560](https://github.com/MrUtility01/MindUnlock/actions/runs/48964245560) برای `ec75d853aa9397b93d78bd9f7cf730f75796b1fc` موفق شد. ۱۶۴ آزمون بدون شکست یا صرف‌نظر، اعتبار امضا و بررسی مجوزهای APK انجام شد. Debug برابر ۱۹٬۸۸۲٬۸۳۳ بایت بود. نتیجهٔ گوشی در دست نیست.
+
+## ۲۰۲۶-۱۲-۱۲ — A02، خواندن و جست‌وجو
+
+- ReaderGallery، ReaderMedia و DAOها فقط مطلب، نشانک، پیشرفت و تصویر جاری را با تطابق دقیق مسیر می‌خوانند. محدودیت ۵۰ مرجع با اعلام صریح، بررسی اندازه، SHA-256 و مسیر و نمونه‌برداری پیش از نمایش اضافه شد. فیلدهای زمان‌بندی با ثبت باز شدن بازنویسی نمی‌شوند.
+- ContentBrowser و ContentSearch جایگزین انباشتن صفحه‌های فصل و آرشیو شدند. کلید پایدار فصل، ترتیب و UID با ۳۰ ردیف + یک ردیف پیش‌نگر، جست‌وجوی پیشوندی فارسی و انگلیسی، فیلترهای تمرین و آزمون و جمع‌آوری متناسب با چرخهٔ حیات اضافه شدند. عبارت فقط به شکل حداکثر ده واژهٔ نقل‌قول‌شده به MATCH می‌رسد.
+- نمایهٔ مشتق‌شدهٔ mu_search_v1 مستقل از قرارداد مبادله است. در اولین جست‌وجوی متنی با تراکنش و دسته‌های ۲۵۶تایی ساخته می‌شود. کلید عددی پایدار و نمای نرمال‌شده برای FTS4 به کار رفت. متن شخصی وارد نمایه نمی‌شود.
+- اجرای میزبان `python3 -B android/ci/fts_check.py` و `python3 -B android/ci/study_benchmark.py` موفق بود. اثر نمایه و توزیع زمان‌ها در BENCHMARK_SQLITE.json ثبت شد. اجرای Room این تغییرها باید با SHA جدید بررسی شود.

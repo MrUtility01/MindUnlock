@@ -405,7 +405,7 @@ private fun MindUnlockRoot(
                             previousScreen = "chapter"
                             screen = "reader"
                             scope.launch {
-                                repository.database.contentItemDao().get(itemUid)?.let { selectedChapter = it.chapterId }
+                                repository.database.contentItemDao().verifiedChapterId(itemUid)?.let { selectedChapter = it }
                             }
                         }
                         target.startsWith("chapter:") -> {

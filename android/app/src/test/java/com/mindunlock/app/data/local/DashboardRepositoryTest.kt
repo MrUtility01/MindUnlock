@@ -1,6 +1,7 @@
 package com.mindunlock.app.data.local
 
 import android.database.sqlite.SQLiteDatabase
+import androidx.room.withTransaction
 import com.mindunlock.app.data.repository.DashboardRepository
 import java.time.ZoneOffset
 import kotlinx.coroutines.*
@@ -85,6 +86,84 @@ class DashboardRepositoryTest {
                 assertEquals(1 to 0, emissions.receive())
                 user.progressDao().upsert(ProgressEntity("id", "c", true))
                 assertEquals(1 to 1, emissions.receive())
+            }
+        } finally { collector.cancelAndJoin() }
+        assertTrue(collector.isCancelled)
+    }
+
+    @Test fun readerProjectsOneItemPreservingPersonalStatsAndExactPaths() = runBlocking {
+        content.contentItemDao().upsertAll(listOf(ContentItemEntity("a","c", summary="خلاصه", content="بدنه", rawJson="discard")))
+        val item = content.contentItemDao().observeReader("a").first()
+        assertEquals("خلاصه", item?.summary)
+        assertEquals("بدنه", item?.content)
+        assertNull(item?.rawJson)
+        user.progressDao().upsert(ProgressEntity("a", "c", attempts=5, dueAt=42))
+        user.progressDao().markOpened("a", "c", 99)
+        user.progressDao().markOpened("a", "other", 101)
+        val progress = user.progressDao().observeItem("a", "c").first()
+        assertEquals(99L, progress?.lastOpenedAt)
+        assertEquals(5, progress?.attempts)
+        assertEquals(42L, progress?.dueAt)
+        user.bookmarkDao().upsert(BookmarkEntity("a", "c"))
+        assertTrue(user.bookmarkDao().observeMarked("a", "c").first())
+        assertFalse(user.bookmarkDao().observeMarked("a", "different").first())
+        content.mediaCacheDao().upsert(MediaCacheEntity("folder/test.jpg", "path", "hash", 20))
+        assertNull(content.mediaCacheDao().observePath("elsewhere/test.jpg").first())
+        assertEquals("path", content.mediaCacheDao().observePath("folder/test.jpg").first()?.localPath)
+    }
+
+    @Test fun indexedSearchKeepsOnlyOneStablePageAcrossTiesAndRollbacks() = runBlocking {
+        content.chapterDao().upsert(ChapterEntity("a", "شبکه"))
+        val items = (0..60).map { ContentItemEntity("u-$it", "a", "lesson", title="ميكروتيك",
+            content="VLAN داده‌ها", summary="خ".repeat(900), orderIndex=3) }
+        content.contentItemDao().upsertAll(items + items.first().copy(uid="draft",sourceStatus="draft"))
+        suspend fun page(cursor: SearchCursor? = null) =
+            ContentSearch.page(content, null, "", "", "میکرو vlan", cursor).first()
+        val first = page()
+        val second = page(requireNotNull(first.next))
+        val third = page(requireNotNull(second.next))
+        assertEquals(30, first.entries.size)
+        assertEquals(1, third.entries.size)
+        assertNull(third.next)
+        assertNull(first.previous)
+        assertEquals(first.entries, page(requireNotNull(second.previous)).entries)
+        assertEquals(items.map { it.uid }.sorted(), (first.entries + second.entries + third.entries).map { it.uid })
+        assertTrue(second.entries.all { it.summary?.length == 400 && it.chapterTitle == "شبکه" })
+        assertEquals("draft", ContentSearch.page(content, "a", "lesson", "draft", "داده ها", null).first().entries.single().uid)
+        assertTrue(ContentSearch.page(content, null, "", "", "%*()", null).first().entries.isEmpty())
+        assertTrue(ContentSearch.page(content, null, "", "", "vlan OR unknown", null).first().entries.isEmpty())
+        content.contentItemDao().upsertAll(listOf(items[0].copy(title="updated",content="changed")))
+        suspend fun changed() = ContentSearch.page(content, null, "", "", "changed", null).first().entries
+        assertEquals("u-0", changed().single().uid)
+        try {
+            content.withTransaction {
+                content.contentItemDao().deleteForChapter("a")
+                throw CancellationException("cancel import")
+            }
+        } catch (_: CancellationException) {}
+        assertEquals(1, changed().size)
+        content.contentItemDao().deleteForChapter("a")
+        assertTrue(changed().isEmpty())
+    }
+
+    @Test fun newQueriesCancelOldResultsAndNoIndexOnIdleBrowse() = runBlocking {
+        content.contentItemDao().upsertAll(listOf(ContentItemEntity("a","c",title="عنوان")))
+        assertEquals(1, ContentSearch.page(content, null, "", "", "", null).first().entries.size)
+        withContext(Dispatchers.IO) {
+            content.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE name='mu_search_v1'").use {
+                assertFalse(it.moveToFirst())
+            }
+        }
+        val terms = MutableStateFlow("قدیمی")
+        val results = kotlinx.coroutines.channels.Channel<SearchPage>(2)
+        val collector = launch {
+            terms.collectLatest { term -> ContentSearch.page(content, null, "", "", term, null).collect { results.send(it) } }
+        }
+        try {
+            withTimeout(15000) {
+                assertTrue(results.receive().entries.isEmpty())
+                terms.value = "عنوا"
+                assertEquals("a", results.receive().entries.single().uid)
             }
         } finally { collector.cancelAndJoin() }
         assertTrue(collector.isCancelled)

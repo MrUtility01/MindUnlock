@@ -8,6 +8,8 @@ if grep -R -nE '\b(OfflineTts|PersianSpeech|SpeechPlaybackQueue|TTS_SERVICE|Offl
 fi
 if grep -qi 'sherpa-onnx' app/build.gradle.kts; then echo 'Audio runtime still present' >&2; exit 1; fi
 # Build tracked source only.
+python3 -B ci/fts_check.py
+python3 -B ci/study_benchmark.py --rows 5000 --repeat 2
 bash ./gradlew testDebugUnitTest assembleDebug --stacktrace
 # Print counts and artifact identity in the read-only run. Fail on missing evidence.
 python3 - <<'PY'

@@ -18,7 +18,7 @@
   "stages": {
     "A00": "inventory_and_measurement_in_progress",
     "A01": "partial_baseline_lite_ci_passed",
-    "A02": "dashboard_and_content_migration_under_test",
+    "A02": "home_verified_on_ci_reader_and_search_under_test",
     "A03": "open",
     "A04": "open",
     "A05": "partial_native_reference_seed_18",
@@ -32,7 +32,7 @@
   "gates": {
     "G00": "open",
     "G01": "partial",
-    "G02": "open",
+    "G02": "partial",
     "G03": "open",
     "G04": "open",
     "G05": "open_pending_import_and_personal_state",
@@ -43,33 +43,31 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Verify CI for 0.6.36 and fix failures. Continue A00/A02 from existing DashboardRepository and host benchmark; verify production Room migration/device tests; bound reader/media/review and indexed search. A05: import 348 authorized Windows cards and implement persistent favorites/review and source-linked catalog mapping. Do not overwrite concurrent changes.",
+  "next_action": "A00/A02: verify this HEAD on CI, generate the DAO and screen inventory, bound review, quiz, bookmarks, labs and analytics, then profile the uncovered paths and migration on devices. Preserve concurrent A05 and its 18 offline cards. Pending A05: authorized Windows import, persistent favorites/review, source-linked catalog mapping.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
-  "notes": "0.6.36 integrates 18 native public-safe offline cards atop latest green concurrent dashboard commit. No DB schema change relative to ec75d85. New CI pending at commit creation; no new APK or device test claimed.",
+  "notes": "Version 0.6.36 code 51 and concurrent A05 preserved. Verify reader/FTS on this new HEAD. No device or release.",
   "source_audit": {
     "head": "6e0164bddcbe8bee303759db78403cf3f23520ff",
     "run": 48962840282,
     "conclusion": "success"
   },
-  "last_attempt": {
-    "sha": "ec6365ee73bf39a764e7fa0f31449c9cced2a952",
-    "run": 48964082125,
-    "status": "ksp_failed_missing_reviewKind_projection"
-  },
   "host_benchmark": {
-    "rows": 100000,
-    "repetitions": 20,
-    "before_rows": 157755,
-    "home_rows": 17,
-    "before_p95_ms": 208.73,
-    "home_p95_ms": 99.83,
-    "scope": "host SQLite reads, no UI, no device"
+    "file": "BENCHMARK_SQLITE.json",
+    "scope": "host Python and SQLite, no device"
   },
-  "last_green_source": {
+  "last_verified_build": {
     "sha": "ec75d853aa9397b93d78bd9f7cf730f75796b1fc",
     "run": 48964245560,
+    "unit_passed": 164,
+    "apk_bytes": 19882833,
     "conclusion": "success"
+  },
+  "last_green_source": {
+    "sha": "7a64f3008bc72eb8f126ebd0dab83fead2676f1c",
+    "run": 48964587661,
+    "conclusion": "success",
+    "passed": 166
   }
 }

@@ -2,25 +2,11 @@ package com.mindunlock.app
 
 import kotlinx.coroutines.flow.catch
 import com.mindunlock.app.CrashDiagnostics
-import java.io.File
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import kotlinx.coroutines.withContext
 
 import kotlinx.coroutines.Dispatchers
-
-import androidx.compose.runtime.produceState
-
-import androidx.compose.ui.layout.ContentScale
-
-import androidx.compose.ui.graphics.asImageBitmap
-
-import androidx.compose.foundation.Image
-
-import android.net.Uri as AndroidUri
-
-import android.graphics.BitmapFactory
-
-import android.graphics.Bitmap
 
 import android.app.Activity
 import android.app.AlarmManager
@@ -119,7 +105,6 @@ import com.mindunlock.app.data.local.ContentItemEntity
 import com.mindunlock.app.data.local.LabStepProgressEntity
 import com.mindunlock.app.data.local.LabQuestionResponseEntity
 import com.mindunlock.app.data.local.LearningSessionFeedbackEntity
-import com.mindunlock.app.data.local.ContentItemListEntry
 import com.mindunlock.app.data.local.NoteEntity
 import com.mindunlock.app.data.local.MindDumpWorkflow
 import com.mindunlock.app.data.local.ProgressEntity
@@ -162,121 +147,6 @@ fun ActionTile(label: String, destination: String, onNavigate: (String) -> Unit,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge
             )
-        }
-    }
-}
-
-@Composable
-fun KnowledgeArchiveScreen(db: AppDatabase, onOpenItem: (String) -> Unit) {
-    val chapters by db.chapterDao().observeAll().collectAsState(initial = emptyList())
-    var query by rememberSaveable { mutableStateOf("") }
-    var kind by rememberSaveable { mutableStateOf("همه") }
-    val selectedType = when (kind) {
-        "درس" -> "lesson"
-        "سؤال" -> "question"
-        "آزمون" -> "exam"
-        "فلش‌کارت" -> "flashcard"
-        "آزمایشگاه" -> "lab"
-        "تمرین" -> "exercise"
-        "دستور" -> "command"
-        "مثال" -> "example"
-        "یادداشت" -> "note"
-        else -> ""
-    }
-    val kindOptions = listOf("همه", "درس", "سؤال", "فلش‌کارت", "آزمایشگاه", "دستور", "مثال", "یادداشت")
-    val loadedItems = remember { mutableStateListOf<ContentItemListEntry>() }
-    var totalCount by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(false) }
-    var loadError by remember { mutableStateOf("") }
-    var loadAttempt by remember { mutableIntStateOf(0) }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val pageSize = 30
-
-    LaunchedEffect(selectedType, query, loadAttempt) {
-        loading = true
-        loadedItems.clear()
-        loadError = ""
-        try {
-            val normalizedQuery = query.trim()
-            totalCount = db.contentItemDao().getArchiveFilteredCount(selectedType, normalizedQuery)
-            loadedItems.addAll(db.contentItemDao().getArchivePage(selectedType, normalizedQuery, pageSize, 0))
-        } catch (error: kotlinx.coroutines.CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            loadError = error.message ?: "بارگذاری آرشیو دانش ناموفق بود."
-            android.util.Log.e("MindUnlockArchive", "Global archive search failed", error)
-            CrashDiagnostics.recordHandled(context, "KnowledgeArchiveScreen", error)
-        } finally {
-            loading = false
-        }
-    }
-
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text("آرشیو دانش", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("جست‌وجوی یکپارچه در مطالب تأییدشدهٔ همهٔ فصل‌ها؛ نتایج به‌صورت صفحه‌ای بارگذاری می‌شوند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("جست‌وجو در عنوان، خلاصه و متن مطالب") },
-            singleLine = true
-        )
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            kindOptions.forEach { option ->
-                FilterChip(selected = kind == option, onClick = { kind = option }, label = { Text(option) })
-            }
-        }
-        Text("${PersianDate.toPersianDigits(loadedItems.size.toString())} از ${PersianDate.toPersianDigits(totalCount.toString())} مطلب", style = MaterialTheme.typography.labelSmall)
-        if (loadError.isNotBlank()) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("آرشیو بارگذاری نشد", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                    Text(loadError, style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { loadAttempt++ }) { Text("تلاش مجدد") }
-                }
-            }
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-            if (loadedItems.isEmpty() && !loading && loadError.isBlank()) {
-                item { EmptyMessage("مطلب تأییدشده‌ای با این عبارت یا فیلتر پیدا نشد.") }
-            }
-            items(loadedItems, key = { it.uid }) { item ->
-                val chapterTitle = chapters.firstOrNull { it.id == item.chapterId }?.title ?: item.chapterId
-                Card(onClick = { onOpenItem(item.uid) }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(item.title ?: "بدون عنوان", fontWeight = FontWeight.SemiBold)
-                        Text("${kindLabel(item.type)} · $chapterTitle", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        if (!item.summary.isNullOrBlank()) {
-                            Text(cleanHtml(item.summary), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-            if (loadedItems.size < totalCount) {
-                item {
-                    TextButton(
-                        enabled = !loading,
-                        onClick = {
-                            if (!loading) {
-                                loading = true
-                                val offset = loadedItems.size
-                                scope.launch {
-                                    try {
-                                        val next = db.contentItemDao().getArchivePage(selectedType, query.trim(), pageSize, offset)
-                                        loadedItems.addAll(next)
-                                    } catch (error: Exception) {
-                                        loadError = error.message ?: "دریافت صفحهٔ بعدی ناموفق بود."
-                                    } finally {
-                                        loading = false
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (loading) "در حال بارگذاری…" else "نمایش مطالب بیشتر") }
-                }
-            }
         }
     }
 }
@@ -380,147 +250,6 @@ fun ChapterListScreen(db: AppDatabase, subject: String, onChapterClick: (String)
 }
 
 @Composable
-fun ChapterContentScreen(db: AppDatabase, chapterId: String, onItemClick: (String) -> Unit) {
-    val chapters by db.chapterDao().observeAll().collectAsState(initial = emptyList())
-    val chapter = chapters.firstOrNull { it.id == chapterId }
-    var query by rememberSaveable(chapterId) { mutableStateOf("") }
-    var kind by rememberSaveable(chapterId) { mutableStateOf("مطالب اصلی") }
-    val kindOptions = listOf("مطالب اصلی", "همه", "درس", "سؤال", "آزمون", "فلش‌کارت", "آزمایشگاه", "تمرین", "دستور", "مثال", "نکته", "عیب‌یابی", "چک‌لیست", "پروژه", "واژه‌نامه", "مرجع", "قالب‌ها", "یادداشت")
-    val selectedType = when (kind) {
-        "درس" -> "lesson"
-        "سؤال" -> "question"
-        "فلش‌کارت" -> "flashcard"
-        "آزمایشگاه" -> "lab"
-        "دستور" -> "command"
-        "مثال" -> "example"
-        "یادداشت" -> "note"
-        "نکته" -> "tip"
-        "عیب‌یابی" -> "troubleshooting"
-        "پروژه" -> "project"
-        "چک‌لیست" -> "checklist"
-        "واژه‌نامه" -> "glossary"
-        "مرجع" -> "reference"
-        else -> ""
-    }
-    val selectedSourceStatus = when (kind) {
-        "مطالب اصلی" -> "verified"
-        "قالب‌ها" -> "draft"
-        else -> ""
-    }
-    val loadedItems = remember(chapterId) { mutableStateListOf<ContentItemListEntry>() }
-    var totalCount by remember(chapterId) { mutableIntStateOf(0) }
-    var loading by remember(chapterId) { mutableStateOf(false) }
-    var lessonLoadError by remember(chapterId) { mutableStateOf("") }
-    var lessonLoadAttempt by remember(chapterId) { mutableIntStateOf(0) }
-    val lessonContext = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val pageSize = 30
-
-    LaunchedEffect(chapterId, selectedType, selectedSourceStatus, query, lessonLoadAttempt) {
-        loading = true
-        loadedItems.clear()
-        lessonLoadError = ""
-        try {
-            val normalizedQuery = query.trim()
-            totalCount = db.contentItemDao().getChapterFilteredCount(chapterId, selectedType, normalizedQuery, selectedSourceStatus)
-            val firstPage = db.contentItemDao().getChapterPage(chapterId, selectedType, normalizedQuery, pageSize, 0, selectedSourceStatus)
-            loadedItems.addAll(firstPage)
-        } catch (error: kotlinx.coroutines.CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            lessonLoadError = error.message ?: "خطا در بارگذاری فصل رخ داد."
-            android.util.Log.e("MindUnlockLesson", "Chapter load failed: " + chapterId, error)
-            CrashDiagnostics.recordHandled(lessonContext, "ChapterContentScreen:" + chapterId, error)
-        } finally {
-            loading = false
-        }
-    }
-
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text(chapter?.title ?: "فصل", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        if (!chapter?.description.isNullOrBlank()) Text(chapter?.description.orEmpty(), style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در مطالب") }, singleLine = true)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            kindOptions.forEach { option -> FilterChip(selected = kind == option, onClick = { kind = option }, label = { Text(option) }) }
-        }
-        Text(loadedItems.size.toString() + " از " + totalCount + " مورد", style = MaterialTheme.typography.labelSmall)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-            if (lessonLoadError.isNotBlank()) item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("بارگذاری درس با خطا روبه‌رو شد", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                        Text(lessonLoadError, style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { lessonLoadAttempt += 1 }) { Text("تلاش مجدد") }
-                    }
-                }
-            }
-            if (loadedItems.isEmpty() && !loading) item { EmptyMessage("مطلبی با این فیلتر پیدا نشد.") }
-            items(loadedItems, key = { it.uid }) { item ->
-                ContentItemCard(item, onClick = { onItemClick(item.uid) })
-            }
-            if (loadedItems.size < totalCount) item {
-                TextButton(
-                    enabled = !loading,
-                    onClick = {
-                        if (!loading) {
-                            loading = true
-                            scope.launch {
-                                try {
-                                    val normalizedQuery = query.trim()
-                                    val nextPage = db.contentItemDao().getChapterPage(
-                                        chapterId, selectedType, normalizedQuery, pageSize, loadedItems.size, selectedSourceStatus
-                                    )
-                                    loadedItems.addAll(nextPage)
-                                } catch (error: kotlinx.coroutines.CancellationException) {
-                                  throw error
-                              } catch (error: Exception) {
-                                  lessonLoadError = error.message ?: "بارگذاری مطالب بعدی ناموفق بود."
-                                  android.util.Log.e("MindUnlockLesson", "Chapter pagination failed: " + chapterId, error)
-                                  CrashDiagnostics.recordHandled(lessonContext, "ChapterPagination:" + chapterId, error)
-                              } finally {
-                                  loading = false
-                              }
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (loading) "در حال بارگذاری…" else "بارگذاری ۳۰ مطلب بعدی") }
-            }
-            if (loading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
-        }
-    }
-}
-
-@Composable
-private fun ContentItemCard(item: ContentItemListEntry, onClick: () -> Unit) {
-    Card(onClick = onClick) {
-        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(kindLabel(item.type), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
-                if (item.sourceStatus != "verified") Text("قالب / نیازمند تکمیل", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
-            }
-            Text(item.title ?: "بدون عنوان", fontWeight = FontWeight.SemiBold)
-            if (!item.summary.isNullOrBlank()) Text(item.summary, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-@Composable
-private fun ContentItemCard(item: ContentItemEntity, onClick: () -> Unit) {
-    Card(onClick = onClick) {
-        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(kindLabel(item.type), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
-                if (item.sourceStatus != "verified") Text("غیرقابل مطالعه", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-            }
-            Text(item.title ?: "بدون عنوان", fontWeight = FontWeight.SemiBold)
-            if (!item.summary.isNullOrBlank()) Text(item.summary, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-@Composable
 fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, preferences: android.content.SharedPreferences) {
     val keepAwakeContext = androidx.compose.ui.platform.LocalContext.current
     val keepAwakeActivity = androidx.compose.runtime.remember(keepAwakeContext) {
@@ -548,28 +277,14 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
     val context = LocalContext.current
     var readerLoadError by remember(itemUid) { mutableStateOf("") }
     var readerLoadAttempt by remember(itemUid) { mutableIntStateOf(0) }
-    val metadataFlow = remember(db, itemUid, readerLoadAttempt, context) {
-        db.contentItemDao().observeMetadata(itemUid).catch { error ->
-            readerLoadError = error.message ?: "خواندن اطلاعات این مطلب ناموفق بود."
-            android.util.Log.e("MindUnlockLesson", "Reader metadata failed: " + itemUid, error)
-            CrashDiagnostics.recordHandled(context, "ReaderMetadata:" + itemUid, error)
+    val readerFlow = remember(db, itemUid, readerLoadAttempt) {
+        db.contentItemDao().observeReader(itemUid).catch {
+            readerLoadError = "خواندن این مطلب ناموفق بود."
             emit(null)
         }
     }
-    val contentFlow = remember(db, itemUid, readerLoadAttempt, context) {
-        db.contentItemDao().observeContent(itemUid).catch { error ->
-            readerLoadError = error.message ?: "خواندن متن این مطلب ناموفق بود."
-            android.util.Log.e("MindUnlockLesson", "Reader content failed: " + itemUid, error)
-            CrashDiagnostics.recordHandled(context, "ReaderContent:" + itemUid, error)
-            emit(null)
-        }
-    }
-    val itemMetadata by metadataFlow.collectAsState(initial = null)
-    val itemContent by contentFlow.collectAsState(initial = null)
-    val item = itemMetadata?.copy(content = itemContent)
+    val item by readerFlow.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
-    val bookmarks by userDb.bookmarkDao().observeAll().collectAsState(initial = emptyList())
-    val media by db.mediaCacheDao().observeAll().collectAsState(initial = emptyList())
     var selectedOption by remember(itemUid) { mutableIntStateOf(-1) }
     var answerMessage by remember(itemUid) { mutableStateOf("") }
     var answerVisible by remember(itemUid) { mutableStateOf(false) }
@@ -587,35 +302,34 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
         }
         return
     }
-    val current = item!!
+    val current = item?.takeIf { it.uid == itemUid } ?: return
     LaunchedEffect(current.uid, current.sourceStatus) {
         if (current.sourceStatus == "verified") {
             val openedAt = System.currentTimeMillis()
-            val saved = userDb.progressDao().get(current.uid)
-                ?: ProgressEntity(itemUid = current.uid, chapterId = current.chapterId)
-            userDb.progressDao().upsert(saved.copy(lastOpenedAt = openedAt))
+            userDb.progressDao().markOpened(current.uid, current.chapterId, openedAt)
         }
     }
-    val metadata = runCatching { JsonParser.parseString(current.metadataJson ?: "{}").asJsonObject }.getOrNull()
-    val options = readStringArray(current.optionsJson ?: metadata?.get("options")?.toString())
-    val correctIndex = metadata?.get("correct_index")?.let { runCatching { it.asInt }.getOrNull() }
-    val marked = bookmarks.any { it.itemUid == current.uid }
-    val bodyText = listOfNotNull(current.summary, current.content).filter { it.isNotBlank() }.joinToString("\n\n")
+    val metadata = remember(current.metadataJson) {
+        runCatching { JsonParser.parseString(current.metadataJson ?: "{}").asJsonObject }.getOrNull()
+    }
+    val options = remember(current.optionsJson, metadata) {
+        readStringArray(current.optionsJson ?: metadata?.get("options")?.toString())
+    }
+    val correctIndex = if (current.reviewKind == ReviewPolicy.QUESTION) {
+        metadata?.get("correct_index")?.let { runCatching { it.asInt }.getOrNull() }
+    } else null
+    val marked by remember(userDb, current.uid, current.chapterId) {
+        userDb.bookmarkDao().observeMarked(current.uid, current.chapterId)
+    }.collectAsStateWithLifecycle(initialValue = false)
     val labDetails = remember(current.uid, current.metadataJson) {
         if (current.type in setOf("lab", "exercise", "practice", "project")) LabScenarioParser.parse(current.metadataJson)
         else LabScenarioMetadata()
-    }
-    val imageRefs = extractImageReferences(listOfNotNull(current.content, current.summary, current.metadataJson, current.rawJson).joinToString("\n"))
-    val localImages = media.filter { cached ->
-        val rel = cached.relativePath.replace('\\', '/')
-        val base = rel.substringAfterLast('/')
-        imageRefs.any { ref -> ref == rel || rel.endsWith(ref) || ref.endsWith(rel) || ref.substringAfterLast('/') == base }
     }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(kindLabel(current.type), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
         Text(current.title ?: "بدون عنوان", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (!current.summary.isNullOrBlank()) Text(cleanHtml(current.summary), style = MaterialTheme.typography.titleSmall)
-        localImages.distinctBy { it.localPath }.forEach { cached -> SafeLocalCachedImage(cached.localPath) }
+        ReaderGallery(db, current)
         if (labDetails.hasStructuredDetails) {
             LabScenarioReaderPanel(item = current, details = labDetails, userDb = userDb, preferences = preferences)
         }
@@ -626,7 +340,6 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
                     lineSpacing = readingLineSpacing
                 )
             }
-        if (imageRefs.isNotEmpty() && localImages.isEmpty()) Text("تصاویر این مطلب در همگام‌سازی موجود نبودند؛ فصل را دوباره از ویندوز دریافت کن.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         when (current.type?.lowercase(Locale.ROOT)) {
             "question" -> {
                 if (options.isNotEmpty()) {
@@ -661,7 +374,7 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
                         }
                     }) { Text("بررسی پاسخ") }
                     if (answerMessage.isNotBlank()) Text(answerMessage, color = MaterialTheme.colorScheme.primary)
-                    if (answerVisible || answerMessage.isNotBlank()) metadata?.get("explanation")?.let { Text("توضیح: ${it.asString}") }
+                    if (answerVisible || answerMessage.isNotBlank()) metadata?.get("explanation")?.takeIf { it.isJsonPrimitive }?.let { Text("توضیح: ${it.asString}") }
                 } else if (!current.answer.isNullOrBlank()) {
                     Text("پاسخ", fontWeight = FontWeight.Bold)
                     Text(cleanHtml(current.answer.orEmpty()))
@@ -708,8 +421,8 @@ private fun LabScenarioReaderPanel(
     preferences: android.content.SharedPreferences
 ) {
     val scope = rememberCoroutineScope()
-    val savedSteps by userDb.labStepProgressDao().observeByItem(item.uid).collectAsState(initial = emptyList())
-    val savedAnswers by userDb.labQuestionResponseDao().observeByItem(item.uid).collectAsState(initial = emptyList())
+    val savedSteps by remember(userDb, item.uid) { userDb.labStepProgressDao().observeByItem(item.uid) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val savedAnswers by remember(userDb, item.uid) { userDb.labQuestionResponseDao().observeByItem(item.uid) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val answerValues = remember(savedAnswers) { savedAnswers.associate { it.questionIndex to it.answer } }
     var answerDrafts by remember(item.uid) { mutableStateOf(emptyMap<Int, String>()) }
     var answerSaveErrors by remember(item.uid) { mutableStateOf(emptySet<Int>()) }
@@ -731,8 +444,9 @@ private fun LabScenarioReaderPanel(
         answerDrafts = answerValues + answerDrafts
     }
     val completedIndexes = remember(savedSteps) { savedSteps.filter { it.completed }.map { it.stepIndex }.toSet() }
-    val progress by userDb.progressDao().observeAll().collectAsState(initial = emptyList())
-    val saved = progress.firstOrNull { it.itemUid == item.uid }
+    val saved by remember(userDb, item.uid, item.chapterId) {
+        userDb.progressDao().observeItem(item.uid, item.chapterId)
+    }.collectAsStateWithLifecycle(initialValue = null)
     val finishedSteps = completedIndexes.count { it in details.commands.indices }
     val allStepsDone = details.commands.isEmpty() || finishedSteps == details.commands.size
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2650,7 +2364,7 @@ private fun EmptyMessage(text: String) {
     Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) { Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
 }
 
-private fun kindLabel(kind: String?): String = when (kind?.lowercase(Locale.ROOT)) {
+internal fun kindLabel(kind: String?): String = when (kind?.lowercase(Locale.ROOT)) {
     "lesson" -> "درس"
     "question" -> "سؤال"
     "flashcard" -> "فلش‌کارت"
@@ -2793,36 +2507,10 @@ private fun GrowthMarkdownContent(source: String, modifier: Modifier = Modifier,
     }
 }
 
-private fun cleanHtml(value: String): String = Html.fromHtml(value, Html.FROM_HTML_MODE_COMPACT).toString()
+internal fun cleanHtml(value: String): String = Html.fromHtml(value, Html.FROM_HTML_MODE_COMPACT).toString()
     .replace(Regex("(?i)(?:https?://|file:/{0,3})?[^\\s<>\"]+\\.(?:png|jpe?g|webp|gif)(?:\\?[^\\s<>\"]*)?"), "")
     .replace(Regex("(?m)^\\s*(?:مسیر تصویر|image path)\\s*:?\\s*$"), "")
     .trim()
-
-@Composable
-private fun LocalCachedImage(path: String) {
-    val bitmap = produceState<Bitmap?>(initialValue = null, key1 = path) {
-        value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
-    }.value
-    if (bitmap != null) {
-        Image(bitmap.asImageBitmap(), contentDescription = "تصویر آموزشی", modifier = Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit)
-    }
-}
-
-private fun extractImageReferences(source: String): Set<String> {
-    val values = linkedSetOf<String>()
-    val patterns = listOf(
-        Regex("(?i)(?:src|image|image_path|media|url|path)\\s*[\"']?\\s*[:=]\\s*[\"']([^\"']+)") ,
-        Regex("!\\[[^]]*]\\(([^)]+)\\)"),
-        Regex("(?i)(?:/|[a-z0-9_.-]+/)[a-z0-9_./% -]+\\.(?:png|jpe?g|webp|gif)(?:\\?[^\\s\"']*)?")
-    )
-    patterns.forEach { regex -> regex.findAll(source).forEach { match ->
-        val raw = (1..match.groupValues.lastIndex).asSequence().map { match.groupValues[it] }.firstOrNull { it.isNotBlank() } ?: match.value
-        val normalized = runCatching { AndroidUri.decode(raw.trim().trim('\"', '\'', '(', ')')) }.getOrDefault(raw.trim())
-            .substringBefore('?').substringBefore('#').replace('\\', '/')
-        if (normalized.contains('.') && normalized.substringAfterLast('.').lowercase(Locale.ROOT) in setOf("png", "jpg", "jpeg", "webp", "gif")) values += normalized.trimStart('/')
-    } }
-    return values
-}
 
 private fun readStringArray(value: String?): List<String> = runCatching {
     val json = JsonParser.parseString(value ?: "[]").asJsonArray
@@ -2838,49 +2526,5 @@ private fun scheduleReminder(context: Context, id: Long, title: String, remindAt
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
         context is Activity) {
         ActivityCompat.requestPermissions(context, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 902)
-    }
-}
-
-
-@Composable
-private fun SafeLocalCachedImage(path: String) {
-    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, key1 = path) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                val file = File(path)
-                if (!file.isFile || file.length() <= 0L) {
-                    null
-                } else {
-                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
-                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                        null
-                    } else {
-                        var sample = 1
-                        while (bounds.outWidth / sample > 1440 || bounds.outHeight / sample > 1920) {
-                            sample *= 2
-                        }
-                        val options = android.graphics.BitmapFactory.Options().apply {
-                            inSampleSize = sample
-                            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
-                        }
-                        android.graphics.BitmapFactory.decodeFile(file.absolutePath, options)
-                    }
-                }
-            } catch (error: Exception) {
-                android.util.Log.w("MindUnlockImage", "Could not decode cached lesson image: " + path, error)
-                null
-            }
-        }
-    }
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap!!.asImageBitmap(),
-            contentDescription = "تصویر مطلب",
-            modifier = Modifier.fillMaxWidth(),
-            contentScale = ContentScale.Fit
-        )
-    } else {
-        Text("تصویر این مطلب قابل نمایش نیست.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

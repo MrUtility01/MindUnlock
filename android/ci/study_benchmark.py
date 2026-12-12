@@ -8,6 +8,7 @@ import sqlite3
 import statistics
 import tempfile
 import time
+from fts_check import install
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -144,9 +145,30 @@ def compare(directory, n, repetitions):
     assert any("index_content_items_reviewKind" in s for s in plans["DUE"])
     assert any("index_content_items_sourceStatus" in s for s in plans["CHAPTER_PROGRESS"])
     assert all(x.execute("PRAGMA integrity_check").fetchone() == ("ok",) for x in (c,u))
+    before_index = Path(files[0]).stat().st_size
+    index_start = time.perf_counter()
+    with c:
+        install(c)
+    index_seconds = round(time.perf_counter()-index_start, 3)
+    index_bytes = Path(files[0]).stat().st_size - before_index
+    match_sql = """SELECT i.uid, i.chapterId, i.type, substr(i.title,1,240), substr(i.summary,1,400),
+        i.orderIndex, i.sourceStatus, substr(c.title,1,180)
+        FROM mu_search_v1 CROSS JOIN mu_keys k ON k.doc=mu_search_v1.docid
+        CROSS JOIN content_items i ON i.uid=k.uid LEFT JOIN chapters c ON c.id=i.chapterId
+        WHERE mu_search_v1 MATCH ? AND i.sourceStatus='verified'
+        ORDER BY i.chapterId ASC,i.orderIndex ASC,i.uid ASC LIMIT 31"""
+    def search(term):
+        return len(c.execute(match_sql,(term,)).fetchall())
+    rare = measure(lambda: search('"میکرو*"'), repetitions)
+    frequent = measure(lambda: search('"شبکه*"'), repetitions)
+    assert 0 < rare["rows"] <= 31 and frequent["rows"] == 31
+    plans["SEARCH"] = [r[3] for r in c.execute("EXPLAIN QUERY PLAN "+match_sql, ('"میکرو*"',))]
+    assert any("VIRTUAL TABLE INDEX" in s for s in plans["SEARCH"])
+    c.execute("INSERT INTO mu_search_v1(mu_search_v1) VALUES('integrity-check')")
+    c.commit()
     result = dict(platform=platform.machine(), python=platform.python_version(), sqlite=sqlite3.sqlite_version,
                   repetitions=repetitions, content=n, media_entries=(n+16)//17,
-                  baseline=old, dashboard=new, plans=plans)
+                  baseline=old, dashboard=new, plans=plans, index_s=index_seconds, added_index_bytes=index_bytes, rare=rare, frequent=frequent)
     for connection in (db, c, u):
         connection.close()
     return result

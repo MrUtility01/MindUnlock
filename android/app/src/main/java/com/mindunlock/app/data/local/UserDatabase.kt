@@ -54,6 +54,21 @@ interface LearningProfileDao {
 
 @Dao
 interface ProgressDao {
+    @Query("SELECT * FROM progress WHERE itemUid=:uid AND chapterId=:chapterId LIMIT 1")
+    fun observeItem(uid: String, chapterId: String): Flow<ProgressEntity?>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun createIfAbsent(progress: ProgressEntity): Long
+
+    @Query("UPDATE progress SET lastOpenedAt=:openedAt WHERE itemUid=:uid AND chapterId=:chapterId")
+    suspend fun updateOpened(uid: String, chapterId: String, openedAt: Long)
+
+    @Transaction
+    suspend fun markOpened(uid: String, chapterId: String, openedAt: Long) {
+        if (createIfAbsent(ProgressEntity(uid, chapterId, lastOpenedAt=openedAt)) == -1L)
+            updateOpened(uid, chapterId, openedAt)
+    }
+
     @Query("SELECT * FROM progress ORDER BY updatedAt DESC") fun observeAll(): Flow<List<ProgressEntity>>
     @Query("SELECT * FROM progress") suspend fun getAll(): List<ProgressEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertAll(items: List<ProgressEntity>)
@@ -172,6 +187,9 @@ interface NoteDao {
 
 @Dao
 interface BookmarkDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM bookmarks WHERE itemUid=:uid AND chapterId=:chapterId)")
+    fun observeMarked(uid: String, chapterId: String): Flow<Boolean>
+
     @Query("SELECT * FROM bookmarks ORDER BY createdAt DESC") fun observeAll(): Flow<List<BookmarkEntity>>
     @Query("SELECT * FROM bookmarks") suspend fun getAll(): List<BookmarkEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertAll(items: List<BookmarkEntity>)

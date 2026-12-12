@@ -14,6 +14,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ChapterDao {
+    @Query("SELECT substr(title,1,220) AS title, substr(description,1,400) AS description FROM chapters WHERE id=:id LIMIT 1")
+    fun observeHeader(id: String): Flow<ChapterHeader?>
+
+
     @Query("SELECT * FROM chapters ORDER BY orderIndex ASC, title COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<ChapterEntity>>
 
@@ -30,6 +34,8 @@ interface ChapterDao {
     suspend fun upsert(chapter: ChapterEntity)
 }
 
+data class ChapterHeader(val title: String, val description: String?)
+
 data class ContentItemListEntry(
     val uid: String,
     val chapterId: String,
@@ -37,17 +43,18 @@ data class ContentItemListEntry(
     val title: String?,
     val summary: String?,
     val orderIndex: Int,
-    val sourceStatus: String
+    val sourceStatus: String,
+    val chapterTitle: String?
 )
 
 @Dao
 interface ContentItemDao {
-    @Query("SELECT uid, chapterId, type, title, orderIndex, optionsJson, answer, explanation, sourceStatus, metadataJson, summary, reviewKind FROM content_items WHERE uid = :uid LIMIT 1")
-    fun observeMetadata(uid: String): Flow<ContentItemEntity?>
+    @Query("SELECT uid, chapterId, type, title, summary, content, orderIndex, optionsJson, answer, explanation, sourceStatus, metadataJson, reviewKind FROM content_items WHERE uid = :uid LIMIT 1")
+    fun observeReader(uid: String): Flow<ContentItemEntity?>
 
-    @Query("SELECT content FROM content_items WHERE uid = :uid LIMIT 1")
-    fun observeContent(uid: String): Flow<String?>
-    
+    @Query("SELECT chapterId FROM content_items WHERE uid=:uid AND sourceStatus='verified' LIMIT 1")
+    suspend fun verifiedChapterId(uid: String): String?
+
     @Query("SELECT ci.* FROM content_items ci LEFT JOIN chapters c ON c.id = ci.chapterId ORDER BY COALESCE(c.orderIndex, 2147483647), ci.orderIndex, ci.title COLLATE NOCASE")
     fun observeAll(): Flow<List<ContentItemEntity>>
 
@@ -57,17 +64,8 @@ interface ContentItemDao {
     @Query("SELECT * FROM content_items WHERE uid IN (:uids) ORDER BY chapterId, orderIndex, title")
     fun observeByUids(uids: List<String>): Flow<List<ContentItemEntity>>
 
-    @Query("SELECT COUNT(*) FROM content_items WHERE chapterId = :chapterId AND (:sourceStatus = '' OR sourceStatus = :sourceStatus) AND (:type = '' OR lower(type) = :type) AND (:query = '' OR COALESCE(title, '') LIKE '%' || :query || '%' OR COALESCE(summary, '') LIKE '%' || :query || '%' OR COALESCE(content, '') LIKE '%' || :query || '%')")
-    suspend fun getChapterFilteredCount(chapterId: String, type: String, query: String, sourceStatus: String = ""): Int
-
-    @Query("SELECT COUNT(*) FROM content_items WHERE sourceStatus = 'verified' AND (:type = '' OR lower(type) = :type) AND (:query = '' OR COALESCE(title, '') LIKE '%' || :query || '%' OR COALESCE(summary, '') LIKE '%' || :query || '%' OR COALESCE(content, '') LIKE '%' || :query || '%' OR chapterId LIKE '%' || :query || '%')")
-    suspend fun getArchiveFilteredCount(type: String, query: String): Int
-
-    @Query("SELECT uid, chapterId, type, title, summary, orderIndex, sourceStatus FROM content_items WHERE sourceStatus = 'verified' AND (:type = '' OR lower(type) = :type) AND (:query = '' OR COALESCE(title, '') LIKE '%' || :query || '%' OR COALESCE(summary, '') LIKE '%' || :query || '%' OR COALESCE(content, '') LIKE '%' || :query || '%' OR chapterId LIKE '%' || :query || '%') ORDER BY chapterId, orderIndex, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
-    suspend fun getArchivePage(type: String, query: String, limit: Int, offset: Int): List<ContentItemListEntry>
-
-    @Query("SELECT uid, chapterId, type, title, summary, orderIndex, sourceStatus FROM content_items WHERE chapterId = :chapterId AND (:sourceStatus = '' OR sourceStatus = :sourceStatus) AND (:type = '' OR lower(type) = :type) AND (:query = '' OR COALESCE(title, '') LIKE '%' || :query || '%' OR COALESCE(summary, '') LIKE '%' || :query || '%' OR COALESCE(content, '') LIKE '%' || :query || '%') ORDER BY orderIndex, title LIMIT :limit OFFSET :offset")
-    suspend fun getChapterPage(chapterId: String, type: String, query: String, limit: Int, offset: Int, sourceStatus: String = ""): List<ContentItemListEntry>
+    @androidx.room.RawQuery(observedEntities = [ContentItemEntity::class, ChapterEntity::class])
+    fun observeSearchPage(sql: androidx.sqlite.db.SupportSQLiteQuery): Flow<List<ContentItemListEntry>>
 
     @Query("SELECT * FROM content_items WHERE chapterId = :chapterId ORDER BY orderIndex, title")
     suspend fun getForChapter(chapterId: String): List<ContentItemEntity>
@@ -118,8 +116,8 @@ interface MediaCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(media: MediaCacheEntity)
 
-    @Query("SELECT * FROM media_cache")
-    fun observeAll(): Flow<List<MediaCacheEntity>>
+    @Query("SELECT * FROM media_cache WHERE relativePath = :path LIMIT 1")
+    fun observePath(path: String): Flow<MediaCacheEntity?>
 }
 
 @Database(
