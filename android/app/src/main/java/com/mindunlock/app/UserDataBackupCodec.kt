@@ -111,6 +111,7 @@ object UserDataBackupCodec {
     fun decryptIfEncrypted(input: String, password: CharArray): String {
         var key: ByteArray? = null
         try {
+            checkStructure(input)
             val root = runCatching { JsonParser.parseString(input).asJsonObject }.getOrNull()
                 ?: return input
             if (root.get("format")?.takeIf { it.isJsonPrimitive }?.asString != ENCRYPTED_FORMAT) {
@@ -157,8 +158,49 @@ object UserDataBackupCodec {
         }
     }
 
+    /** Reject ambiguous JSON before building a Gson tree or deriving a password key. */
+    private fun checkStructure(text: String) {
+        require(text.length <= BackupSnapshot.MAX_BYTES)
+        try {
+            com.google.gson.stream.JsonReader(text.reader()).use { reader ->
+                reader.strictness = com.google.gson.Strictness.STRICT
+                fun value(depth: Int) {
+                    require(depth <= 12)
+                    when (reader.peek()) {
+                        com.google.gson.stream.JsonToken.BEGIN_OBJECT -> {
+                            val keys = hashSetOf<String>()
+                            reader.beginObject()
+                            while (reader.hasNext()) {
+                                val name = reader.nextName()
+                                require(name.length <= 128 && keys.add(name) && keys.size <= 64)
+                                value(depth+1)
+                            }
+                            reader.endObject()
+                        }
+                        com.google.gson.stream.JsonToken.BEGIN_ARRAY -> {
+                            var n = 0
+                            reader.beginArray()
+                            while (reader.hasNext()) {
+                                require(++n <= 50_000)
+                                value(depth+1)
+                            }
+                            reader.endArray()
+                        }
+                        else -> reader.skipValue()
+                    }
+                }
+                require(reader.peek() == com.google.gson.stream.JsonToken.BEGIN_OBJECT)
+                value(0)
+                require(reader.peek() == com.google.gson.stream.JsonToken.END_DOCUMENT)
+            }
+        } catch (_: Exception) {
+            throw IllegalArgumentException("ساختار، اندازه یا کلیدهای فایل پشتیبان معتبر نیستند.")
+        }
+    }
+
     fun decode(json: String): UserDataBackupDocument {
         require(json.isNotBlank()) { "فایل پشتیبان خالی است." }
+        checkStructure(json)
         val root = runCatching { JsonParser.parseString(json).asJsonObject }
             .getOrElse { throw IllegalArgumentException("ساختار JSON فایل پشتیبان معتبر نیست.") }
         val schema = root.get("schemaVersion")?.takeIf { it.isJsonPrimitive }?.asInt
@@ -172,6 +214,7 @@ object UserDataBackupCodec {
             ?: throw IllegalArgumentException("بخش داده‌های پشتیبان وجود ندارد.")
         requiredCollections.forEach { key ->
             val collection = payloadJson.get(key)
+            require(schema < 3 || collection != null) { "بخش الزامی نسخهٔ ۳ موجود نیست." }
             if (collection != null) {
                 require(collection.isJsonArray) { "ساختار بخش داده «$key» معتبر نیست." }
                 require(collection.asJsonArray.size() <= 50_000) { "تعداد رکوردهای «$key» از حد مجاز بیشتر است." }
@@ -196,7 +239,7 @@ object UserDataBackupCodec {
         return UserDataBackupDocument(schema, exportedAt, appVersion, payload)
     }
 
-    private fun validateUniqueKeys(payload: UserDataBackupPayload) {
+    internal fun validateUniqueKeys(payload: UserDataBackupPayload) {
         require(payload.progress.map { it.itemUid }.distinct().size == payload.progress.size) { "رکورد پیشرفت تکراری است." }
         require(payload.bookmarks.map { it.itemUid }.distinct().size == payload.bookmarks.size) { "نشانک تکراری است." }
         require(payload.labStepProgress.map { it.itemUid to it.stepIndex }.distinct().size == payload.labStepProgress.size) { "مرحله آزمایشگاه تکراری است." }

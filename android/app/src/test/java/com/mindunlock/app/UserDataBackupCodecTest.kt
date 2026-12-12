@@ -433,4 +433,18 @@ class UserDataBackupCodecTest {
         }
     }
 
+    @Test
+    fun rejectsAmbiguousKeysDeepNestingAndIncompleteCurrentSchema() {
+        val encoded = UserDataBackupCodec.encode(UserDataBackupPayload(),1234L,"test")
+        val ambiguous = """{"schemaVersion":1,""" + encoded.drop(1)
+        val nested = """{"x":""" + "[".repeat(15) + "0" + "]".repeat(15) + "}"
+        val root = com.google.gson.JsonParser.parseString(encoded).asJsonObject
+        val data = root.getAsJsonObject("payload")
+        data.remove("notes")
+        root.addProperty("sha256", java.security.MessageDigest.getInstance("SHA-256")
+            .digest(data.toString().toByteArray()).joinToString("") { "%02x".format(it) })
+        listOf(ambiguous, nested, root.toString(), encoded + "{}").forEach {
+            assertThrows(IllegalArgumentException::class.java) { UserDataBackupCodec.decode(it) }
+        }
+    }
 }

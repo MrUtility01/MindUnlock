@@ -9,6 +9,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
 
 object UserDataBackupManager {
     suspend fun export(
@@ -16,30 +17,13 @@ object UserDataBackupManager {
         userDb: UserDatabase,
         exportedAt: Long = System.currentTimeMillis()
     ): String = withContext(Dispatchers.IO) {
-        val payload = userDb.withTransaction {
-            UserDataBackupPayload(
-                progress = userDb.progressDao().getAll(),
-                notes = userDb.noteDao().getAll(),
-                bookmarks = userDb.bookmarkDao().getAll(),
-                tasks = userDb.studyTaskDao().getAll(),
-                mindDump = userDb.mindDumpDao().getAll(),
-                journalEntries = userDb.journalEntryDao().getAll(),
-                laterTopics = userDb.laterTopicDao().getAll(),
-                labStepProgress = userDb.labStepProgressDao().getAll(),
-                learningSessions = userDb.learningSessionDao().getAll(),
-                labQuestionResponses = userDb.labQuestionResponseDao().getAll(),
-                learningProfile = listOfNotNull(userDb.learningProfileDao().get()),
-                learningSessionFeedback = userDb.learningSessionFeedbackDao().getAll(),
-                learningStageProgress = userDb.learningStageProgressDao().getAll(),
-                mindMapNodes = userDb.mindMapDao().getAllNodes(),
-                mindMapEdges = userDb.mindMapDao().getAllEdges()
-            )
-        }
-        val version = runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
-        }.getOrDefault("unknown")
-        UserDataBackupCodec.encode(payload, exportedAt, version)
+        val version = appVersion(context)
+        userDb.withTransaction { BackupSnapshot.encode(userDb.backupPages(), exportedAt, version) }
     }
+
+    private fun appVersion(context: Context): String = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
+    }.getOrDefault("unknown")
 
     /**
      * Permanently removes user-owned records while preserving the separately managed learning content DB.
@@ -81,16 +65,27 @@ object UserDataBackupManager {
         require(document.schemaVersion in 1..UserDataBackupCodec.CURRENT_SCHEMA_VERSION) {
             "نسخه ساختار پشتیبان پشتیبانی نمی‌شود."
         }
+        require(document.exportedAt > 0 && document.payload.totalRecords > 0) { "پشتیبان خالی یا نامعتبر است." }
+        UserDataBackupCodec.validateUniqueKeys(document.payload)
         val safetyDirectory = File(context.filesDir, "backup-safety")
-        // Persist a complete safety copy before touching any database table.
-        val safetyJson = export(context, userDb)
-        writeSafetyBackupAtomically(safetyDirectory, safetyJson)
+        val version = appVersion(context)
+        val retained = userDb.withTransaction {
+            // No writer may slip between snapshot and replacement. Any failure aborts all writes.
+            val safetyJson = BackupSnapshot.encode(userDb.backupPages(), System.currentTimeMillis(), version)
+            val safetyFile = writeSafetyBackupAtomically(safetyDirectory, safetyJson)
+            val expected = java.security.MessageDigest.getInstance("SHA-256").digest(safetyJson.toByteArray(Charsets.UTF_8))
+            val actual = java.security.MessageDigest.getInstance("SHA-256")
+            safetyFile.inputStream().use { input ->
+                val buffer = ByteArray(16384)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    actual.update(buffer, 0, n)
+                }
+            }
+            check(expected.contentEquals(actual.digest())) { "نسخهٔ ایمنی روی دیسک تأیید نشد." }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
 
-        safetyDirectory.listFiles()?.filter { it.isFile && it.name.endsWith(".json") }
-            ?.sortedByDescending { it.lastModified() }
-            ?.drop(3)?.forEach { it.delete() }
-
-        userDb.withTransaction {
             userDb.progressDao().deleteAll()
             userDb.noteDao().deleteAll()
             userDb.bookmarkDao().deleteAll()
@@ -121,8 +116,24 @@ object UserDataBackupManager {
             document.payload.learningSessionFeedback.takeIf { it.isNotEmpty() }?.let { userDb.learningSessionFeedbackDao().upsertAll(it) }
             document.payload.learningStageProgress.takeIf { it.isNotEmpty() }?.let { userDb.learningStageProgressDao().upsertAll(it) }
             document.payload.mindMapNodes.forEach { userDb.mindMapDao().insertNode(it) }
-            document.payload.mindMapEdges.forEach { userDb.mindMapDao().insertEdge(it) }
+            document.payload.mindMapEdges.forEach { check(userDb.mindMapDao().insertEdge(it) != -1L) }
+            check(userDb.backupPages().recordCount() == document.payload.totalRecords.toLong()) {
+                "تعداد ردیف‌های بازیابی‌شده با نسخهٔ پشتیبان هم‌خوانی ندارد."
+            }
+            val sql = userDb.openHelper.writableDatabase
+            sql.query("PRAGMA foreign_key_check").use { check(!it.moveToFirst()) { "پیوند نامعتبر است." } }
+            sql.query("PRAGMA quick_check(1)").use {
+                check(it.moveToFirst() && it.getString(0) == "ok") { "سلامت پایگاه‌داده تأیید نشد." }
+            }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            safetyFile
         }
+        // Only prune older snapshots after a successful commit. Never remove the current snapshot.
+        runCatching {
+            safetyDirectory.listFiles()?.filter { it != retained && it.isFile && it.name.startsWith("before-restore-") && it.name.endsWith(".json") }
+                ?.sortedByDescending { it.lastModified() }?.drop(2)?.forEach { it.delete() }
+        }
+        Unit
     }
 }
 

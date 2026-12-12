@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 72 و در آزمون 32 است. 25 صفحهٔ متصل به ناوبری، 21 رابط DAO و 96 متد خواندن Room دیده شد. 28 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 74 و در آزمون 32 است. 25 صفحهٔ متصل به ناوبری، 22 رابط DAO و 112 متد خواندن Room دیده شد. 28 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -43,6 +43,22 @@
 
 | رابط | متد | جدول | سقف | شیوه |
 |---|---|---|---|---|
+| BackupPagesDao | bookmarks | bookmarks | 10 | suspend |
+| BackupPagesDao | journalEntries | journal_entries | 10 | suspend |
+| BackupPagesDao | labQuestionResponses | lab_question_responses | 10 | suspend |
+| BackupPagesDao | labStepProgress | lab_step_progress | 10 | suspend |
+| BackupPagesDao | laterTopics | later_topics | 10 | suspend |
+| BackupPagesDao | learningProfile | learning_profile | 10 | suspend |
+| BackupPagesDao | learningSessionFeedback | learning_session_feedback | 10 | suspend |
+| BackupPagesDao | learningSessions | learning_sessions | 10 | suspend |
+| BackupPagesDao | learningStageProgress | learning_stage_progress | 10 | suspend |
+| BackupPagesDao | mindDump | mind_dump | 10 | suspend |
+| BackupPagesDao | mindMapEdges | mind_map_edges | 10 | suspend |
+| BackupPagesDao | mindMapNodes | mind_map_nodes | 10 | suspend |
+| BackupPagesDao | notes | notes | 10 | suspend |
+| BackupPagesDao | progress | progress | 10 | suspend |
+| BackupPagesDao | recordCount | progress | تکی یا تجمیع | suspend |
+| BackupPagesDao | tasks | study_tasks | 10 | suspend |
 | BookmarkDao | exists | bookmarks | تکی یا تجمیع | suspend |
 | BookmarkDao | getAll | bookmarks | بدون حد SQL | suspend |
 | BookmarkDao | observeAll | bookmarks | بدون حد SQL | Flow |
@@ -144,6 +160,7 @@
 
 | رابط | متدها |
 |---|---|
+| BackupPagesDao | — |
 | BookmarkDao | addIfAbsent, delete, deleteAll, upsert, upsertAll |
 | ChapterDao | upsert |
 | ContentItemDao | deleteForChapter, firstCollision, insertClassified, upsertAll |
@@ -207,20 +224,6 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | MindMapScreen.kt | MindMapScreen | studyTaskDao().searchMindMapSources |
 | MindMapScreen.kt | MindMapScreen | laterTopicDao().searchMindMapSources |
 | MindMapScreen.kt | MindMapScreen | journalEntryDao().searchMindMapSources |
-| UserDataBackupManager.kt | export | progressDao().getAll |
-| UserDataBackupManager.kt | export | noteDao().getAll |
-| UserDataBackupManager.kt | export | bookmarkDao().getAll |
-| UserDataBackupManager.kt | export | studyTaskDao().getAll |
-| UserDataBackupManager.kt | export | mindDumpDao().getAll |
-| UserDataBackupManager.kt | export | journalEntryDao().getAll |
-| UserDataBackupManager.kt | export | laterTopicDao().getAll |
-| UserDataBackupManager.kt | export | labStepProgressDao().getAll |
-| UserDataBackupManager.kt | export | learningSessionDao().getAll |
-| UserDataBackupManager.kt | export | labQuestionResponseDao().getAll |
-| UserDataBackupManager.kt | export | learningSessionFeedbackDao().getAll |
-| UserDataBackupManager.kt | export | learningStageProgressDao().getAll |
-| UserDataBackupManager.kt | export | mindMapDao().getAllNodes |
-| UserDataBackupManager.kt | export | mindMapDao().getAllEdges |
 | data/remote/GitHubContentSyncRepository.kt | inspectOnIo | contentItemDao().getForChapter |
 | data/remote/GitHubContentSyncRepository.kt | importSelectedOnIo | contentItemDao().getForChapter |
 | data/remote/GitHubContentSyncRepository.kt | importSelectedOnIo | contentItemDao().getForChapter |
@@ -238,7 +241,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/StudyScreens.kt | 152381 | 2413 |
 | GrowthPathScreen.kt | 53635 | 202 |
 | data/remote/GitHubContentSyncRepository.kt | 41788 | 755 |
-| data/local/UserDatabase.kt | 33287 | 543 |
+| data/local/UserDatabase.kt | 33334 | 544 |
 | MainActivity.kt | 32931 | 546 |
 | MindMapScreen.kt | 32436 | 547 |
 | LearningEngineScreen.kt | 30710 | 484 |
@@ -246,10 +249,10 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/DashboardScreen.kt | 23164 | 348 |
 | MindDumpScreen.kt | 22652 | 425 |
 | QuickReference.kt | 19696 | 72 |
+| UserDataBackupCodec.kt | 19559 | 285 |
 | LaterTopicsScreen.kt | 19330 | 349 |
 | LearningProfileScreen.kt | 18115 | 261 |
-| UserDataBackupCodec.kt | 17438 | 242 |
-| BackupRestoreScreen.kt | 15682 | 253 |
+| BackupRestoreScreen.kt | 17192 | 279 |
 | ui/GitHubBrowserScreen.kt | 15550 | 256 |
 | JournalScreen.kt | 15474 | 257 |
 | ui/GitHubAuthCard.kt | 14689 | 241 |
@@ -259,10 +262,10 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/remote/GitHubPublicRepository.kt | 10964 | 216 |
 | LearningAnalytics.kt | 10234 | 232 |
 | QuickReferenceScreen.kt | 9943 | 140 |
+| UserDataBackupManager.kt | 9098 | 170 |
 | data/local/MindDumpWorkflow.kt | 9085 | 173 |
 | CrashDiagnostics.kt | 8553 | 199 |
 | data/local/Entities.kt | 8485 | 240 |
-| UserDataBackupManager.kt | 8114 | 159 |
 | data/local/ContentSearch.kt | 7606 | 144 |
 | ui/ContentBrowser.kt | 7132 | 113 |
 | data/repository/ProgressRepository.kt | 7107 | 122 |
@@ -287,6 +290,8 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/remote/GitHubRepositorySettings.kt | 3465 | 68 |
 | ui/GitHubRepositorySettingsCard.kt | 3428 | 54 |
 | data/local/ReaderMedia.kt | 3382 | 67 |
+| data/local/BackupPagesDao.kt | 3327 | 72 |
+| BackupSnapshot.kt | 3176 | 72 |
 | StartupTemporaryCleanup.kt | 2991 | 75 |
 | ui/theme/Theme.kt | 2875 | 76 |
 | PlannerPolicy.kt | 2731 | 69 |

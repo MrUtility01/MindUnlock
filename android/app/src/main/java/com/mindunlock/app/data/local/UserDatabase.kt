@@ -412,6 +412,7 @@ interface LaterTopicDao {
 
 @Database(entities = [ProgressEntity::class, NoteEntity::class, BookmarkEntity::class, StudyTaskEntity::class, MindDumpEntity::class, JournalEntryEntity::class, LaterTopicEntity::class, LabStepProgressEntity::class, LearningSessionEntity::class, LabQuestionResponseEntity::class, LearningProfileEntity::class, LearningSessionFeedbackEntity::class, LearningStageProgressEntity::class, MindMapNodeEntity::class, MindMapEdgeEntity::class], version = 15, exportSchema = false)
 abstract class UserDatabase : RoomDatabase() {
+    abstract fun backupPages(): BackupPagesDao
     abstract fun labPages(): LabPagesDao
     abstract fun personalPages(): PersonalPagesDao
     abstract fun dashboardDao(): DashboardDao

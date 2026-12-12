@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.mindunlock.app.data.local.UserDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -54,17 +55,28 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
                 status = "در حال آماده‌سازی پشتیبان..."
                 try {
                     require(!encryptBackups || backupPassword.length >= 8) { "برای پشتیبان رمزگذاری‌شده، گذرواژه حداقل ۸ نویسه‌ای وارد کن." }
-                    val plainJson = UserDataBackupManager.export(context, userDb)
-                    val json = if (encryptBackups) UserDataBackupCodec.encrypt(plainJson, backupPassword.toCharArray()) else plainJson
-                    val written = withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri, "w")?.use { output ->
-                            output.write(json.toByteArray(Charsets.UTF_8))
-                            output.flush()
-                            true
-                        } ?: false
+                    val encrypted = encryptBackups
+                    val password = backupPassword.toCharArray()
+                    backupPassword = ""
+                    val size = try {
+                        withContext(Dispatchers.IO) {
+                            val plain = UserDataBackupManager.export(context, userDb)
+                            val text = if (encrypted) UserDataBackupCodec.encrypt(plain, password) else plain
+                            val bytes = text.toByteArray(Charsets.UTF_8)
+                            require(bytes.size <= BackupSnapshot.MAX_BYTES) { "حجم پشتیبان از حد قابل بازیابی بیشتر است." }
+                            ensureActive()
+                            context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                                output.write(bytes)
+                                output.flush()
+                            } ?: error("فایل مقصد باز نشد.")
+                            bytes.size
+                        }
+                    } finally {
+                        password.fill(Char.MIN_VALUE)
                     }
-                    status = if (written) "پشتیبان با موفقیت ذخیره شد. حجم فایل: ${json.toByteArray(Charsets.UTF_8).size / 1024} کیلوبایت."
-                    else "امکان نوشتن فایل در محل انتخاب‌شده وجود نداشت."
+                    status = PersianDate.toPersianDigits("پشتیبان ذخیره شد. حجم فایل ${size / 1024} کیلوبایت است.")
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     status = "ساخت پشتیبان ناموفق بود: ${error.message ?: "خطای نامشخص"}"
                 } finally {
@@ -82,8 +94,8 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
                 busy = true
                 status = "در حال آماده‌سازی خروجی Markdown..."
                 try {
-                    val markdown = UserDataMarkdownExporter.export(context, userDb)
                     val written = withContext(Dispatchers.IO) {
+                        val markdown = UserDataMarkdownExporter.export(context, userDb)
                         context.contentResolver.openOutputStream(uri, "w")?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
                             writer.write(markdown)
                             writer.flush()
@@ -92,6 +104,8 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
                     }
                     status = if (written) "خروجی Markdown با موفقیت ذخیره شد."
                     else "امکان نوشتن فایل Markdown وجود نداشت."
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     status = "ساخت خروجی Markdown ناموفق بود: ${error.message ?: "خطای نامشخص"}"
                 } finally {
@@ -109,26 +123,36 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
                 busy = true
                 status = "در حال بررسی فایل پشتیبان..."
                 try {
-                    val json = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use { input ->
-                            val output = java.io.ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var totalBytes = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                totalBytes += count
-                                require(totalBytes <= 25 * 1024 * 1024) { "حداکثر حجم فایل پشتیبان ۲۵ مگابایت است." }
-                                output.write(buffer, 0, count)
-                            }
-                            String(output.toByteArray(), Charsets.UTF_8)
-                        } ?: throw IllegalStateException("فایل قابل خواندن نیست.")
+                    val password = backupPassword.toCharArray()
+                    backupPassword = ""
+                    val decoded = try {
+                        withContext(Dispatchers.IO) {
+                            val json = context.contentResolver.openInputStream(uri)?.use { input ->
+                                val output = java.io.ByteArrayOutputStream()
+                                val buffer = ByteArray(16384)
+                                while (true) {
+                                    ensureActive()
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    require(count > 0 && output.size() + count <= BackupSnapshot.MAX_BYTES) {
+                                        "حداکثر حجم فایل پشتیبان ۲۵ مگابایت است."
+                                    }
+                                    output.write(buffer, 0, count)
+                                }
+                                Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(output.toByteArray())).toString()
+                            } ?: error("فایل قابل خواندن نیست.")
+                            val plain = UserDataBackupCodec.decryptIfEncrypted(json, password)
+                            ensureActive()
+                            UserDataBackupCodec.decode(plain)
+                        }
+                    } finally {
+                        password.fill(Char.MIN_VALUE)
                     }
-                    val plainJson = UserDataBackupCodec.decryptIfEncrypted(json, backupPassword.toCharArray())
-                    val decoded = UserDataBackupCodec.decode(plainJson)
                     require(decoded.payload.totalRecords > 0) { "فایل معتبر است اما هیچ رکورد شخصی ندارد؛ برای جلوگیری از پاک‌شدن ناخواسته، بازیابی خالی مجاز نیست." }
                     pending = decoded
                     status = "فایل معتبر است. پیش از بازیابی، اطلاعات فعلی به‌صورت خودکار در پوشه خصوصی برنامه پشتیبان‌گیری می‌شود."
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     status = "فایل پشتیبان رد شد: ${error.message ?: "خطای نامشخص"}"
                 } finally {
@@ -163,6 +187,7 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
                 Text("موارد خارج از پشتیبان", fontWeight = FontWeight.SemiBold)
                 Text("• کتابخانه محتوای آموزشی و فایل فصل‌ها؛ این محتوا از منبع همگام‌سازی دوباره دریافت می‌شود.")
                 Text("• فایل‌های حافظهٔ موقت.")
+                Text("• منتخب‌های بانک مرجع روی همین دستگاه می‌مانند و با پشتیبان نسخهٔ ۳ منتقل نمی‌شوند.")
                 Text("• تنظیمات برنامه، رمز قفل و اطلاعات اتصال.")
                 Text("این جداسازی مانع انتقال ناخواسته تنظیمات حساس یا فایل‌های حجیم می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -184,7 +209,7 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
         ) { Text("انتخاب فایل و بررسی پشتیبان") }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Checkbox(checked = encryptBackups, onCheckedChange = { encryptBackups = it })
+            Checkbox(checked = encryptBackups, enabled = !busy, onCheckedChange = { encryptBackups = it })
             Column(Modifier.weight(1f)) {
                 Text("رمزگذاری فایل پشتیبان", fontWeight = FontWeight.SemiBold)
                 Text("پیشنهاد می‌شود روشن بماند.", style = MaterialTheme.typography.bodySmall)
@@ -192,6 +217,7 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
         }
         OutlinedTextField(
             value = backupPassword,
+            enabled = !busy,
             onValueChange = { backupPassword = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("گذرواژه پشتیبان") },
@@ -214,7 +240,7 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
             onDismissRequest = { if (!busy) pending = null },
             title = { Text("تأیید بازیابی اطلاعات") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("این عملیات داده‌های فعلی را با محتوای فایل جایگزین می‌کند.")
                     Text("تاریخ پشتیبان: ${PersianDate.format(document.exportedAt)}")
                     Text("نسخه برنامه هنگام ساخت: ${document.appVersion.ifBlank { "نامشخص" }}")
