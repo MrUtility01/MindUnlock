@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 74 و در آزمون 32 است. 25 صفحهٔ متصل به ناوبری، 22 رابط DAO و 112 متد خواندن Room دیده شد. 28 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 76 و در آزمون 33 است. 25 صفحهٔ متصل به ناوبری، 22 رابط DAO و 113 متد خواندن Room دیده شد. 26 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -63,15 +63,16 @@
 | BookmarkDao | getAll | bookmarks | بدون حد SQL | suspend |
 | BookmarkDao | observeAll | bookmarks | بدون حد SQL | Flow |
 | BookmarkDao | observeMarked | bookmarks | تکی یا تجمیع | Flow |
+| ChapterDao | bundlePage | chapters | 20 | suspend |
+| ChapterDao | firstBundleTitle | chapters | تکی یا تجمیع | suspend |
 | ChapterDao | get | chapters | تکی یا تجمیع | suspend |
-| ChapterDao | getAll | chapters | بدون حد SQL | suspend |
 | ChapterDao | observeAvailableRoadmapIds | chapters | 50 | Flow |
 | ChapterDao | observeHeader | chapters | تکی یا تجمیع | Flow |
 | ChapterDao | observeRoadmapCount | chapters | تکی یا تجمیع | Flow |
 | ContentItemDao | countConflictingUids | content_items | بدون حد SQL | suspend |
+| ContentItemDao | fingerprintPage | content_items | 10 | suspend |
 | ContentItemDao | get | content_items | تکی یا تجمیع | suspend |
 | ContentItemDao | getByUids | content_items | 50 | suspend |
-| ContentItemDao | getForChapter | content_items | بدون حد SQL | suspend |
 | ContentItemDao | observe | content_items | تکی یا تجمیع | Flow |
 | ContentItemDao | observeReader | content_items | تکی یا تجمیع | Flow |
 | ContentItemDao | observeSearchPage | content_items | ۳۱، RawQuery | Flow |
@@ -224,29 +225,20 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | MindMapScreen.kt | MindMapScreen | studyTaskDao().searchMindMapSources |
 | MindMapScreen.kt | MindMapScreen | laterTopicDao().searchMindMapSources |
 | MindMapScreen.kt | MindMapScreen | journalEntryDao().searchMindMapSources |
-| data/remote/GitHubContentSyncRepository.kt | inspectOnIo | contentItemDao().getForChapter |
-| data/remote/GitHubContentSyncRepository.kt | importSelectedOnIo | contentItemDao().getForChapter |
-| data/remote/GitHubContentSyncRepository.kt | importSelectedOnIo | contentItemDao().getForChapter |
-| data/remote/GitHubContentSyncRepository.kt | keepLocalVersionOnIo | contentItemDao().getForChapter |
-| data/remote/GitHubContentSyncRepository.kt | takeRemoteVersionOnIo | contentItemDao().getForChapter |
-| data/remote/GitHubContentSyncRepository.kt | takeRemoteVersionOnIo | contentItemDao().getForChapter |
-| data/remote/GitHubContentSyncRepository.kt | takeRemoteVersionOnIo | contentItemDao().getForChapter |
-| data/remote/GitHubContentSyncRepository.kt | githubBundleChapters | chapterDao().getAll |
-| data/remote/GitHubContentSyncRepository.kt | githubBundleFingerprint | contentItemDao().getForChapter |
 
 ## اندازهٔ فایل‌ها و وابستگی‌های مستقیم
 
 | فایل Kotlin برنامه | بایت | خط |
 |---|---:|---:|
-| ui/StudyScreens.kt | 152381 | 2413 |
+| ui/StudyScreens.kt | 152259 | 2411 |
 | GrowthPathScreen.kt | 53635 | 202 |
-| data/remote/GitHubContentSyncRepository.kt | 41788 | 755 |
+| data/remote/GitHubContentSyncRepository.kt | 39483 | 712 |
 | data/local/UserDatabase.kt | 33334 | 544 |
-| MainActivity.kt | 32931 | 546 |
+| MainActivity.kt | 32645 | 541 |
 | MindMapScreen.kt | 32436 | 547 |
 | LearningEngineScreen.kt | 30710 | 484 |
 | data/repository/SyncRepository.kt | 23876 | 428 |
-| ui/DashboardScreen.kt | 23164 | 348 |
+| ui/DashboardScreen.kt | 23107 | 347 |
 | MindDumpScreen.kt | 22652 | 425 |
 | QuickReference.kt | 19696 | 72 |
 | UserDataBackupCodec.kt | 19559 | 285 |
@@ -271,10 +263,10 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/repository/ProgressRepository.kt | 7107 | 122 |
 | PersianDate.kt | 6627 | 161 |
 | StartupRecoveryActivity.kt | 6536 | 149 |
+| data/local/AppDatabase.kt | 6254 | 161 |
 | data/local/PersonalPagesDao.kt | 6114 | 127 |
 | ui/RoadmapCatalogScreen.kt | 5658 | 86 |
 | data/local/LegacyDatabaseMigrator.kt | 5619 | 98 |
-| data/local/AppDatabase.kt | 5587 | 146 |
 | UserDataMarkdownExporter.kt | 4985 | 50 |
 | LearningPathPolicy.kt | 4848 | 132 |
 | data/repository/LearningRepository.kt | 4787 | 82 |
@@ -294,9 +286,11 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | BackupSnapshot.kt | 3176 | 72 |
 | StartupTemporaryCleanup.kt | 2991 | 75 |
 | ui/theme/Theme.kt | 2875 | 76 |
+| data/remote/LocalFingerprint.kt | 2764 | 63 |
 | PlannerPolicy.kt | 2731 | 69 |
 | data/local/LabPagesDao.kt | 2697 | 64 |
 | LearningStagePolicy.kt | 2552 | 39 |
+| MobileIcons.kt | 2541 | 84 |
 | data/local/ContentMigration.kt | 2280 | 44 |
 | ReviewPolicy.kt | 1833 | 41 |
 | AppLock.kt | 1787 | 35 |
@@ -305,8 +299,8 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | StudyReminderReceiver.kt | 1696 | 37 |
 | DownloadAuditLog.kt | 1660 | 40 |
 | data/model/SyncModels.kt | 1498 | 53 |
-| data/remote/SyncApi.kt | 1417 | 44 |
 | data/repository/SyncEndpointPolicy.kt | 1285 | 26 |
+| data/remote/SyncApi.kt | 1214 | 39 |
 | ReviewScheduler.kt | 1199 | 36 |
 | LearningPersonalTopicPolicy.kt | 906 | 25 |
 | data/local/MindDumpTaskMapper.kt | 716 | 21 |
@@ -319,7 +313,6 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 - `id("org.jetbrains.kotlin.android") version "2.0.21" apply false`
 - `id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false`
 - `id("com.google.devtools.ksp") version "2.0.21-1.0.25" apply false`
-- `implementation("org.apache.commons:commons-compress:1.27.1")`
 - `val composeBom = platform("androidx.compose:compose-bom:2024.10.01")`
 - `implementation(composeBom)`
 - `androidTestImplementation(composeBom)`
@@ -327,22 +320,18 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 - `implementation("androidx.activity:activity-compose:1.9.3")`
 - `implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")`
 - `implementation("androidx.compose.ui:ui")`
-- `implementation("androidx.compose.ui:ui-tooling-preview")`
 - `implementation("androidx.compose.material3:material3")`
-- `implementation("androidx.compose.material:material-icons-extended")`
+- `implementation("androidx.compose.material:material-icons-core")`
 - `implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")`
 - `implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")`
 - `implementation("androidx.room:room-runtime:2.6.1")`
 - `implementation("androidx.room:room-ktx:2.6.1")`
 - `ksp("androidx.room:room-compiler:2.6.1")`
 - `implementation("com.squareup.okhttp3:okhttp:4.12.0")`
-- `implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")`
 - `implementation("com.squareup.retrofit2:retrofit:2.11.0")`
 - `implementation("com.squareup.retrofit2:converter-gson:2.11.0")`
 - `implementation("com.google.code.gson:gson:2.11.0")`
 - `implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")`
-- `debugImplementation("androidx.compose.ui:ui-tooling")`
-- `debugImplementation("androidx.compose.ui:ui-test-manifest")`
 - `testImplementation("junit:junit:4.13.2")`
 - `testImplementation("org.robolectric:robolectric:4.14.1")`
 

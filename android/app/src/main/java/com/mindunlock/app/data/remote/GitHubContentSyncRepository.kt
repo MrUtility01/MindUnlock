@@ -92,11 +92,11 @@ class GitHubContentSyncRepository(
             if (!sourceAvailable) {
                 GitHubContentSyncEntry(item, GitHubContentSyncStatus.UNAVAILABLE)
             } else if (item.format in COMPRESSED_COURSE_FORMATS) {
-                val existing = githubBundleChapters()
-                val bundleTitle = existing.firstOrNull()?.title ?: item.title
+                val existing = database.chapterDao().firstBundleTitle(GITHUB_BUNDLE_CHAPTER_PREFIX)
+                val bundleTitle = existing ?: item.title
                 val baseRemote = preferences.getString(remoteBaseKey(item.id), null)
                 val baseLocal = preferences.getString(localBaseKey(item.id), null)
-                if (existing.isEmpty()) {
+                if (existing == null) {
                     GitHubContentSyncEntry(item, GitHubContentSyncStatus.NEW)
                 } else if (baseRemote == null || baseLocal == null) {
                     GitHubContentSyncEntry(item, GitHubContentSyncStatus.UNTRACKED_LOCAL, bundleTitle)
@@ -117,8 +117,7 @@ class GitHubContentSyncRepository(
                 if (local == null) {
                     GitHubContentSyncEntry(item, GitHubContentSyncStatus.NEW)
                 } else {
-                    val localItems = database.contentItemDao().getForChapter(localChapterId(item.id))
-                    val currentFingerprint = fingerprint(local, localItems)
+                    val currentFingerprint = fingerprints.chapter(local)
                     val baseRemote = preferences.getString(remoteBaseKey(item.id), null)
                     val baseLocal = preferences.getString(localBaseKey(item.id), null)
                     val status = when {
@@ -199,13 +198,10 @@ class GitHubContentSyncRepository(
                         "نسخه محلی هنگام واردسازی حذف شده؛ فهرست را تازه‌سازی کن."
                     entry.status == GitHubContentSyncStatus.REMOTE_UPDATE && (
                         expectedLocal == null ||
-                            fingerprint(latest!!, database.contentItemDao().getForChapter(localId)) != expectedLocal
+                            fingerprints.chapter(latest!!) != expectedLocal
                     ) -> "نسخه محلی هنگام واردسازی تغییر کرده؛ برای جلوگیری از ازدست‌رفتن تغییرات متوقف شد."
                     else -> {
-                        val uidCollision = parsed.second.firstNotNullOfOrNull { candidate ->
-                            database.contentItemDao().get(candidate.uid)
-                                ?.takeIf { it.chapterId != localId }?.uid
-                        }
+                        val uidCollision = database.contentItemDao().firstCollision(parsed.second.map { it.uid }, setOf(localId))?.uid
                         if (uidCollision != null) {
                             "شناسه آیتم $uidCollision قبلاً در فصل دیگری استفاده شده است."
                         } else {
@@ -224,10 +220,9 @@ class GitHubContentSyncRepository(
             }
             val saved = database.chapterDao().get(localChapterId(entry.item.id))
                 ?: error("ثبت فصل «${entry.item.title}» در پایگاه داده تأیید نشد.")
-            val savedItems = database.contentItemDao().getForChapter(localChapterId(entry.item.id))
             preferences.edit()
                 .putString(remoteBaseKey(entry.item.id), entry.item.contentHash)
-                .putString(localBaseKey(entry.item.id), fingerprint(saved, savedItems))
+                .putString(localBaseKey(entry.item.id), fingerprints.chapter(saved))
                 .apply()
             imported++
             importedItems += parsed.second.size
@@ -256,7 +251,7 @@ class GitHubContentSyncRepository(
             val localId = localChapterId(id)
             val local = database.chapterDao().get(localId)
                 ?: throw IllegalStateException("نسخه محلی دیگر وجود ندارد؛ فهرست را تازه‌سازی کن.")
-            fingerprint(local, database.contentItemDao().getForChapter(localId))
+            fingerprints.chapter(local)
         }
         preferences.edit()
             .putString(remoteBaseKey(id), entry.item.contentHash)
@@ -284,7 +279,7 @@ class GitHubContentSyncRepository(
         val expectedLocal = database.withTransaction {
             val chapter = database.chapterDao().get(localId)
                 ?: throw IllegalStateException("نسخه محلی حذف شده؛ فهرست را تازه‌سازی کن.")
-            fingerprint(chapter, database.contentItemDao().getForChapter(localId))
+            fingerprints.chapter(chapter)
         }
         val file = remote.readTextFile(entry.item.path)
         require(file.size <= MAX_CONTENT_BYTES) { "فایل از سقف مجاز بزرگ‌تر است." }
@@ -296,14 +291,11 @@ class GitHubContentSyncRepository(
         database.withTransaction {
             val latest = database.chapterDao().get(localId)
                 ?: throw IllegalStateException("نسخه محلی حذف شده؛ فهرست را تازه‌سازی کن.")
-            val items = database.contentItemDao().getForChapter(localId)
-            val current = fingerprint(latest, items)
+            val current = fingerprints.chapter(latest)
             require(current == expectedLocal) {
                 "نسخه محلی هنگام حل تعارض تغییر کرده؛ عملیات متوقف شد و باید دوباره بررسی کنی."
             }
-            val collision = parsed.second.firstNotNullOfOrNull { candidate ->
-                database.contentItemDao().get(candidate.uid)?.takeIf { it.chapterId != localId }?.uid
-            }
+            val collision = database.contentItemDao().firstCollision(parsed.second.map { it.uid }, setOf(localId))?.uid
             require(collision == null) { "شناسه آیتم $collision در فصل دیگری استفاده شده است." }
             database.chapterDao().upsert(parsed.first)
             database.contentItemDao().deleteForChapter(localId)
@@ -311,10 +303,9 @@ class GitHubContentSyncRepository(
         }
         val saved = database.chapterDao().get(localId)
             ?: error("ثبت نسخه راه‌دور تأیید نشد.")
-        val savedItems = database.contentItemDao().getForChapter(localId)
         preferences.edit()
             .putString(remoteBaseKey(id), entry.item.contentHash)
-            .putString(localBaseKey(id), fingerprint(saved, savedItems))
+            .putString(localBaseKey(id), fingerprints.chapter(saved))
             .apply()
     }
 
@@ -331,11 +322,11 @@ class GitHubContentSyncRepository(
             preferences.getString(localBaseKey(entry.item.id), null)
         } else null
         val rejection = database.withTransaction {
-            val existingChapters = githubBundleChapters()
+            val existingChapters = database.chapterDao().firstBundleTitle(GITHUB_BUNDLE_CHAPTER_PREFIX) != null
             when {
-                entry.status == GitHubContentSyncStatus.NEW && existingChapters.isNotEmpty() ->
+                entry.status == GitHubContentSyncStatus.NEW && existingChapters ->
                     "بخشی از این دوره از قبل در دستگاه وجود دارد؛ ابتدا وضعیت همگام‌سازی را بررسی کن."
-                entry.status == GitHubContentSyncStatus.REMOTE_UPDATE && existingChapters.isEmpty() ->
+                entry.status == GitHubContentSyncStatus.REMOTE_UPDATE && !existingChapters ->
                     "نسخه محلی دوره هنگام واردسازی حذف شده؛ فهرست را تازه‌سازی کن."
                 entry.status == GitHubContentSyncStatus.REMOTE_UPDATE &&
                     (expectedLocal == null || githubBundleFingerprint() != expectedLocal) ->
@@ -486,20 +477,10 @@ class GitHubContentSyncRepository(
         return combined.toString()
     }
 
-    private suspend fun githubBundleChapters(): List<ChapterEntity> =
-        database.chapterDao().getAll()
-            .filter { it.id.startsWith(GITHUB_BUNDLE_CHAPTER_PREFIX) }
+    private val fingerprints = LocalFingerprint(database)
 
-    private suspend fun githubBundleFingerprint(): String {
-        val chapters = githubBundleChapters().sortedBy { it.id }
-        val canonical = buildString {
-            chapters.forEach { chapter ->
-                append(fingerprint(chapter, database.contentItemDao().getForChapter(chapter.id)))
-                    .append('\n')
-            }
-        }
-        return sha256(canonical.toByteArray(Charsets.UTF_8))
-    }
+    private suspend fun githubBundleFingerprint(): String =
+        fingerprints.bundle(GITHUB_BUNDLE_CHAPTER_PREFIX)
 
     private fun parseContent(
         manifest: GitHubManifestItem,
@@ -589,30 +570,6 @@ class GitHubContentSyncRepository(
             syncedAt = now
         )
         return chapter to mapped
-    }
-
-    private fun fingerprint(chapter: ChapterEntity, items: List<ContentItemEntity>): String {
-        val canonical = buildString {
-            append(chapter.id).append('\u001f')
-            append(chapter.title).append('\u001f')
-            append(chapter.orderIndex).append('\u001f')
-            append(chapter.groupName.orEmpty()).append('\u001f')
-            append(chapter.description.orEmpty()).append('\n')
-            items.sortedBy { it.uid }.forEach { item ->
-                append(item.uid).append('\u001f')
-                append(item.type.orEmpty()).append('\u001f')
-                append(item.title.orEmpty()).append('\u001f')
-                append(item.summary.orEmpty()).append('\u001f')
-                append(item.content.orEmpty()).append('\u001f')
-                append(item.orderIndex).append('\u001f')
-                append(item.optionsJson.orEmpty()).append('\u001f')
-                append(item.answer.orEmpty()).append('\u001f')
-                append(item.explanation.orEmpty()).append('\u001f')
-                append(item.metadataJson.orEmpty()).append('\u001f')
-                append(item.sourceStatus).append('\n')
-            }
-        }
-        return sha256(canonical.toByteArray(Charsets.UTF_8))
     }
 
     private fun localChapterId(id: String) = githubContentChapterId(id)

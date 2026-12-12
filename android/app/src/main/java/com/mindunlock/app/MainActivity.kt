@@ -36,15 +36,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -319,48 +314,48 @@ private fun MindUnlockRoot(
                 title = { Text(title, style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     if (screen !in listOf("home", "courses", "flashcards", "notes")) {
-                        IconButton(onClick = { back() }) { Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت") }
+                        IconButton(onClick = { back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت") }
                     }
                 },
                 actions = {
                     Box {
                         IconButton(onClick = { showTopMenu = true }) {
-                            Icon(Icons.Default.MoreHoriz, contentDescription = "منوی ابزارها")
+                            Icon(MobileIcons.MoreHoriz, contentDescription = "منوی ابزارها")
                         }
                         DropdownMenu(expanded = showTopMenu, onDismissRequest = { showTopMenu = false }) {
                             if (screen == "home") DropdownMenuItem(
                                 text = { Text("اتصال به ویندوز") },
-                                leadingIcon = { Icon(Icons.Default.CloudDownload, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.CloudDownload, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "sync" }
                             )
                             DropdownMenuItem(
                                 text = { Text("مرور مخزن عمومی GitHub") },
-                                leadingIcon = { Icon(Icons.Default.CloudDownload, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.CloudDownload, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "github" }
                             )
                             DropdownMenuItem(
                                 text = { Text("صندوق ورودی") },
-                                leadingIcon = { Icon(Icons.Default.Notes, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.Notes, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "inbox" }
                             )
                             DropdownMenuItem(
                                 text = { Text("یادداشت‌ها") },
-                                leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.Bookmark, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "notes" }
                             )
                             DropdownMenuItem(
                                 text = { Text("دفتر روزانه") },
-                                leadingIcon = { Icon(Icons.Default.Book, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.Book, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "journal" }
                             )
                             DropdownMenuItem(
                                 text = { Text("موضوعات برای بعد") },
-                                leadingIcon = { Icon(Icons.Default.MoreHoriz, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.MoreHoriz, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "later" }
                             )
                             DropdownMenuItem(
                                 text = { Text("نقشه ذهنی و گراف دانش") },
-                                leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.Home, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "mindmap" }
                             )
                             DropdownMenuItem(
@@ -385,11 +380,11 @@ private fun MindUnlockRoot(
         },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(selected = screen == "home", onClick = { screen = "home" }, icon = { Icon(Icons.Default.Dashboard, null) }, label = { Text("خانه") })
-                NavigationBarItem(selected = screen in listOf("courses", "subject", "chapter", "reader"), onClick = { screen = "courses" }, icon = { Icon(Icons.Default.Book, null) }, label = { Text("مطالعه") })
-                NavigationBarItem(selected = screen in listOf("flashcards", "review"), onClick = { screen = "flashcards" }, icon = { Icon(Icons.Default.Bookmark, null) }, label = { Text("مرور") })
-                NavigationBarItem(selected = screen == "reference", onClick = { screen = "reference" }, icon = { Icon(Icons.Default.Notes, null) }, label = { Text("مرجع") })
-                NavigationBarItem(selected = screen == "more", onClick = { screen = "more" }, icon = { Icon(Icons.Default.MoreHoriz, null) }, label = { Text("بیشتر") })
+                NavigationBarItem(selected = screen == "home", onClick = { screen = "home" }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("خانه") })
+                NavigationBarItem(selected = screen in listOf("courses", "subject", "chapter", "reader"), onClick = { screen = "courses" }, icon = { Icon(MobileIcons.Book, null) }, label = { Text("مطالعه") })
+                NavigationBarItem(selected = screen in listOf("flashcards", "review"), onClick = { screen = "flashcards" }, icon = { Icon(MobileIcons.Bookmark, null) }, label = { Text("مرور") })
+                NavigationBarItem(selected = screen == "reference", onClick = { screen = "reference" }, icon = { Icon(MobileIcons.Notes, null) }, label = { Text("مرجع") })
+                NavigationBarItem(selected = screen == "more", onClick = { screen = "more" }, icon = { Icon(MobileIcons.MoreHoriz, null) }, label = { Text("بیشتر") })
             }
         }
     ) { padding ->

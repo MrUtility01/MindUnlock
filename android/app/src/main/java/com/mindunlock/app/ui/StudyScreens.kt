@@ -41,10 +41,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -129,11 +127,11 @@ import kotlin.math.roundToInt
 @Composable
 fun ActionTile(label: String, destination: String, onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
     val icon = when (destination) {
-        "courses", "subject", "chapter" -> Icons.Default.Bookmark
+        "courses", "subject", "chapter" -> MobileIcons.Bookmark
         "flashcards", "review" -> Icons.Default.PlayArrow
         "quiz", "exam" -> Icons.Default.Check
-        "labs" -> Icons.Default.Download
-        "notes" -> Icons.Default.Bookmark
+        "labs" -> MobileIcons.Download
+        "notes" -> MobileIcons.Bookmark
         else -> Icons.Default.Add
     }
     Card(
@@ -308,7 +306,7 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
                     if (marked) userDb.bookmarkDao().delete(current.uid)
                     else userDb.bookmarkDao().addIfAbsent(BookmarkEntity(current.uid, current.chapterId))
                 }
-            }) { Icon(Icons.Default.Bookmark, null); Text(if (marked) "حذف نشانک" else "نشانک") }
+            }) { Icon(MobileIcons.Bookmark, null); Text(if (marked) "حذف نشانک" else "نشانک") }
             OutlinedButton(onClick = { noteDialog = true }) { Text("یادداشت مرتبط") }
         }
         if (!labDetails.hasStructuredDetails) Button(enabled = current.sourceStatus == "verified", onClick = {
@@ -796,13 +794,13 @@ fun NotesScreen(userDb: UserDatabase) {
             OutlinedButton(
                 onClick = { importLauncher.launch(arrayOf("*/*")) },
                 modifier = Modifier.weight(1f)
-            ) { Icon(Icons.Default.Download, null); Text("ورود MD / JSON / TXT") }
+            ) { Icon(MobileIcons.Download, null); Text("ورود MD / JSON / TXT") }
         }
         OutlinedButton(
             onClick = { exportLauncher.launch("MindUnlock-Notes.txt") },
             enabled = (count ?: 0) > 0,
             modifier = Modifier.fillMaxWidth()
-        ) { Icon(Icons.Default.Download, null); Text("خروجی همه یادداشت‌ها") }
+        ) { Icon(MobileIcons.Download, null); Text("خروجی همه یادداشت‌ها") }
         OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در یادداشت‌ها") }, singleLine = true)
         if (exportMessage.isNotBlank()) Text(exportMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         val rows = studyState(userDb, query, page, debounce = query.isNotBlank()) {

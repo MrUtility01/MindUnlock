@@ -131,6 +131,10 @@ def inventory():
     for name in ("ReaderScreen","FlashcardsScreen","QuizScreen","ProgressScreen","BookmarksScreen","LabsScreen","PlannerScreen","NotesScreen","LabScenarioReaderPanel"):
         fn = sources["ui/StudyScreens.kt"].split("fun "+name+"(",1)[1].split("\n@Composable",1)[0]
         assert all(term not in fn for term in (".observeAll(", ".observeByTypes(", ".observeByItem(", ".getAll(", "collectAsState(")),name
+    for name in ("UserDataBackupManager.kt", "data/remote/GitHubContentSyncRepository.kt"):
+        assert not any(term in sources[name] for term in (".getAll(", ".getForChapter(", ".getAllNodes(", ".getAllEdges(")),name
+    assert "material-icons-extended" not in (root/"android/app/build.gradle.kts").read_text()
+    assert "HttpLoggingInterceptor" not in sources["data/remote/SyncApi.kt"]
     assert "LIMIT 31" in sources["data/local/ContentSearch.kt"]
     assert "PRAGMA query_only=ON" in sources["data/local/StudyReadDao.kt"]
     return "\n".join(lines)+"\n"

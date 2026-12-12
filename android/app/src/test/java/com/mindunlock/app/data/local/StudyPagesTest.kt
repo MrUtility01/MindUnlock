@@ -311,4 +311,37 @@ class StudyPagesTest {
         assertEquals(due,after.dueAt)
         assertEquals(99,dao.counts(lab.uid,100,50).first().finished)
     }
+    @Test fun fingerprintPagesMatchLegacyUtf8WithEmptyChaptersAndSeparators() = runBlocking {
+        val hash = com.mindunlock.app.data.remote.LocalFingerprint(db)
+        fun digest(text: String) = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        val chapters = (0..20).map { ChapterEntity("github_x-$it","فصل $it",it,description="سطر\nدو",rawJson="excluded") }
+        val records = (1..30).map { i ->
+            ContentItemEntity("کلید-$i",chapters.first().id,"lesson","درس $i",content="الف\nب - ک\u001f ی",
+                orderIndex=i,metadataJson="""{"i":$i}""",rawJson="raw excluded")
+        }
+        for (c in chapters.reversed()) db.chapterDao().upsert(c)
+        db.chapterDao().upsert(ChapterEntity("githubXx-1","other"))
+        db.contentItemDao().upsertAll(records.reversed())
+        val expected = chapters.sortedBy { it.id }.map { chapter ->
+            val previous = buildString {
+                append(listOf(chapter.id,chapter.title,chapter.orderIndex.toString(),chapter.groupName.orEmpty(),
+                    chapter.description.orEmpty()).joinToString("\u001f")).append('\n')
+                for (row in records.filter { it.chapterId == chapter.id }.sortedBy { it.uid }) {
+                    append(listOf(row.uid,row.type,row.title,row.summary,row.content,row.orderIndex.toString(),
+                        row.optionsJson,row.answer,row.explanation,row.metadataJson,row.sourceStatus)
+                        .joinToString("\u001f") { it.orEmpty() }).append('\n')
+                }
+            }
+            digest(previous).also { assertEquals(it, hash.chapter(chapter)) }
+        }
+        assertEquals(digest(expected.joinToString("\n",postfix="\n")),hash.bundle("github_x-"))
+        assertEquals(20,db.chapterDao().bundlePage("github_x-","").size)
+        assertEquals("فصل 0",db.chapterDao().firstBundleTitle("github_x-"))
+        val page = db.contentItemDao().fingerprintPage(chapters.first().id,"",true)
+        assertEquals(10,page.size)
+        assertTrue(page.all { it.rawJson == null })
+        db.contentItemDao().upsertAll(listOf(records.last().copy(content="تغییر")))
+        assertNotEquals(expected.first(),hash.chapter(chapters.first()))
+    }
 }

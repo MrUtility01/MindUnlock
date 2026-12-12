@@ -28,8 +28,18 @@ interface ChapterDao {
         (SELECT 1 FROM content_items i WHERE i.chapterId=c.id AND i.sourceStatus='verified')""")
     fun observeRoadmapCount(): Flow<Int>
 
-    @Query("SELECT * FROM chapters ORDER BY orderIndex ASC, title COLLATE NOCASE ASC")
-    suspend fun getAll(): List<ChapterEntity>
+    @Query("""
+        SELECT id,title,orderIndex,groupName,description,itemCount,contentHash,NULL AS rawJson,syncedAt
+          FROM chapters WHERE substr(id,1,length(:prefix))=:prefix AND id>:after
+          ORDER BY id LIMIT 20
+    """)
+    suspend fun bundlePage(prefix: String, after: String): List<ChapterEntity>
+
+    @Query("""
+        SELECT title FROM chapters WHERE substr(id,1,length(:prefix))=:prefix
+          ORDER BY orderIndex,title COLLATE NOCASE,id LIMIT 1
+    """)
+    suspend fun firstBundleTitle(prefix: String): String?
 
     @Query("SELECT * FROM chapters WHERE id = :id LIMIT 1")
     suspend fun get(id: String): ChapterEntity?
@@ -62,8 +72,13 @@ interface ContentItemDao {
     @androidx.room.RawQuery(observedEntities = [ContentItemEntity::class, ChapterEntity::class])
     fun observeSearchPage(sql: androidx.sqlite.db.SupportSQLiteQuery): Flow<List<ContentItemListEntry>>
 
-    @Query("SELECT * FROM content_items WHERE chapterId = :chapterId ORDER BY orderIndex, title")
-    suspend fun getForChapter(chapterId: String): List<ContentItemEntity>
+    @Query("""
+        SELECT uid,chapterId,type,title,summary,content,orderIndex,optionsJson,answer,explanation,
+               sourceStatus,metadataJson,reviewKind,NULL AS rawJson
+          FROM content_items WHERE chapterId=:chapterId AND uid>=:after AND (:first OR uid<>:after)
+          ORDER BY uid LIMIT 10
+    """)
+    suspend fun fingerprintPage(chapterId: String, after: String, first: Boolean): List<ContentItemEntity>
 
     @Query("SELECT * FROM content_items WHERE uid = :uid LIMIT 1")
     fun observe(uid: String): Flow<ContentItemEntity?>
