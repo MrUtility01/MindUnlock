@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "project": "MindUnlock Mobile 1.0",
+  "branch": "refactor/android-v1-lite",
+  "date": "2026-12-12",
+  "baseline": {
+    "android_version": "0.6.35",
+    "android_commit": "1b0c30b139045074200a480649f674903459afef",
+    "main_at_audit": "7e334a207a0184a5850aef25138c18ecb51c9479",
+    "ci_run": 47667502457,
+    "ci_conclusion": "success",
+    "windows_version": "0.22.35",
+    "windows_zip_sha256": "b172757503a5572ea63ade8e32337c57d3c85c814844eb424c8856f3571b750d",
+    "catalog_nodes": 5110,
+    "catalog_hash": "8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee",
+    "catalog_csv_sha256": "c935ac41a53ab5f6cfdcec30a63017e6043a581fd46b497662c2bdba9508d643"
+  },
+  "stages": {
+    "A00": "initial_audit",
+    "A01": "partial_baseline_lite_ci_passed",
+    "A02": "open",
+    "A03": "open",
+    "A04": "open",
+    "A05": "open",
+    "A06": "open",
+    "A07": "open",
+    "A08": "open",
+    "A09": "open",
+    "A10": "open",
+    "A11": "open"
+  },
+  "gates": {
+    "G00": "open",
+    "G01": "partial",
+    "G02": "open",
+    "G03": "open",
+    "G04": "open",
+    "G05": "open",
+    "G06": "open",
+    "G07": "open",
+    "G08": "open",
+    "G09": "open",
+    "G10": "open",
+    "G11": "open"
+  },
+  "next_action": "A00/A02: complete bounded DAO and screen inventory; verify migrations and benchmark baseline; implement aggregate/bounded dashboard with actual tests, then reader/media and FTS. Preserve personal DB and catalog. Record evidence and current CI status.",
+  "release": "not_released",
+  "private_windows_payload_in_git": false,
+  "device_tested": false,
+  "notes": "Handoff documentation and branch-only workflow isolation. New branch build result must be checked against its own HEAD; baseline CI is not evidence for later commits."
+}

@@ -1,0 +1,34 @@
+# قرارداد مشترک محتوا — snapshot Windows 0.22.35 / Android 0.6.35
+
+این سند توصیف کد واقعی مبنا و الزامات مهاجرت است، نه ادعای اینکه اندروید همه این APIها را پشتیبانی می‌کند. منبع: app.py، mindunlock/routers/roadmap_content.py، fieldbook.py، mindunlock/services/engineering_delivery.py، static/reference/cards.json، config/MindUnlock-Catalog.csv در ZIP ویندوز 0.22.35.
+
+## شناسه و catalog
+- موضوع اصلی t23766e43d59؛ عنوان مسیر پیشرفت فناوری اطلاعات؛ 5110 node ثابت.
+- chapter_id = roadmap- + node_id؛ node_id = path- + 24 hex ابتدای SHA256 متن JSON آرایه [parent_id,title,occurrence] با ensure_ascii=False و separators پیش‌فرض Python (فاصله پس از comma). occurrence برای عنوان تکراری زیر همان parent از 1. line شمارش خط فیزیکی 1-based، depth و parent دقیق حفظ شوند.
+- Android asset: android/app/src/main/assets/mindunlock-roadmap.txt؛ RoadmapCatalog.kt پارسر و canonical hash. canonical JSON آرایه node با کلیدهای depth,id,line,parent_id,title به ترتیب sort_keys و UTF-8 compact، SHA256 8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee.
+- SHA256 **بایت CSV** ویندوز جداست: c935ac41a53ab5f6cfdcec30a63017e6043a581fd46b497662c2bdba9508d643. این دو هش قابل جایگزینی نیستند.
+
+## Sync read-only v2 (کد موجود ویندوز)
+GET /api/sync/roadmap/catalog → format mindunlock-roadmap-catalog-v1, topic_id, topic_title, catalog_sha256, nodes[] شامل id,parent_id,title,depth,line,chapter_id,item_count (فقط verified).
+GET /api/sync/manifest?roadmap_only=true → format network-learning-sync-v2, ok, generated_at, topics[], chapters[] با id,title,topic_id,topic_title,order_num,group_name,description,item_count,content_hash؛ media_files[] path,size,sha256,url. صرفاً فصل‌های canonical دارای verified. hash فصل شامل metadata و آیتم‌ها از query canonical؛ SHA256 JSON sort_keys compact؛ metadata_json رشته اصلی، source_uid و created_at. ترتیب digest با ترتیب response فصل الزاماً برابر نیست.
+GET /api/sync/chapter/{chapter_id} → format network-learning-sync-chapter-v2, ok, chapter, items[] (فقط verified؛ metadata_json به metadata تبدیل شده). Media endpoint /media/{path}. Cookie nl_session با 15 دقیقه اعتبار در کد مبنا؛ نه credential ثابت، نه ارسال به Git.
+محدودیت: v2 فعلی fieldbook/tips/quick reference و همه lab packageها را منتقل نمی‌کند؛ source_uid محلی ممکن است در فصل‌های مختلف تکرار شود. راه‌حل v3 پیشنهادی: identity namespace با mapping نسخه‌دار/alias برای داده شخصی، manifest typed برای هر رکورد و فایل، snapshot digest با قرارداد مشترک canonicalization، staging و activation اتمیک، selective sync و rollback. تا پیاده‌سازی و آزمون هر دو طرف v3 را «موجود» نخوان. API v2 را خراب نکن. محتوای review_required را به verified ارتقا نده؛ سیاست نمایش مطالعه draft با نشان صریح، رسمی فقط verified.
+
+## بسته درس JSON
+format mindunlock-roadmap-parts-v1, parts[1..50]. هر Part:
+node_id معتبر، part_id الگوی [A-Za-z0-9_-]{1,80}، order 1..10000، title 2..300 chars، markdown 30..100000 chars، tips حداکثر 50، questions حداکثر 30.
+Question: question 5..1500، options 2..6 distinct nonempty، correct_index عدد صحیح صفرمبنا و در محدوده واقعی options، explanation 5..4000. محدودیت batch 1.5M chars در model_dump_json. کلید (node_id, part_id)، digest برای تکرار دقیق/تعارض؛ سؤال‌ها و درس واردشده review_required هستند.
+نمونه مصنوعی در fixtures/roadmap_parts.example.json.
+
+## Fieldbook
+format mindunlock-fieldbook-v1, cases[1..50]. key همان regex؛ node_id معتبر (برای بسته P اجباری)، kind problem/experience/checklist/concept/command/lab/interview/comparison/decision؛ level basic/intermediate/advanced؛ title 3..250، symptom 5..6000، environment <=2000، cause <=6000، diagnosis/solution 5..12000، verification 5..8000، prevention/rollback <=8000، reference <=3000، tags <=500. تکرار (owner, key) با محتوای برابر؛ تضاد نباید overwrite شود. نمونه مصنوعی در fixtures/fieldbook.example.json.
+
+## ZIP تحویل P01/P02/P03
+Root Manifest.json و Lab_Map.json اجباری. Manifest format mindunlock-content-delivery-v1، catalog_sha256 = raw CSV SHA، worker یکی از P01/P02/P03، batch str/int مطابق regex شناسه، files[] شامل path,bytes (int),sha256؛ تمام فایل‌ها به جز Manifest.json دقیقاً پوشش داده شوند. محدوده CSV zero-based نیمه‌باز: P01 [0,1886)، P02 [1886,3533)، P03 [3533,5110). Import/ فقط JSON دو نوع بالا، <=5MB هر فایل و <=100 فایل؛ node_id در محدوده، کلید تکراری داخل ZIP رد شود.
+Lab_Map format mindunlock-lab-map-v1، labs[] <=200؛ هر lab node_id، type یکی از interactive/script/diagram/analysis/reference، entry و readme اختیاری، files[] (1..300) مسیر کامل واقعاً موجود تحت Labs/{node_id}/، entry در files و readme اگر داده شده در files. آرشیو <=32MiB، expanded <=64MiB، <=1500 عضو و هر فایل <=32MiB، رد فایل رمزگذاری‌شده، نام case-insensitive تکراری، مسیر traversal/absolute/device/reserved Windows، symlink و تعارض file/dir؛ UTF-8 JSON بدون duplicate key/NaN. هیچ اجرای خودکار. QA/Docs/Progress به عنوان درس وارد نشوند. نسخه Windows فعلی commit هر JSON مستقل دارد؛ atomicity کل ZIP هنوز gap است.
+
+## مرجع سریع
+Windows static/reference/cards.json آرایه؛ card شامل id,title,group,node_id,node_title,risk,commands[] {shell,text},description,verification,warning,source,references[],review,case (Fieldbook record). id ثابت و یکتا، node معتبر، case.key جدا. ریسک read/change را بدون ادعای ایمنی مطلق نمایش بده؛ copy/download نه execute. منتخب و مرور user-owned و مستقل از کارت قابل جایگزینی. نمونه مصنوعی در fixtures/reference.example.json. Lab HTML و فایل‌ها manifest شوند؛ WebView شبکه و bridge خام نداشته باشد، ورودی نامطمئن isolate و export به تأیید کاربر.
+
+## قواعد سازگاری
+fixtureهای این شاخه ساختگی و حداقلی‌اند؛ اجرای سازگاری با Windows واقعی مستلزم ZIP مجاز محلی و تست است. فایل private/publication را با Git عمومی همگام نکن. قرارداد جدید باید JSON schema، نمونه‌ها، test vectors و migration داشته باشد. متن قدیمی بدون review علمی معادل محتوای تأییدشده نیست.
