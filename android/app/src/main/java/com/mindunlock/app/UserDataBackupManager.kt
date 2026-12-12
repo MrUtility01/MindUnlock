@@ -64,6 +64,9 @@ object UserDataBackupManager {
             userDb.mindMapDao().deleteAllNodes()
         }
 
+        if (!context.getSharedPreferences("mindunlock_preferences", Context.MODE_PRIVATE).edit().remove(QuickReference.FAVORITES_KEY).commit()) {
+            throw IOException("حذف منتخب‌های مرجع کامل نشد.")
+        }
         listOf(
             File(context.filesDir, "backup-safety"),
             File(context.filesDir, "diagnostics")

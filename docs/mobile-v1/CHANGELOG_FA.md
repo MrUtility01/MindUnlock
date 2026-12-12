@@ -53,3 +53,7 @@
 
 - نقشه در هر صفحه ۱۶ گره، حداکثر ۴۸ خط و یک خط پیش‌نگر دریافت می‌کند. فهرست پیوندهای هر گره با عنوان طرف مقابل و انتخاب مبدأ و مقصد بین صفحه‌ها مستقل هستند. جهت خطوط با چینش راست‌به‌چپ هماهنگ شد. عملیات پاک‌سازی قبلی در تراکنش بازیابی بدون خواندن کامل گراف انجام می‌شود.
 - بررسی تصادم دوره فقط شناسه و مالک فصل را در دسته‌های ۵۰تایی تا اولین تعارض می‌خواند. دو آزمون برای نقشهٔ ۴۰ گره‌ای با ۹۹ پیوند و تصادم در ردیف ۱۱۱ اضافه شد. نتیجهٔ CI در اجرای این شاخه بررسی شود.
+
+## 2026-12-12 — A05 / 0.6.37 reference candidate
+- Input HEAD e38fc402b9349b7e9c2388c1935a98fccab1076a; preserved concurrent A02 improvements, including personal pages and NoteFiles. Native reference 18→48, 30 original diagnostic entries across Run, network, SMB, printer, Linux, SQL, RouterOS, Cisco, Wireshark. Source links partially reviewed; not run on real targets.
+- Reference: pre-normalized in-memory search index, 120ms debounce/Dispatchers.Default, lazy compact cards, details, daily local card, four-card manual comparison, category counts, direct bottom navigation, local favorites in preferences with explicit exclusion from existing JSON backup; delete-all clears key. No new dependency or DB schema change. JUnit assertions extended; CI pending, device/upgrade not tested. No merge or release.

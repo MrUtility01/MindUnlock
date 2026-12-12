@@ -388,7 +388,7 @@ private fun MindUnlockRoot(
                 NavigationBarItem(selected = screen == "home", onClick = { screen = "home" }, icon = { Icon(Icons.Default.Dashboard, null) }, label = { Text("خانه") })
                 NavigationBarItem(selected = screen in listOf("courses", "subject", "chapter", "reader"), onClick = { screen = "courses" }, icon = { Icon(Icons.Default.Book, null) }, label = { Text("مطالعه") })
                 NavigationBarItem(selected = screen in listOf("flashcards", "review"), onClick = { screen = "flashcards" }, icon = { Icon(Icons.Default.Bookmark, null) }, label = { Text("مرور") })
-                NavigationBarItem(selected = screen == "notes", onClick = { screen = "notes" }, icon = { Icon(Icons.Default.Notes, null) }, label = { Text("یادداشت") })
+                NavigationBarItem(selected = screen == "reference", onClick = { screen = "reference" }, icon = { Icon(Icons.Default.Notes, null) }, label = { Text("مرجع") })
                 NavigationBarItem(selected = screen == "more", onClick = { screen = "more" }, icon = { Icon(Icons.Default.MoreHoriz, null) }, label = { Text("بیشتر") })
             }
         }
@@ -419,7 +419,7 @@ private fun MindUnlockRoot(
                 })
                 "courses", "growth", "subject" -> RoadmapCatalogScreen(repository.database, onOpenChapter = { id -> selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" })
                 "chapter" -> ChapterContentScreen(repository.database, selectedChapter, onItemClick = { uid -> selectedItem = uid; previousScreen = "chapter"; screen = "reader" })
-                "reference" -> QuickReferenceScreen()
+                "reference" -> QuickReferenceScreen(preferences)
                 "archive" -> KnowledgeArchiveScreen(repository.database, onOpenItem = { uid -> selectedItem = uid; previousScreen = "archive"; screen = "reader" })
                 "mindmap" -> MindMapScreen(userDatabase)
                 "reader" -> ReaderScreen(repository.database, userDatabase, selectedItem, preferences)
