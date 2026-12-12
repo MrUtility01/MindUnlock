@@ -1,6 +1,8 @@
 package com.mindunlock.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mindunlock.app.PersianDate
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,8 +27,7 @@ internal fun RoadmapCatalogScreen(db: AppDatabase, onOpenChapter: (String) -> Un
         value = withContext(Dispatchers.IO) { runCatching { RoadmapCatalog.load(context) } }
     }
     val all = result?.getOrNull().orEmpty()
-    val available by db.chapterDao().observeAvailableRoadmapIds().collectAsState(initial = emptyList())
-    val availableSet = remember(available) { available.toHashSet() }
+    val total by remember(db) { db.chapterDao().observeRoadmapCount() }.collectAsStateWithLifecycle(initialValue = 0)
     val groups = remember(all) { all.groupBy { it.parentId } }
     val lookup = remember(all) { all.associateBy { it.id } }
     var parent by rememberSaveable { mutableStateOf<String?>(null) }
@@ -42,22 +43,31 @@ internal fun RoadmapCatalogScreen(db: AppDatabase, onOpenChapter: (String) -> Un
         Text("مسیر پیشرفت فناوری اطلاعات", style = MaterialTheme.typography.titleLarge)
         if(result == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); return@Column }
         result?.exceptionOrNull()?.let { Text("خطای فهرست: " + (it.message ?: "نامشخص")); return@Column }
-        Text("${all.size} عنوان · ${availableSet.size} فصل دارای محتوای دریافت‌شده", style=MaterialTheme.typography.bodySmall)
+        Text(PersianDate.toPersianDigits("${all.size} عنوان · $total فصل دارای محتوای تأییدشده"), style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(query, { query=it; page=0 }, Modifier.fillMaxWidth(), singleLine=true, label={Text("جست‌وجوی عنوان فارسی و انگلیسی")})
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             if(parent!=null || query.isNotBlank()) TextButton(onClick={goBack()}) { Text("بازگشت") }
             TextButton(onClick=onSync) { Text("دریافت مطالب از ویندوز") }
         }
+        val visible = remember(filtered, page) { filtered.drop(page*50).take(50) }
+        val visibleIds = remember(visible) { visible.map { it.chapterId } }
+        val available by remember(db, visibleIds) {
+            db.chapterDao().observeAvailableRoadmapIds(visibleIds)
+        }.collectAsStateWithLifecycle(initialValue = emptyList())
+        val availableSet = remember(available) { available.toHashSet() }
+        val activeId = lookup[parent]?.chapterId
+        val parentAvailable by remember(db,activeId) {
+            db.chapterDao().observeAvailableRoadmapIds(listOfNotNull(activeId))
+        }.collectAsStateWithLifecycle(initialValue = emptyList())
         lookup[parent]?.let { n -> Text(n.title, style=MaterialTheme.typography.titleMedium) }
-        if(parent!=null && lookup[parent]?.chapterId in availableSet) Button(onClick={onOpenChapter(lookup.getValue(parent!!).chapterId)}, modifier=Modifier.fillMaxWidth()) { Text("مطالعه همین فصل") }
-        val visible = filtered.drop(page*50).take(50)
+        if(parent!=null && activeId != null && activeId in parentAvailable) Button(onClick={onOpenChapter(lookup.getValue(parent!!).chapterId)}, modifier=Modifier.fillMaxWidth()) { Text("مطالعه همین فصل") }
         LazyColumn(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(6.dp)) {
             items(visible,key={it.id}) { n ->
                 val children = groups[n.id].orEmpty().size
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text(n.title, style=MaterialTheme.typography.titleMedium)
-                        Text(if(children>0) "$children زیرفصل" else "عنوان آموزشی", style=MaterialTheme.typography.bodySmall)
+                        Text(if(children>0) PersianDate.toPersianDigits("$children زیرفصل") else "عنوان آموزشی", style=MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             if(children>0) TextButton(onClick={parent=n.id; query=""; page=0}) {Text("زیرفصل‌ها")}
                             if(n.chapterId in availableSet) TextButton(onClick={onOpenChapter(n.chapterId)}) {Text("مطالعه")}
@@ -69,7 +79,7 @@ internal fun RoadmapCatalogScreen(db: AppDatabase, onOpenChapter: (String) -> Un
         }
         if(filtered.size>50) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             TextButton(enabled=page>0,onClick={page--}){Text("قبلی")}
-            Text("${page+1} از ${(filtered.size+49)/50}")
+            Text(PersianDate.toPersianDigits("${page+1} از ${(filtered.size+49)/50}"))
             TextButton(enabled=(page+1)*50<filtered.size,onClick={page++}){Text("بعدی")}
         }
     }

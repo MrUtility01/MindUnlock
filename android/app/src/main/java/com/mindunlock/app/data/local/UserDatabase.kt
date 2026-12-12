@@ -105,7 +105,7 @@ interface ProgressDao {
 
 @Dao
 interface LearningStageProgressDao {
-    @Query("SELECT * FROM learning_stage_progress WHERE chapterId = :chapterId ORDER BY stageIndex ASC")
+    @Query("SELECT * FROM learning_stage_progress WHERE chapterId = :chapterId AND stageId IN ('why','overview','concepts','explanation','scenario','practice','recap','personal','knowledge') ORDER BY stageIndex ASC LIMIT 9")
     fun observeByChapter(chapterId: String): Flow<List<LearningStageProgressEntity>>
     @Query("SELECT * FROM learning_stage_progress")
     suspend fun getAll(): List<LearningStageProgressEntity>

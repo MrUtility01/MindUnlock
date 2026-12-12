@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.*
 /** A new key drops the previous page synchronously, including any previous failure. */
 @Composable
 internal fun <T : Any> studyState(vararg inputs: Any?, debounce: Boolean = false, source: () -> Flow<T>): T? =
-    key(*inputs) {
+    key(inputs.toList()) {
         var attempt by remember { mutableIntStateOf(0) }
         key(attempt) {
             val stream = remember {

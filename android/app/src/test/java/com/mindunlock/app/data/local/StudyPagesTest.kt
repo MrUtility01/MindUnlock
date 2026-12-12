@@ -96,6 +96,35 @@ class StudyPagesTest {
         assertEquals("lab-62",store.labs("only","",0,0).first().items.single().uid)
     }
 
+    @Test fun catalogAvailabilityUsesVerifiedRowsAndEngineReadsFiveTopics() = runBlocking {
+        val ids = (0..60).map { "roadmap-path-$it" }
+        ids.forEachIndexed { index,id -> db.chapterDao().upsert(ChapterEntity(id, "chapter $index", index, itemCount=0)) }
+        db.contentItemDao().upsertAll(ids.mapIndexed { index, id ->
+            ContentItemEntity("u-$index",id,"lesson",sourceStatus=if(index==0) "draft" else "verified")
+        })
+        user.progressDao().markRead("u-1", ids[1], now)
+        repeat(7) { index ->
+            val id = user.mindDumpDao().insert(MindDumpEntity(content = "topic $index", category="learning"))
+            user.mindDumpDao().convertToLaterTopic(id)
+        }
+        val catalog = db.chapterDao()
+        assertEquals(60, catalog.observeRoadmapCount().first())
+        assertEquals(49,catalog.observeAvailableRoadmapIds(ids.take(50)).first().size)
+        assertTrue(catalog.observeAvailableRoadmapIds(emptyList()).first().isEmpty())
+        val repo = LearningRepository(db,user)
+        val overview = repo.overview(ids[5]).first()
+        assertEquals(ids[2],overview.next?.id)
+        assertEquals(ids[5],overview.selected?.id)
+        assertEquals(7,overview.topicCount)
+        assertEquals(5,overview.topics.size)
+        val first = repo.list("",0).first()
+        assertTrue(first.more)
+        assertEquals(30,first.chapters.size)
+        assertEquals(1,first.chapters[1].done)
+        assertEquals(ids.last(),repo.list("",2).first().chapters.single().id)
+        assertEquals(1,repo.list("chapter 60",0).first().chapters.size)
+    }
+
     @Test fun aggregateReportMatchesOriginalReferenceCalculationAndPaginates() = runBlocking {
         val chapters = listOf(ChapterEntity("a","الف"), ChapterEntity("b","ب"))
         val items = listOf(ContentItemEntity("x","a","flashcard"), ContentItemEntity("y","b","lesson"),

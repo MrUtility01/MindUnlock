@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "A00/A02: verify this HEAD on CI, record DAO and screen inventory and test gaps. Continue remaining personal screens and Learning Engine, then validate upgrade, memory and cancellation on devices. Preserve A05 offline reference and plan authorized Windows import.",
+  "next_action": "A00/A02: verify full CI after Compose key correction and learning/catalog projections, generate screen and DAO inventory. Continue paginated personal screens, graph and backup, then verify upgrade, device performance and battery. Preserve A05 offline reference.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -70,5 +70,10 @@
     "unit_passed": 172,
     "apk_bytes": 19899217,
     "conclusion": "success"
+  },
+  "last_attempt": {
+    "sha": "d4972c2b0811d33e7adf8e23dec33a89c39ce847",
+    "run": 48965310735,
+    "status": "compile_failed_compose_vararg_key"
   }
 }

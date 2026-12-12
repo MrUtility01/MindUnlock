@@ -18,11 +18,13 @@ interface ChapterDao {
     fun observeHeader(id: String): Flow<ChapterHeader?>
 
 
-    @Query("SELECT * FROM chapters ORDER BY orderIndex ASC, title COLLATE NOCASE ASC")
-    fun observeAll(): Flow<List<ChapterEntity>>
+    @Query("""SELECT c.id FROM chapters c WHERE c.id IN (:ids) AND EXISTS
+        (SELECT 1 FROM content_items i WHERE i.chapterId=c.id AND i.sourceStatus='verified') LIMIT 50""")
+    fun observeAvailableRoadmapIds(ids: List<String>): Flow<List<String>>
 
-    @Query("SELECT id FROM chapters WHERE id LIKE 'roadmap-path-%' AND itemCount > 0 ORDER BY orderIndex")
-    fun observeAvailableRoadmapIds(): Flow<List<String>>
+    @Query("""SELECT count(*) FROM chapters c WHERE c.id LIKE 'roadmap-path-%' AND EXISTS
+        (SELECT 1 FROM content_items i WHERE i.chapterId=c.id AND i.sourceStatus='verified')""")
+    fun observeRoadmapCount(): Flow<Int>
 
     @Query("SELECT * FROM chapters ORDER BY orderIndex ASC, title COLLATE NOCASE ASC")
     suspend fun getAll(): List<ChapterEntity>
@@ -54,9 +56,6 @@ interface ContentItemDao {
 
     @Query("SELECT chapterId FROM content_items WHERE uid=:uid AND sourceStatus='verified' LIMIT 1")
     suspend fun verifiedChapterId(uid: String): String?
-
-    @Query("SELECT COUNT(*) FROM content_items")
-    fun observeItemCount(): Flow<Int>
 
     @androidx.room.RawQuery(observedEntities = [ContentItemEntity::class, ChapterEntity::class])
     fun observeSearchPage(sql: androidx.sqlite.db.SupportSQLiteQuery): Flow<List<ContentItemListEntry>>

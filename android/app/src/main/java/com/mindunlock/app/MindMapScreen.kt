@@ -123,11 +123,11 @@ fun MindMapScreen(userDb: UserDatabase) {
         val term = sourceSearch.trim().take(120)
         sourceChoices = try {
             when (sourceKind) {
-                "mind_dump" -> userDb.mindDumpDao().searchMindMapSources(term, 100)
-                "note" -> userDb.noteDao().searchMindMapSources(term, 100)
-                "task" -> userDb.studyTaskDao().searchMindMapSources(term, 100)
-                "later_topic" -> userDb.laterTopicDao().searchMindMapSources(term, 100)
-                "journal" -> userDb.journalEntryDao().searchMindMapSources(term, 100)
+                "mind_dump" -> userDb.mindDumpDao().searchMindMapSources(term, 50)
+                "note" -> userDb.noteDao().searchMindMapSources(term, 50)
+                "task" -> userDb.studyTaskDao().searchMindMapSources(term, 50)
+                "later_topic" -> userDb.laterTopicDao().searchMindMapSources(term, 50)
+                "journal" -> userDb.journalEntryDao().searchMindMapSources(term, 50)
                 else -> emptyList()
             }
         } catch (cancelled: CancellationException) {

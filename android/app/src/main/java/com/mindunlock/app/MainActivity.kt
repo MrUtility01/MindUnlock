@@ -267,7 +267,6 @@ private fun MindUnlockRoot(
 ) {
     var screen by rememberSaveable { mutableStateOf("home") }
     var previousScreen by rememberSaveable { mutableStateOf("home") }
-    var selectedSubject by rememberSaveable { mutableStateOf("") }
     var selectedChapter by rememberSaveable { mutableStateOf("") }
     var selectedItem by rememberSaveable { mutableStateOf("") }
     var showTopMenu by rememberSaveable { mutableStateOf(false) }
@@ -418,8 +417,7 @@ private fun MindUnlockRoot(
                         }
                     }
                 })
-                "courses", "growth" -> RoadmapCatalogScreen(repository.database, onOpenChapter = { id -> selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" })
-                "subject" -> ChapterListScreen(repository.database, selectedSubject, onChapterClick = { id -> selectedChapter = id; screen = "chapter" })
+                "courses", "growth", "subject" -> RoadmapCatalogScreen(repository.database, onOpenChapter = { id -> selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" })
                 "chapter" -> ChapterContentScreen(repository.database, selectedChapter, onItemClick = { uid -> selectedItem = uid; previousScreen = "chapter"; screen = "reader" })
                 "reference" -> QuickReferenceScreen()
                 "archive" -> KnowledgeArchiveScreen(repository.database, onOpenItem = { uid -> selectedItem = uid; previousScreen = "archive"; screen = "reader" })
