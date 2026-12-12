@@ -13,6 +13,7 @@ import com.mindunlock.app.data.local.AppDatabase
 import com.mindunlock.app.data.local.ChapterEntity
 import com.mindunlock.app.data.local.ContentItemEntity
 import com.mindunlock.app.data.local.MediaCacheEntity
+import com.mindunlock.app.data.local.ReaderMedia
 import com.mindunlock.app.data.local.ServerConfigEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,6 @@ import org.json.JSONObject
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -44,26 +44,20 @@ data class ManifestChapter(
     val contentHash: String?
 )
 
-private data class ManifestMedia(
-    val path: String,
-    val url: String,
-    val size: Long,
-    val sha256: String
-)
-
-private class SessionCookieJar : CookieJar {
+internal class SessionCookieJar : CookieJar {
+    private fun origin(url: okhttp3.HttpUrl) = "${url.scheme}://${url.host}:${url.port}"
     private val byHost = ConcurrentHashMap<String, List<Cookie>>()
-    override fun saveFromResponse(url: okhttp3.HttpUrl, cookies: List<Cookie>) {
+    @Synchronized override fun saveFromResponse(url: okhttp3.HttpUrl, cookies: List<Cookie>) {
         val now = System.currentTimeMillis()
-        val merged = byHost[url.host].orEmpty().filter { it.expiresAt > now }.toMutableList()
+        val merged = byHost[origin(url)].orEmpty().filter { it.expiresAt > now }.toMutableList()
         cookies.forEach { incoming ->
             merged.removeAll { it.name == incoming.name && it.domain == incoming.domain && it.path == incoming.path }
             if (incoming.expiresAt > now) merged += incoming
         }
-        if (merged.isEmpty()) byHost.remove(url.host) else byHost[url.host] = merged
+        if (merged.isEmpty()) byHost.remove(origin(url)) else byHost[origin(url)] = merged
     }
     override fun loadForRequest(url: okhttp3.HttpUrl): List<Cookie> =
-        byHost[url.host].orEmpty().filter { it.matches(url) && it.expiresAt > System.currentTimeMillis() }
+        byHost[origin(url)].orEmpty().filter { it.matches(url) && it.expiresAt > System.currentTimeMillis() }
 }
 
 class SyncRepository(context: Context) {
@@ -74,11 +68,23 @@ class SyncRepository(context: Context) {
     private val cookieJar = SessionCookieJar()
     private val client = OkHttpClient.Builder()
         .cookieJar(cookieJar)
+        .proxy(java.net.Proxy.NO_PROXY)
+        .addNetworkInterceptor { chain ->
+            val request = chain.request()
+            if (!request.url.isHttps) {
+                val peer = chain.connection()?.socket()?.inetAddress?.hostAddress.orEmpty()
+                if (!SyncEndpointPolicy.privateV4(peer)) {
+                    throw java.io.IOException("ارسال HTTP خارج از شبکهٔ محلی مجاز نیست.")
+                }
+            }
+            chain.proceed(request)
+        }
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
         .writeTimeout(45, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         // Do not allow an HTTPS session to be silently downgraded by a redirect.
+        .followRedirects(false)
         .followSslRedirects(false)
         .build()
 
@@ -92,6 +98,9 @@ class SyncRepository(context: Context) {
     suspend fun diagnoseConnection(
         host: String, port: Int, username: String, password: String
     ): ConnectionDiagnostics = withContext(Dispatchers.IO) {
+        val base = try { baseUrl(host, port) } catch (e: IllegalArgumentException) {
+            return@withContext ConnectionDiagnostics(false,false,false,false,e.message ?: "نشانی نامعتبر است.")
+        }
         val clean = cleanHost(host)
         if (clean.isBlank()) return@withContext ConnectionDiagnostics(false, false, false, false, "آدرس IP یا نام میزبان وارد نشده است.")
         if (port !in 1..65535) return@withContext ConnectionDiagnostics(false, false, false, false, "شماره پورت معتبر نیست؛ بازه مجاز ۱ تا ۶۵۵۳۵ است.")
@@ -100,24 +109,14 @@ class SyncRepository(context: Context) {
             true
         } catch (_: Exception) { false }
         if (!tcp) return@withContext ConnectionDiagnostics(false, false, false, false, "اتصال TCP برقرار نشد. IP، پورت، روشن بودن برنامه ویندوز، شبکه مشترک و Firewall را بررسی کن.")
-        val base = baseUrl(host, port)
         val http = try {
             val req = Request.Builder().url("$base/api/auth/status").get().build()
             client.newCall(req).execute().use { it.isSuccessful }
         } catch (_: Exception) { false }
         if (!http) return@withContext ConnectionDiagnostics(true, false, false, false, "پورت باز است اما پاسخ HTTP معتبر از API دریافت نشد؛ احتمالاً سرویس وب روی این پورت اجرا نیست یا مسیر شبکه/پروکسی مشکل دارد.")
         val auth = try {
-            val status = getJson("$base/api/auth/status").asJsonObject
-            val configured = status.get("configured")?.asBoolean ?: true
-            val already = status.get("authenticated")?.asBoolean ?: false
-            if (!configured) throw IllegalStateException("رمز ویندوز هنوز تنظیم نشده؛ تنظیم اولیه باید از خود رایانه انجام شود.")
-            if (already) true else {
-                if (username.isBlank() || password.isBlank()) throw IllegalStateException("نام کاربری و رمز عبور وارد نشده است.")
-                val body = JSONObject().put("username", username).put("password", password).toString()
-                    .toRequestBody("application/json; charset=utf-8".toMediaType())
-                postJson("$base/api/auth/login", body)
-                true
-            }
+            ensureAuthenticated(base,username,password)
+            true
         } catch (e: Exception) {
             return@withContext ConnectionDiagnostics(true, true, false, false, e.message ?: "احراز هویت ناموفق بود.")
         }
@@ -139,12 +138,16 @@ class SyncRepository(context: Context) {
         val remoteCatalog = getJson("$base/api/sync/roadmap/catalog").asJsonObject
         RoadmapCatalog.requireMatches(localCatalog, remoteCatalog)
         val root = getJson("$base/api/sync/manifest?roadmap_only=true").asJsonObject
-        val chapters = root.getAsJsonArray("chapters") ?: JsonArray()
+        require(string(root,"format") == "network-learning-sync-v2" && root.get("ok")?.asBoolean == true) {
+            "نسخهٔ فهرست همگام‌سازی ویندوز معتبر نیست."
+        }
+        val chapters = requireNotNull(root.getAsJsonArray("chapters")) { "فهرست فصل‌ها ناقص است." }
         val validChapterIds = localCatalog.map { it.chapterId }.toHashSet()
-        val result = chapters.mapNotNull { element ->
-            if (!element.isJsonObject) return@mapNotNull null
+        require(chapters.size() <= validChapterIds.size) { "تعداد فصل‌ها با دانشنامه سازگار نیست." }
+        val result = chapters.map { element ->
+            require(element.isJsonObject) { "ساختار ردیف فصل معتبر نیست." }
             val obj = element.asJsonObject
-            val id = string(obj, "id") ?: return@mapNotNull null
+            val id = requireNotNull(string(obj, "id")) { "شناسهٔ فصل در فهرست وجود ندارد." }
             require(id in validChapterIds) { "فصل خارج از دانشنامه اصلی دریافت شد." }
             ManifestChapter(
                 id = id,
@@ -156,6 +159,7 @@ class SyncRepository(context: Context) {
                 contentHash = string(obj, "content_hash")
             )
         }
+        require(result.map { it.id }.distinct().size == result.size) { "شناسهٔ فصل تکراری است." }
         database.serverConfigDao().upsert(
             ServerConfigEntity(host = cleanHost(host), port = port, lastConnectedAt = System.currentTimeMillis())
         )
@@ -169,27 +173,28 @@ class SyncRepository(context: Context) {
         host: String,
         port: Int,
         selected: List<ManifestChapter>,
-        allMedia: Boolean = true,
+        allMedia: Boolean = false,
         onProgress: (Int, Int, String) -> Unit = { _, _, _ -> }
     ): SyncResult = withContext(Dispatchers.IO) {
         val base = baseUrl(host, port)
         var downloaded = 0
         var skipped = 0
         val failures = mutableListOf<String>()
-        val mediaManifest = if (allMedia) runCatching { getJson("$base/api/sync/manifest?roadmap_only=true").asJsonObject.getAsJsonArray("media_files") }.getOrNull() else null
+        val mediaManifest = if (allMedia) {
+            getJson("$base/api/sync/manifest?roadmap_only=true").asJsonObject.getAsJsonArray("media_files") ?: JsonArray()
+        } else null
         selected.forEachIndexed { index, chapter ->
             currentCoroutineContext().ensureActive()
             withContext(Dispatchers.Main) { onProgress(index + 1, selected.size, chapter.title) }
             try {
                 val existing = database.chapterDao().get(chapter.id)
-                if (existing != null && !chapter.contentHash.isNullOrBlank() &&
+                if (!allMedia && existing != null && !chapter.contentHash.isNullOrBlank() &&
                     existing.contentHash == chapter.contentHash) {
                     skipped++
                 } else {
                     val json = getJson("$base/api/sync/chapter/${encodePathSegment(chapter.id)}").asJsonObject
-                    persistChapter(chapter, json)
+                    persistChapter(chapter, json, base, mediaManifest)
                     downloaded++
-                    if (allMedia && mediaManifest != null) downloadReferencedMedia(base, json, mediaManifest)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -205,7 +210,7 @@ class SyncRepository(context: Context) {
 
     private suspend fun ensureAuthenticated(base: String, username: String, password: String) {
         val status = getJson("$base/api/auth/status").asJsonObject
-        val configured = status.get("configured")?.asBoolean ?: true
+        val configured = status.get("configured")?.asBoolean == true
         val authenticated = status.get("authenticated")?.asBoolean ?: false
         if (!configured) {
             throw IllegalStateException("هنوز رمز برنامهٔ ویندوز تنظیم نشده است. تنظیم اولیه باید یک‌بار از خود رایانهٔ ویندوز انجام شود.")
@@ -217,12 +222,17 @@ class SyncRepository(context: Context) {
             val body = JSONObject().put("username", username).put("password", password)
                 .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
             postJson("$base/api/auth/login", body)
+            val confirmed = getJson("$base/api/auth/status").asJsonObject
+            require(confirmed.get("authenticated")?.asBoolean == true) { "ورود به ویندوز تأیید نشد." }
         }
     }
 
-    private suspend fun persistChapter(manifest: ManifestChapter, response: JsonObject) {
+    private suspend fun persistChapter(manifest: ManifestChapter, response: JsonObject, base: String, media: JsonArray?) {
+        require(string(response,"format") == "network-learning-sync-chapter-v2" && response.get("ok")?.asBoolean == true) {
+            "نسخهٔ پاسخ فصل ویندوز معتبر نیست."
+        }
         val detail = response.getAsJsonObject("chapter") ?: JsonObject()
-        val items = response.getAsJsonArray("items") ?: JsonArray()
+        val items = requireNotNull(response.getAsJsonArray("items")) { "بخش مطالب فصل دریافت نشد." }
         val chapterId = string(detail, "id") ?: throw IllegalArgumentException("شناسه فصل در پاسخ وجود ندارد.")
         require(chapterId == manifest.id) { "شناسه فصل با فهرست همگام‌سازی منطبق نیست." }
         require(items.size() == manifest.itemCount) { "تعداد مطالب تغییر کرده است؛ فهرست را دوباره دریافت کن." }
@@ -262,92 +272,39 @@ class SyncRepository(context: Context) {
                 rawJson = obj.toString()
             )
         }
+        require(mappedItems.all { it.sourceStatus == "verified" }) { "محتوای تأییدنشده در پاسخ وجود دارد." }
         require(mappedItems.size == items.size()) { "پاسخ فصل دارای رکورد ناقص است." }
         require(mappedItems.map { it.uid }.toSet().size == mappedItems.size) { "شناسه تکراری در فصل؛ همگام‌سازی متوقف شد." }
-        database.withTransaction {
-            mappedItems.map { it.uid }.chunked(200).forEach { batch ->
-                require(database.contentItemDao().countConflictingUids(chapterId, batch) == 0) {
-                    "تعارض شناسه با فصل دیگر؛ برای حفاظت از مطالب همگام‌سازی متوقف شد."
-                }
-            }
-            database.chapterDao().upsert(chapter)
-            database.contentItemDao().deleteForChapter(chapterId)
-            if (mappedItems.isNotEmpty()) database.contentItemDao().upsertAll(mappedItems)
-        }
+        val staged = if (media == null) emptyList() else downloadReferencedMedia(base, mappedItems, media)
+        currentCoroutineContext().ensureActive()
+        database.activateDownloadedChapter(chapter,mappedItems,staged)
     }
 
-    private suspend fun downloadReferencedMedia(base: String, chapter: JsonObject, files: JsonArray) {
-        val chapterText = chapter.toString()
-        files.forEach { entry ->
-            if (!entry.isJsonObject) return@forEach
-            val obj = entry.asJsonObject
-            val path = string(obj, "path") ?: return@forEach
-            if (!isSafeRelativePath(path)) return@forEach
-            val urlPath = string(obj, "url") ?: "/media/$path"
-            val size = long(obj, "size", 0L)
-            val hash = string(obj, "sha256") ?: return@forEach
-            val fileName = path.substringAfterLast('/')
-            if (!chapterText.contains(urlPath) && !chapterText.contains(path) && !chapterText.contains(fileName)) return@forEach
-            if (size !in 1..(40L * 1024L * 1024L)) return@forEach
-
-            val targetLabel = "media/$path"
-            val request = Request.Builder().url(base.trimEnd('/') + "/" + urlPath.trimStart('/')).get().build()
-            DownloadAuditLog.record(appContext, "SYNC_MEDIA", "attempt target=$targetLabel expectedBytes=$size")
-            try {
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        DownloadAuditLog.record(appContext, "SYNC_MEDIA", "failure target=$targetLabel http=${response.code}")
-                    } else {
-                        val bytes = response.body?.bytes()
-                        when {
-                            bytes == null -> DownloadAuditLog.record(appContext, "SYNC_MEDIA", "failure target=$targetLabel reason=empty_body")
-                            bytes.size.toLong() != size -> DownloadAuditLog.record(
-                                appContext, "SYNC_MEDIA", "failure target=$targetLabel reason=size_mismatch received=${bytes.size} expected=$size"
-                            )
-                            !sha256(bytes).equals(hash, ignoreCase = true) -> DownloadAuditLog.record(
-                                appContext, "SYNC_MEDIA", "failure target=$targetLabel reason=sha256_mismatch"
-                            )
-                            else -> {
-                                val root = File(appContext.filesDir, "media").canonicalFile
-                                val target = File(root, path).canonicalFile
-                                if (!target.path.startsWith(root.path + File.separator)) {
-                                    DownloadAuditLog.record(appContext, "SYNC_MEDIA", "failure target=$targetLabel reason=unsafe_path")
-                                } else {
-                                    target.parentFile?.mkdirs()
-                                    val temp = File(target.parentFile, target.name + ".part")
-                                    temp.writeBytes(bytes)
-                                    if (temp.length() != size || !sha256(temp.readBytes()).equals(hash, ignoreCase = true)) {
-                                        temp.delete()
-                                        DownloadAuditLog.record(appContext, "SYNC_MEDIA", "failure target=$targetLabel reason=post_write_verification")
-                                    } else {
-                                        if (!temp.renameTo(target)) {
-                                            temp.copyTo(target, overwrite = true)
-                                            temp.delete()
-                                        }
-                                        database.mediaCacheDao().upsert(
-                                            MediaCacheEntity(path, target.absolutePath, hash, bytes.size.toLong())
-                                        )
-                                        DownloadAuditLog.record(appContext, "SYNC_MEDIA", "success target=$targetLabel bytes=${bytes.size} sha256=verified")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (error: Exception) {
-                DownloadAuditLog.record(
-                    appContext, "SYNC_MEDIA",
-                    "failure target=$targetLabel reason=${error.javaClass.simpleName}"
-                )
-                throw error
+    private suspend fun downloadReferencedMedia(
+        base: String, items: List<ContentItemEntity>, files: JsonArray
+    ): List<MediaCacheEntity> {
+        val root = File(appContext.filesDir, "media")
+        val references = linkedSetOf<String>()
+        for (item in items) {
+            currentCoroutineContext().ensureActive()
+            references.addAll(ReaderMedia.references(item).take(ReaderMedia.MAX_IMAGES))
+            require(references.size <= SyncImages.MAX_REFS) { "تعداد تصاویر فصل بیش از حد مجاز است." }
+        }
+        val planned = SyncImages.plan(root, references, files)
+        for (image in planned) {
+            currentCoroutineContext().ensureActive()
+            if (ReaderMedia.verifiedFile(root,image) != null) continue
+            // The Windows v2 contract fixes this route. Never follow a manifest-provided host or redirect.
+            val safePath = image.relativePath.split('/').joinToString("/") { encodePathSegment(it) }
+            val request = Request.Builder().url("$base/media/$safePath").get().build()
+            client.newCall(request).execute().use { response ->
+                check(response.isSuccessful) { "دریافت تصویر ناموفق بود (HTTP ${response.code})." }
+                val body = checkNotNull(response.body)
+                require(body.contentLength() == -1L || body.contentLength() == image.size) { "اندازهٔ تصویر هم‌خوانی ندارد." }
+                body.byteStream().use { SyncImages.stage(root,image,it) }
             }
         }
-    }
-
-    private fun isSafeRelativePath(path: String): Boolean {
-        val normalized = path.replace('\\', '/')
-        return normalized.isNotBlank() && !normalized.startsWith('/') &&
-            normalized.split('/').none { it.isBlank() || it == "." || it == ".." }
+        return planned
     }
 
     private fun baseUrl(host: String, port: Int): String =
@@ -362,7 +319,11 @@ class SyncRepository(context: Context) {
 
     private fun request(url: String, body: okhttp3.RequestBody?): JsonElement {
         val method = if (body == null) "GET" else "POST"
-        val target = runCatching { java.net.URL(url).let { it.host + it.path } }.getOrDefault("endpoint")
+        val target = when {
+            "/api/auth/" in url -> "auth"
+            "/api/sync/chapter/" in url -> "chapter"
+            else -> "catalog"
+        }
         DownloadAuditLog.record(appContext, "SYNC_HTTP", "attempt method=$method target=$target")
         var failureLogged = false
         try {
@@ -381,8 +342,7 @@ class SyncRepository(context: Context) {
                 if (!response.isSuccessful) {
                     DownloadAuditLog.record(appContext, "SYNC_HTTP", "failure method=$method target=$target http=${response.code}")
                     failureLogged = true
-                    val detail = runCatching { JsonParser.parseString(text).asJsonObject.get("detail")?.asString }.getOrNull()
-                    val message = detail ?: "درخواست به ویندوز ناموفق بود (HTTP ${response.code})."
+                    val message = "درخواست به ویندوز ناموفق بود (HTTP ${response.code})."
                     if (response.code == 401) throw IllegalStateException("نشست ورود منقضی شده یا اطلاعات ورود معتبر نیست؛ دوباره همگام‌سازی را با رمز ویندوز انجام بده.")
                     throw IllegalStateException(message)
                 }
@@ -404,9 +364,6 @@ class SyncRepository(context: Context) {
     }
 
     private fun encodePathSegment(value: String): String = java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
-    private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
-        .digest(bytes).joinToString("") { "%02x".format(it) }
-
     private fun string(obj: JsonObject?, key: String): String? {
         val v = obj?.get(key) ?: return null
         return if (v.isJsonNull || v.isJsonObject || v.isJsonArray) null else runCatching { v.asString }.getOrNull()
@@ -426,3 +383,23 @@ data class ConnectionDiagnostics(
     val tcpReachable: Boolean, val httpReachable: Boolean, val authenticated: Boolean,
     val manifestAvailable: Boolean, val message: String
 )
+
+
+internal suspend fun AppDatabase.activateDownloadedChapter(
+    chapter: ChapterEntity, items: List<ContentItemEntity>, images: List<MediaCacheEntity>
+) {
+    require(items.size == chapter.itemCount && items.all { it.chapterId == chapter.id && it.sourceStatus == "verified" })
+    val ids = items.map { it.uid }
+    require(ids.all { it.isNotBlank() } && ids.toSet().size == ids.size)
+    require(images.size <= SyncImages.MAX_REFS && images.distinctBy { it.relativePath }.size == images.size)
+    withTransaction {
+        require(contentItemDao().firstCollision(ids,setOf(chapter.id)) == null) {
+            "شناسهٔ یک مطلب در فصل دیگری ثبت شده است."
+        }
+        chapterDao().upsert(chapter)
+        contentItemDao().deleteForChapter(chapter.id)
+        if (items.isNotEmpty()) contentItemDao().upsertAll(items)
+        images.forEach { mediaCacheDao().upsert(it) }
+        currentCoroutineContext().ensureActive()
+    }
+}

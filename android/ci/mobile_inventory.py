@@ -60,7 +60,7 @@ def inventory():
                 table = re.search(r'\bFROM\s+(\w+)',sql,re.I)
                 table = table[1] if table else "—"
                 limit = re.search(r'\bLIMIT\s+(\d+|:\w+)(?:\s+OFFSET\s+(?::\w+|\d+))?\s*$',sql,re.I)
-                if "List<" not in q[0]:
+                if "List<" not in q[0].rsplit(")",1)[-1]:
                     bound = "تکی یا تجمیع"
                 elif limit:
                     bound = limit[1] if limit[1].isdigit() else "پارامتر"
@@ -85,7 +85,7 @@ def inventory():
               "", "| رابط | متد | جدول | سقف | شیوه |", "|---|---|---|---|---|"]
     for row in sorted(dao_rows):
         lines.append("| "+" | ".join(row)+" |")
-    lines += ["", "## متدهای نوشتن و تراکنش‌ها", "", "| رابط | متدها |","|---|---|"]
+    lines += ["", "## سایر متدها، نوشتن و تراکنش‌ها", "", "| رابط | متدها |","|---|---|"]
     for dao, methods in sorted(writes):
         lines.append(f"| {dao} | {methods} |")
     lines += ["", "## خواندن‌های مشترک دو پایگاه", "",
@@ -135,6 +135,10 @@ def inventory():
         assert not any(term in sources[name] for term in (".getAll(", ".getForChapter(", ".getAllNodes(", ".getAllEdges(")),name
     assert "material-icons-extended" not in (root/"android/app/build.gradle.kts").read_text()
     assert "HttpLoggingInterceptor" not in sources["data/remote/SyncApi.kt"]
+    for path, body in sources.items():
+        assert not re.search(r"\.(observeAll|observeByItem|getAll|getAllNodes|getAllEdges)\(", body), path
+    sync = sources["data/repository/SyncRepository.kt"]
+    assert ".bytes()" not in sync and ".followRedirects(false)" in sync
     assert "LIMIT 31" in sources["data/local/ContentSearch.kt"]
     assert "PRAGMA query_only=ON" in sources["data/local/StudyReadDao.kt"]
     return "\n".join(lines)+"\n"

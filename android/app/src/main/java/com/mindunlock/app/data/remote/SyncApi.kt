@@ -22,11 +22,13 @@ interface SyncApi {
 
 object SyncApiFactory {
     fun create(baseUrl: String): SyncApi {
+        require(baseUrl.startsWith("https://", ignoreCase = true))
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         val client = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(false)
             .build()
 
         return Retrofit.Builder()

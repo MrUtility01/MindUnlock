@@ -2137,27 +2137,38 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var host by remember { mutableStateOf(repository.savedHost()) }
     var port by remember { mutableStateOf(repository.savedPort().toString()) }
-    var username by rememberSaveable { mutableStateOf("admin") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var manifest by remember { mutableStateOf<List<ManifestChapter>>(emptyList()) }
+    var username by remember { mutableStateOf("admin") }
+    var password by remember(host, port, username) { mutableStateOf("") }
+    val cleartext = host.trim().startsWith("http://",ignoreCase = true)
+    var legacyConsent by remember(host,port) { mutableStateOf(false) }
+    var includeImages by remember(host,port) { mutableStateOf(false) }
+    val endpointAllowed = !cleartext || legacyConsent
+    var manifest by remember(host,port,username,legacyConsent) { mutableStateOf<List<ManifestChapter>>(emptyList()) }
     var manifestPage by remember { mutableIntStateOf(0) }
-    val selected = remember { mutableStateListOf<String>() }
+    val selected = remember(host,port,username,legacyConsent) { mutableStateListOf<String>() }
     var busy by remember { mutableStateOf(false) }
     var syncJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var message by remember { mutableStateOf("آدرس IP رایانه‌ای را وارد کن که برنامهٔ ویندوز روی آن اجراست.") }
     var progress by remember { mutableStateOf(0f) }
     var progressText by remember { mutableStateOf("") }
-    var diagnostic by remember { mutableStateOf<com.mindunlock.app.data.repository.ConnectionDiagnostics?>(null) }
+    var diagnostic by remember(host,port,username) { mutableStateOf<com.mindunlock.app.data.repository.ConnectionDiagnostics?>(null) }
     var diagnosticBusy by remember { mutableStateOf(false) }
+    val editable = !busy && !diagnosticBusy
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text("اتصال به سرور ویندوز", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth(), label = { Text("IP یا نام میزبان ویندوز") }, singleLine = true, placeholder = { Text("مثلاً 192.168.1.10") })
-        OutlinedTextField(port, { port = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth(), label = { Text("پورت") }, singleLine = true)
-        OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("نام کاربری ویندوز") }, singleLine = true)
-        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("رمز برنامهٔ ویندوز") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-        Text("گوشی و رایانه باید در یک شبکهٔ محلی باشند. پورت پیش‌فرض ۸۲ است.", style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth(), enabled = editable, label = { Text("IP یا نام میزبان ویندوز") }, singleLine = true, placeholder = { Text("مثلاً 192.168.1.10") })
+        OutlinedTextField(port, { port = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth(), enabled = editable, label = { Text("پورت") }, singleLine = true)
+        OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), enabled = editable, label = { Text("نام کاربری ویندوز") }, singleLine = true)
+        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), enabled = editable, label = { Text("رمز برنامهٔ ویندوز") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+        Text("پیش‌فرض HTTPS است. پورت را مطابق سرور وارد کنید. برای نسخهٔ قدیمی در شبکهٔ محلی، نشانی را با http:// شروع کنید.", style = MaterialTheme.typography.bodySmall)
+        if (cleartext) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = legacyConsent, enabled = editable, onCheckedChange = { legacyConsent = it })
+                Text("ارسال رمز و محتوای بدون رمزنگاری به این رایانه در شبکهٔ محلی را برای همین نوبت می‌پذیرم.", color = MaterialTheme.colorScheme.error)
+            }
+        }
         OutlinedButton(
-            enabled = !busy && !diagnosticBusy && host.isNotBlank() && ((port.toIntOrNull() ?: 0) in 1..65535),
+            enabled = editable && endpointAllowed && host.isNotBlank() && ((port.toIntOrNull() ?: 0) in 1..65535),
             onClick = {
                 diagnosticBusy = true; diagnostic = null
                 scope.launch {
@@ -2178,11 +2189,11 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
                 }
             }
         }
-        Button(enabled = !busy && host.isNotBlank() && ((port.toIntOrNull() ?: 0) in 1..65535), onClick = {
+        Button(enabled = editable && endpointAllowed && host.isNotBlank() && ((port.toIntOrNull() ?: 0) in 1..65535), onClick = {
             busy = true; message = "در حال اتصال و دریافت فهرست فصل‌ها…"; manifest = emptyList(); manifestPage = 0; selected.clear()
             scope.launch {
                 runCatching { repository.fetchManifest(host, port.toIntOrNull() ?: 82, username, password) }
-                    .onSuccess { data -> manifest = data; selected.addAll(data.map { it.id }); message = "${data.size} فصل پیدا شد؛ فصل‌های موردنیاز را تیک بزن و دانلود کن." }
+                    .onSuccess { data -> manifest = data; selected.clear(); message = "${data.size} فصل پیدا شد؛ فصل‌های موردنیاز را تیک بزن و دانلود کن." }
                     .onFailure { message = it.message ?: "اتصال ناموفق بود." }
                 busy = false
             }
@@ -2191,19 +2202,19 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
         if (manifest.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("انتخاب فصل‌ها (${selected.size}/${manifest.size})", fontWeight = FontWeight.Bold)
-                TextButton(onClick = { if (selected.size == manifest.size) selected.clear() else { selected.clear(); selected.addAll(manifest.map { it.id }) } }) { Text(if (selected.size == manifest.size) "لغو همه" else "انتخاب همه") }
+                TextButton(enabled = editable, onClick = { if (selected.size == manifest.size) selected.clear() else { selected.clear(); selected.addAll(manifest.map { it.id }) } }) { Text(if (selected.size == manifest.size) "لغو همه" else "انتخاب همه") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(enabled = manifestPage > 0, onClick = { manifestPage-- }) { Text("قبلی") }
                 Text("صفحه ${manifestPage+1} از ${(manifest.size+39)/40}")
                 TextButton(enabled = (manifestPage+1)*40 < manifest.size, onClick = { manifestPage++ }) { Text("بعدی") }
             }
-            manifest.drop(manifestPage*40).take(40).forEach { ch ->
+            manifest.asSequence().drop(manifestPage*40).take(40).toList().forEach { ch ->
                 Card {
-                    Row(Modifier.fillMaxWidth().clickable {
+                    Row(Modifier.fillMaxWidth().clickable(enabled = editable) {
                         if (selected.contains(ch.id)) selected.remove(ch.id) else selected.add(ch.id)
                     }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = selected.contains(ch.id), onCheckedChange = { checked -> if (checked) selected.add(ch.id) else selected.remove(ch.id) })
+                        Checkbox(checked = selected.contains(ch.id), enabled = editable, onCheckedChange = { checked -> if (checked) selected.add(ch.id) else selected.remove(ch.id) })
                         Column(Modifier.weight(1f)) {
                             Text(ch.title, fontWeight = FontWeight.SemiBold)
                             Text("${ch.groupName ?: "بدون گروه"} · ${ch.itemCount} مطلب", style = MaterialTheme.typography.labelSmall)
@@ -2211,12 +2222,17 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
                     }
                 }
             }
-            Button(enabled = !busy && selected.isNotEmpty(), onClick = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = includeImages, enabled = editable, onCheckedChange = { includeImages = it })
+                Text("تصویرهای مطالعه هم دریافت شوند (تا ۱۲۸ مگابایت برای هر فصل)")
+            }
+            Button(enabled = editable && endpointAllowed && selected.isNotEmpty(), onClick = {
                 busy = true; progress = 0f; progressText = "شروع دانلود…"
-                val chosen = manifest.filter { selected.contains(it.id) }
+                val ids = selected.toHashSet()
+                val chosen = manifest.filter { it.id in ids }
                 syncJob = scope.launch {
                     val result = runCatching {
-                        repository.syncSelected(host, port.toIntOrNull() ?: 82, chosen) { current, total, title ->
+                        repository.syncSelected(host, port.toIntOrNull() ?: 82, chosen, allMedia = includeImages) { current, total, title ->
                             progress = if (total == 0) 1f else current.toFloat() / total
                             progressText = "$current از $total · $title"
                         }

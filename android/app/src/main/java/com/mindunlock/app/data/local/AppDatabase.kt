@@ -97,9 +97,6 @@ interface ContentItemDao {
         return null
     }
 
-    @Query("SELECT COUNT(*) FROM content_items WHERE chapterId <> :chapterId AND uid IN (:uids)")
-    suspend fun countConflictingUids(chapterId: String, uids: List<String>): Int
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertClassified(items: List<ContentItemEntity>)
 

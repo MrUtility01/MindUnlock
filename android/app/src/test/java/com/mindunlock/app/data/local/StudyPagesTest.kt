@@ -344,4 +344,26 @@ class StudyPagesTest {
         db.contentItemDao().upsertAll(listOf(records.last().copy(content="تغییر")))
         assertNotEquals(expected.first(),hash.chapter(chapters.first()))
     }
+    @Test fun chapterAndImageMappingsRollBackTogetherOnStorageFailure() = runBlocking {
+        val old = ChapterEntity("c","قبل",itemCount=1)
+        val before = ContentItemEntity("u","c","lesson",content="قبلی")
+        val image = MediaCacheEntity("a.png","/old","a".repeat(64),1)
+        db.activateDownloadedChapter(old,listOf(before),listOf(image))
+        val next = old.copy(title="بعد")
+        val item = before.copy(content="جدید")
+        val changed = image.copy(localPath="/new",sha256="b".repeat(64))
+        assertTrue(runCatching { db.activateDownloadedChapter(next,listOf(item.copy(sourceStatus="draft")),listOf(changed)) }.isFailure)
+        db.openHelper.writableDatabase.execSQL("""
+            CREATE TRIGGER injected BEFORE INSERT ON media_cache
+            BEGIN SELECT RAISE(ABORT,'storage failure'); END
+        """.trimIndent())
+        assertTrue(runCatching { db.activateDownloadedChapter(next,listOf(item),listOf(changed)) }.isFailure)
+        assertEquals(old,db.chapterDao().get("c"))
+        assertEquals("قبلی",db.contentItemDao().get("u")?.content)
+        assertEquals(image,db.mediaCacheDao().observePath("a.png").first())
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER injected")
+        db.activateDownloadedChapter(next,listOf(item),listOf(changed))
+        assertEquals("جدید",db.contentItemDao().get("u")?.content)
+        assertEquals(changed,db.mediaCacheDao().observePath("a.png").first())
+    }
 }

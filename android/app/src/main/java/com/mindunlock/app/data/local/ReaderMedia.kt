@@ -41,11 +41,14 @@ internal object ReaderMedia {
         return found.toList()
     }
 
+    fun objectFile(root: File, sha256: String) = File(File(root, ".objects"), sha256)
+
     suspend fun verifiedFile(root: File, entry: MediaCacheEntity): File? {
-        if (entry.size !in 1L..40L*1024*1024 || entry.sha256.length != 64) return null
+        if (entry.size !in 1L..40L*1024*1024 || !entry.sha256.matches(Regex("[0-9A-Fa-f]{64}"))) return null
         if (relativePath(entry.relativePath) != entry.relativePath) return null
         if (root.canonicalFile != root.absoluteFile) return null
-        val file = File(root, entry.relativePath)
+        val legacy = File(root, entry.relativePath)
+        val file = if (legacy.absolutePath == entry.localPath) legacy else objectFile(root, entry.sha256)
         if (file.absoluteFile != file.canonicalFile || file.absolutePath != entry.localPath ||
             !file.isFile || file.length() != entry.size) return null
         val digest = MessageDigest.getInstance("SHA-256")

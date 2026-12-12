@@ -18,7 +18,7 @@
   "stages": {
     "A00": "source_dao_routes_and_direct_dependencies_inventoried",
     "A01": "partial_baseline_lite_ci_passed",
-    "A02": "bounded_backup_export_and_restore_verified_sync_fingerprints_under_test",
+    "A02": "bounded_fingerprints_and_lite_apk_verified_sync_images_under_test",
     "A03": "open",
     "A04": "open",
     "A05": "partial_48_native_cards_daily_compact_compare_favorites",
@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "A00/A01/A02: verify minimized Debug APK and bounded sync fingerprints against existing hashes, inspect logs, update baseline and audit evidence. Keep 0.6.37, A05 reference Windows import, backup-compatible favorites and review open. Device and upgrade checks required.",
+  "next_action": "A00/A01/A02: verify CI for streamed Windows images, TLS policy and chapter activation, review size and migration evidence. Next focus on Windows v2 contract parity, cancellation and offline recovery. Preserve 0.6.37, A05 reference Windows import, backup-compatible favorites and review. Device and upgrade checks required.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -58,25 +58,25 @@
     "scope": "host Python and SQLite, no device"
   },
   "last_verified_build": {
-    "sha": "9963d81a3127dc42b35956c11f758dcf9d543c20",
-    "run": 48967267289,
-    "unit_passed": 190,
-    "apk_bytes": 19997521,
-    "apk_sha256": "81d4a2086f3d31bfa042fbd04ade0c0897cfb96d800d40aab807004696374219",
-    "certificate_sha256": "043f0c16c48b7f197fa3669435a318b51a1347ab22091455a506025e0aacd945",
-    "artifact_id": 16612994785,
-    "artifact_expires": "2026-12-26T11:14:08Z",
+    "sha": "4cda8c4630f7a12dcda00fb3181fdb9e2d08d915",
+    "run": 48967530674,
+    "unit_passed": 192,
+    "apk_bytes": 11090593,
+    "apk_sha256": "93ab21bef49968a345e2d618b3639c9d1f1fc2b50ea374e22f980b0d5823c32e",
+    "certificate_sha256": "b6c9e9d8b383fdeab99f4ef7155009bec6373d2b83764e399d8922a65aee4f92",
+    "artifact_id": 16614320579,
+    "artifact_expires": "2026-12-26T11:16:58Z",
     "conclusion": "success"
   },
   "last_green_source": {
-    "sha": "9963d81a3127dc42b35956c11f758dcf9d543c20",
-    "run": 48967267289,
-    "unit_passed": 190,
-    "apk_bytes": 19997521,
-    "apk_sha256": "81d4a2086f3d31bfa042fbd04ade0c0897cfb96d800d40aab807004696374219",
-    "certificate_sha256": "043f0c16c48b7f197fa3669435a318b51a1347ab22091455a506025e0aacd945",
-    "artifact_id": 16612994785,
-    "artifact_expires": "2026-12-26T11:14:08Z",
+    "sha": "4cda8c4630f7a12dcda00fb3181fdb9e2d08d915",
+    "run": 48967530674,
+    "unit_passed": 192,
+    "apk_bytes": 11090593,
+    "apk_sha256": "93ab21bef49968a345e2d618b3639c9d1f1fc2b50ea374e22f980b0d5823c32e",
+    "certificate_sha256": "b6c9e9d8b383fdeab99f4ef7155009bec6373d2b83764e399d8922a65aee4f92",
+    "artifact_id": 16614320579,
+    "artifact_expires": "2026-12-26T11:16:58Z",
     "conclusion": "success"
   }
 }
