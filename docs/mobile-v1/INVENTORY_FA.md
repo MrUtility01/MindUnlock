@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 70 و در آزمون 31 است. 25 صفحهٔ متصل به ناوبری، 20 رابط DAO و 89 متد خواندن Room دیده شد. 31 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 70 و در آزمون 31 است. 25 صفحهٔ متصل به ناوبری، 20 رابط DAO و 93 متد خواندن Room دیده شد. 28 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -54,7 +54,7 @@
 | ChapterDao | observeRoadmapCount | chapters | تکی یا تجمیع | Flow |
 | ContentItemDao | countConflictingUids | content_items | بدون حد SQL | suspend |
 | ContentItemDao | get | content_items | تکی یا تجمیع | suspend |
-| ContentItemDao | getByUids | content_items | بدون حد SQL | suspend |
+| ContentItemDao | getByUids | content_items | 50 | suspend |
 | ContentItemDao | getForChapter | content_items | بدون حد SQL | suspend |
 | ContentItemDao | observe | content_items | تکی یا تجمیع | Flow |
 | ContentItemDao | observeReader | content_items | تکی یا تجمیع | Flow |
@@ -104,22 +104,26 @@
 | MindMapDao | getAllEdges | mind_map_edges | بدون حد SQL | suspend |
 | MindMapDao | getAllNodes | mind_map_nodes | بدون حد SQL | suspend |
 | MindMapDao | nodeExists | mind_map_nodes | تکی یا تجمیع | suspend |
-| MindMapDao | observeEdges | mind_map_edges | بدون حد SQL | Flow |
-| MindMapDao | observeNodes | mind_map_nodes | بدون حد SQL | Flow |
 | NoteDao | findBySourceMindDumpId | notes | تکی یا تجمیع | suspend |
 | NoteDao | getAll | notes | بدون حد SQL | suspend |
 | NoteDao | getById | notes | تکی یا تجمیع | suspend |
 | NoteDao | observeAll | notes | بدون حد SQL | Flow |
 | NoteDao | searchMindMapSources | notes | پارامتر | suspend |
+| PersonalPagesDao | endpoints | mind_map_nodes | 2 | Flow |
 | PersonalPagesDao | exportCount | notes | تکی یا تجمیع | suspend |
 | PersonalPagesDao | exportNotes | notes | 10 | suspend |
 | PersonalPagesDao | focus | study_tasks | 3 | Flow |
+| PersonalPagesDao | graphCounts | mind_map_edges | تکی یا تجمیع | Flow |
+| PersonalPagesDao | graphEdges | mind_map_edges | 49 | Flow |
+| PersonalPagesDao | graphNodes | mind_map_nodes | 16 | Flow |
 | PersonalPagesDao | inbox | mind_dump | 11 | Flow |
 | PersonalPagesDao | inboxCounts | mind_dump | تکی یا تجمیع | Flow |
 | PersonalPagesDao | journal | journal_entries | 11 | Flow |
+| PersonalPagesDao | nodeChoices | mind_map_nodes | 11 | Flow |
 | PersonalPagesDao | noteCount | notes | تکی یا تجمیع | Flow |
 | PersonalPagesDao | notes | notes | 11 | Flow |
 | PersonalPagesDao | plannerCounts | study_tasks | تکی یا تجمیع | Flow |
+| PersonalPagesDao | relations | mind_map_edges | 11 | Flow |
 | PersonalPagesDao | tasks | study_tasks | 11 | Flow |
 | PersonalPagesDao | topics | later_topics | 11 | Flow |
 | ProgressDao | get | progress | تکی یا تجمیع | suspend |
@@ -139,7 +143,7 @@
 |---|---|
 | BookmarkDao | addIfAbsent, delete, deleteAll, upsert, upsertAll |
 | ChapterDao | upsert |
-| ContentItemDao | deleteForChapter, insertClassified, upsertAll |
+| ContentItemDao | deleteForChapter, firstCollision, insertClassified, upsertAll |
 | DashboardDao | — |
 | JournalEntryDao | delete, deleteAll, insert, insertFromMindDump, update, upsertAll |
 | LabQuestionResponseDao | delete, deleteAll, upsert, upsertAll |
@@ -151,9 +155,9 @@
 | LearningStageProgressDao | delete, deleteAll, deleteFromIndex, upsert, upsertAll |
 | MediaCacheDao | upsert |
 | MindDumpDao | convertToLaterTopic, convertToTask, delete, deleteAll, deleteLaterTopic, insert, insertLaterTopic, insertTask, restoreToInbox, returnLaterTopicToInbox, updateContent, updateContentAndCategory, updateStatus, upsertAll |
-| MindMapDao | connect, createLinkedNode, deleteEdge, deleteNode, insertEdge, insertLinkedNode, insertNode, updateNode |
+| MindMapDao | connect, createLinkedNode, deleteAllEdges, deleteAllNodes, deleteEdge, deleteNode, insertEdge, insertLinkedNode, insertNode, updateNode |
 | NoteDao | delete, deleteAll, insertFromMindDump, upsert, upsertAll |
-| PersonalPagesDao | editNote |
+| PersonalPagesDao | editNode, editNote |
 | ProgressDao | complete, createIfAbsent, deleteAll, markOpened, markRead, recordAnswer, updateOpened, upsert, upsertAll |
 | ServerConfigDao | upsert |
 | StudyTaskDao | delete, deleteAll, upsert, upsertAll |
@@ -194,8 +198,6 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 
 | فایل | تابع | فراخوانی |
 |---|---|---|
-| MindMapScreen.kt | MindMapScreen | mindMapDao().observeNodes |
-| MindMapScreen.kt | MindMapScreen | mindMapDao().observeEdges |
 | MindMapScreen.kt | MindMapScreen | mindDumpDao().searchMindMapSources |
 | MindMapScreen.kt | MindMapScreen | noteDao().searchMindMapSources |
 | MindMapScreen.kt | MindMapScreen | studyTaskDao().searchMindMapSources |
@@ -215,10 +217,6 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | UserDataBackupManager.kt | export | learningStageProgressDao().getAll |
 | UserDataBackupManager.kt | export | mindMapDao().getAllNodes |
 | UserDataBackupManager.kt | export | mindMapDao().getAllEdges |
-| UserDataBackupManager.kt | deleteAllPersonalData | mindMapDao().getAllEdges |
-| UserDataBackupManager.kt | deleteAllPersonalData | mindMapDao().getAllNodes |
-| UserDataBackupManager.kt | restore | mindMapDao().getAllEdges |
-| UserDataBackupManager.kt | restore | mindMapDao().getAllNodes |
 | data/remote/GitHubContentSyncRepository.kt | inspectOnIo | contentItemDao().getForChapter |
 | data/remote/GitHubContentSyncRepository.kt | importSelectedOnIo | contentItemDao().getForChapter |
 | data/remote/GitHubContentSyncRepository.kt | importSelectedOnIo | contentItemDao().getForChapter |
@@ -226,8 +224,6 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/remote/GitHubContentSyncRepository.kt | takeRemoteVersionOnIo | contentItemDao().getForChapter |
 | data/remote/GitHubContentSyncRepository.kt | takeRemoteVersionOnIo | contentItemDao().getForChapter |
 | data/remote/GitHubContentSyncRepository.kt | takeRemoteVersionOnIo | contentItemDao().getForChapter |
-| data/remote/GitHubContentSyncRepository.kt | importCompressedCourse | contentItemDao().getByUids |
-| data/remote/GitHubContentSyncRepository.kt | takeRemoteCompressedCourse | contentItemDao().getByUids |
 | data/remote/GitHubContentSyncRepository.kt | githubBundleChapters | chapterDao().getAll |
 | data/remote/GitHubContentSyncRepository.kt | githubBundleFingerprint | contentItemDao().getForChapter |
 | ui/StudyScreens.kt | LabScenarioReaderPanel | labStepProgressDao().observeByItem |
@@ -239,10 +235,10 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 |---|---:|---:|
 | ui/StudyScreens.kt | 152082 | 2404 |
 | GrowthPathScreen.kt | 53635 | 202 |
-| data/remote/GitHubContentSyncRepository.kt | 41932 | 759 |
-| data/local/UserDatabase.kt | 33358 | 542 |
+| data/remote/GitHubContentSyncRepository.kt | 41788 | 755 |
+| data/local/UserDatabase.kt | 33246 | 542 |
 | MainActivity.kt | 32918 | 546 |
-| MindMapScreen.kt | 30797 | 533 |
+| MindMapScreen.kt | 32436 | 547 |
 | LearningEngineScreen.kt | 30710 | 484 |
 | data/repository/SyncRepository.kt | 23876 | 428 |
 | ui/DashboardScreen.kt | 23164 | 348 |
@@ -263,15 +259,16 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | CrashDiagnostics.kt | 8553 | 199 |
 | data/local/Entities.kt | 8485 | 240 |
 | QuickReference.kt | 8150 | 35 |
-| UserDataBackupManager.kt | 8060 | 156 |
+| UserDataBackupManager.kt | 7872 | 156 |
 | data/local/ContentSearch.kt | 7606 | 144 |
 | ui/ContentBrowser.kt | 7132 | 113 |
 | data/repository/ProgressRepository.kt | 7107 | 122 |
 | PersianDate.kt | 6627 | 161 |
 | StartupRecoveryActivity.kt | 6549 | 149 |
+| data/local/PersonalPagesDao.kt | 6114 | 127 |
 | ui/RoadmapCatalogScreen.kt | 5658 | 86 |
 | data/local/LegacyDatabaseMigrator.kt | 5619 | 98 |
-| data/local/AppDatabase.kt | 5163 | 136 |
+| data/local/AppDatabase.kt | 5587 | 146 |
 | UserDataMarkdownExporter.kt | 4985 | 50 |
 | LearningPathPolicy.kt | 4848 | 132 |
 | data/repository/LearningRepository.kt | 4787 | 82 |
@@ -280,7 +277,6 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/repository/StudyQueueRepository.kt | 4025 | 85 |
 | ui/ReaderGallery.kt | 3812 | 78 |
 | LabScenarioMetadata.kt | 3784 | 77 |
-| data/local/PersonalPagesDao.kt | 3705 | 79 |
 | RoadmapCatalog.kt | 3686 | 56 |
 | data/repository/DashboardRepository.kt | 3684 | 71 |
 | data/repository/NoteFiles.kt | 3663 | 77 |

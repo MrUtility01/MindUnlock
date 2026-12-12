@@ -342,13 +342,11 @@ class GitHubContentSyncRepository(
                     "یکی از صفحات دوره هنگام واردسازی تغییر کرده؛ برای جلوگیری از ازدست‌رفتن یادداشت‌ها عملیات متوقف شد."
                 else -> {
                     val targetIds = parsed.packages.map { it.first.id }.toSet()
-                    val candidateUids = parsed.packages.flatMap { it.second }.map { it.uid }.distinct()
+                    val candidateUids = parsed.packages.asSequence().flatMap { it.second.asSequence() }.map { it.uid }.distinct().toList()
                     if (candidateUids.size != parsed.itemCount) {
                         "شناسه یادداشت‌ها در بسته یکتا نیست؛ واردسازی متوقف شد."
                     } else {
-                        val collisions = candidateUids.chunked(500).flatMap { chunk ->
-                            database.contentItemDao().getByUids(chunk)
-                        }.firstOrNull { it.chapterId !in targetIds }
+                        val collisions = database.contentItemDao().firstCollision(candidateUids, targetIds)
                         if (collisions != null) {
                             "شناسه یادداشت ${collisions.uid} در فصل دیگری استفاده شده است."
                         } else {
@@ -380,13 +378,11 @@ class GitHubContentSyncRepository(
                 "یکی از صفحات دوره هنگام حل تعارض تغییر کرده؛ عملیات متوقف شد و باید دوباره بررسی کنی."
             }
             val targetIds = parsed.packages.map { it.first.id }.toSet()
-            val candidateUids = parsed.packages.flatMap { it.second }.map { it.uid }.distinct()
+            val candidateUids = parsed.packages.asSequence().flatMap { it.second.asSequence() }.map { it.uid }.distinct().toList()
             require(candidateUids.size == parsed.itemCount) {
                 "شناسه یادداشت‌ها در بسته یکتا نیست؛ جایگزینی متوقف شد."
             }
-            val collisions = candidateUids.chunked(500).flatMap { chunk ->
-                database.contentItemDao().getByUids(chunk)
-            }.firstOrNull { it.chapterId !in targetIds }
+            val collisions = database.contentItemDao().firstCollision(candidateUids, targetIds)
             require(collisions == null) {
                 "شناسه یادداشت ${collisions?.uid} در فصل دیگری استفاده شده است."
             }

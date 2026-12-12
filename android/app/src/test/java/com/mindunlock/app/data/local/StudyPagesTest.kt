@@ -200,9 +200,7 @@ class StudyPagesTest {
             assertTrue(name, runCatching { NoteFiles.read(bytes.inputStream(),name) }.isFailure)
         }
         assertEquals(1,user.personalPages().noteCount().first())
-        assertEquals("# تیتر
-خلاصه",NoteFiles.read("# تیتر
-خلاصه".byteInputStream(),"n.md").body)
+        assertEquals("# تیتر\nخلاصه",NoteFiles.read("# تیتر\nخلاصه".byteInputStream(),"n.md").body)
     }
 
     @Test fun plannerFiltersUseExclusiveEndAndFocusOrder() = runBlocking {
@@ -241,5 +239,51 @@ class StudyPagesTest {
         assertEquals(3L,pages.topics("parked",1,"موضوع",0).first().single().id)
         assertEquals(11,pages.topics("all",0,"",0).first().size)
         assertTrue(pages.topics("active",0,"",0).first().isEmpty())
+    }
+
+    @Test fun graphKeepsCrossPageRelationsVisibleAndDenseEdgesReachable() = runBlocking {
+        val dao = user.mindMapDao()
+        val pages = user.personalPages()
+        for (i in 1L..40L) {
+            dao.insertNode(MindMapNodeEntity(i,"Node-$i",sourceType="note",sourceId=i,updatedAt=now))
+        }
+        for (i in 2L..40L) assertTrue(dao.connect(1,i,"پیوند"))
+        val ids = pages.graphNodes("",0).first().map { it.id }
+        assertEquals((40L downTo 25L).toList(),ids)
+        assertEquals(8,pages.graphNodes("",32).first().size)
+        for (from in ids.take(4)) for (to in ids) if (from!=to) {
+            assertTrue(dao.connect(from,to,"dense"))
+        }
+        assertEquals(GraphCounts(40,11,99),pages.graphCounts("node-1").first())
+        val first = pages.graphEdges(ids,0).first()
+        val next = pages.graphEdges(ids,48).first()
+        assertEquals(49,first.size)
+        assertEquals(12,next.size)
+        assertEquals(60,(first.take(48)+next).map { it.id }.distinct().size)
+        val links = (0..3).flatMap { pages.relations(1,it*10).first().take(10) }
+        assertEquals(39,links.size)
+        assertTrue(links.any { it.otherTitle=="Node-40" })
+        assertEquals(2,pages.endpoints(1,40).first().size)
+        assertEquals(40L,pages.nodeChoices("40",0).first().single().id)
+        assertEquals(11,pages.nodeChoices("",10).first().size)
+        assertEquals(1,pages.editNode(1,"تغییر","توضیح","نوع",now+1,now))
+        assertEquals(0,pages.editNode(1,"کهنه","","نوع",now+2,now))
+        assertEquals("تغییر",dao.findBySource("note",1)?.title)
+        assertEquals(11,pages.relations(1,0).first().size)
+        dao.deleteNode(1)
+        assertEquals(GraphCounts(39,39,60),pages.graphCounts("").first())
+        dao.deleteAllEdges()
+        dao.deleteAllNodes()
+        assertEquals(GraphCounts(0,0,0),pages.graphCounts("").first())
+    }
+
+    @Test fun ownershipCheckDoesNotDropConflictsAfterFirstBatch() = runBlocking {
+        val content = db.contentItemDao()
+        val items = (0..110).map { ContentItemEntity("key-$it", if (it==110) "other" else "c", "lesson") }
+        content.upsertAll(items)
+        val keys = items.map { it.uid }
+        assertEquals(ContentOwner("key-110","other"),content.firstCollision(keys,setOf("c")))
+        assertNull(content.firstCollision(keys,setOf("c","other")))
+        assertNull(content.firstCollision(emptyList(),emptySet()))
     }
 }

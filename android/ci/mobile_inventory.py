@@ -126,7 +126,7 @@ def inventory():
     assert "RECORD_AUDIO" not in (root/"android/app/src/main/AndroidManifest.xml").read_text()
     assert 'getString("theme", "light")' in main and 'LayoutDirection.Rtl' in main
     for name in ["ui/DashboardScreen.kt", "ui/ContentBrowser.kt", "LearningEngineScreen.kt", "ui/RoadmapCatalogScreen.kt",
-                 "MindDumpScreen.kt", "JournalScreen.kt", "LaterTopicsScreen.kt"]:
+                 "MindDumpScreen.kt", "JournalScreen.kt", "LaterTopicsScreen.kt", "MindMapScreen.kt"]:
         assert ".observeAll(" not in sources[name] and "collectAsState(" not in sources[name], name
     for name in ("ReaderScreen","FlashcardsScreen","QuizScreen","ProgressScreen","BookmarksScreen","LabsScreen","PlannerScreen","NotesScreen"):
         fn = sources["ui/StudyScreens.kt"].split("fun "+name+"(",1)[1].split("\n@Composable",1)[0]

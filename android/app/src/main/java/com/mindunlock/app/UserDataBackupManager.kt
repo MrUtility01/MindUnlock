@@ -60,8 +60,8 @@ object UserDataBackupManager {
             userDb.learningProfileDao().deleteAll()
             userDb.learningSessionFeedbackDao().deleteAll()
             userDb.learningStageProgressDao().deleteAll()
-            userDb.mindMapDao().getAllEdges().forEach { userDb.mindMapDao().deleteEdge(it.id) }
-            userDb.mindMapDao().getAllNodes().forEach { userDb.mindMapDao().deleteNode(it.id) }
+            userDb.mindMapDao().deleteAllEdges()
+            userDb.mindMapDao().deleteAllNodes()
         }
 
         listOf(
@@ -101,8 +101,8 @@ object UserDataBackupManager {
             userDb.learningProfileDao().deleteAll()
             userDb.learningSessionFeedbackDao().deleteAll()
             userDb.learningStageProgressDao().deleteAll()
-            userDb.mindMapDao().getAllEdges().forEach { userDb.mindMapDao().deleteEdge(it.id) }
-            userDb.mindMapDao().getAllNodes().forEach { userDb.mindMapDao().deleteNode(it.id) }
+            userDb.mindMapDao().deleteAllEdges()
+            userDb.mindMapDao().deleteAllNodes()
 
             document.payload.progress.takeIf { it.isNotEmpty() }?.let { userDb.progressDao().upsertAll(it) }
             document.payload.notes.takeIf { it.isNotEmpty() }?.let { userDb.noteDao().upsertAll(it) }

@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "A00/A02: verify CI for PersonalPagesDao, NoteFiles and screen inventory. Bound the mind map graph, lab responses, remaining backup and sync reads. Preserve the A05 seed. Collect device evidence before release.",
+  "next_action": "A00/A02: verify CI for graph, personal pages and cross-batch collisions after correcting the multiline test. Address lab queries, backup and remaining sync reads. Preserve A05 offline reference and test on device.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -78,5 +78,10 @@
     "artifact_id": 16613123492,
     "artifact_expires": "2026-12-26T10:54:46Z",
     "conclusion": "success"
+  },
+  "last_attempt": {
+    "sha": "9f2b8688cb6bcc5ca16291bd665759da05cd2328",
+    "run": 48966238893,
+    "status": "ksp_unit_test_compile_failed_multiline_string"
   }
 }

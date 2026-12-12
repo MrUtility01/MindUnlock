@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MindMapDao {
-    @Query("SELECT * FROM mind_map_nodes ORDER BY updatedAt DESC, id DESC") fun observeNodes(): Flow<List<MindMapNodeEntity>>
-    @Query("SELECT * FROM mind_map_edges ORDER BY createdAt DESC, id DESC") fun observeEdges(): Flow<List<MindMapEdgeEntity>>
+    @Query("DELETE FROM mind_map_edges") suspend fun deleteAllEdges()
+    @Query("DELETE FROM mind_map_nodes") suspend fun deleteAllNodes()
     @Query("SELECT * FROM mind_map_nodes") suspend fun getAllNodes(): List<MindMapNodeEntity>
     @Query("SELECT * FROM mind_map_edges") suspend fun getAllEdges(): List<MindMapEdgeEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertNode(node: MindMapNodeEntity): Long

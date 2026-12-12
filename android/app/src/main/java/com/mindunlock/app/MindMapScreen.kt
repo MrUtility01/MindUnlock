@@ -37,11 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -57,8 +55,6 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun MindMapScreen(userDb: UserDatabase) {
-    val nodes by userDb.mindMapDao().observeNodes().collectAsState(initial = emptyList())
-    val edges by userDb.mindMapDao().observeEdges().collectAsState(initial = emptyList())
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var selectedGraphNodeId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -79,27 +75,28 @@ fun MindMapScreen(userDb: UserDatabase) {
     var selectedSource by rememberSaveable { mutableStateOf(0L) }
     var selectedTarget by rememberSaveable { mutableStateOf(0L) }
     var relationType by rememberSaveable { mutableStateOf("مرتبط با") }
-    var sourceMenu by remember { mutableStateOf(false) }
-    var targetMenu by remember { mutableStateOf(false) }
-    val visibleNodes = remember(nodes, query) {
-        val q = query.trim()
-        if (q.isBlank()) nodes else nodes.filter {
-            it.title.contains(q, true) || it.description.contains(q, true) || it.nodeType.contains(q, true)
-        }
+    var editingVersion by rememberSaveable { mutableStateOf(0L) }
+    var expandedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val counts = studyState(userDb, query, debounce = query.isNotBlank()) {
+        userDb.personalPages().graphCounts(query.trim())
     }
-    LaunchedEffect(visibleNodes, selectedGraphNodeId) {
-        if (nodes.isNotEmpty() && selectedGraphNodeId != null && visibleNodes.none { it.id == selectedGraphNodeId }) {
-            selectedGraphNodeId = null
-        }
+    val result = studyState(userDb, query, graphPage, debounce = query.isNotBlank()) {
+        userDb.personalPages().graphNodes(query.trim(), graphPage * graphPageSize)
     }
-    val names = remember(nodes) { nodes.associate { it.id to it.title } }
-    val graphPageCount = ((visibleNodes.size + graphPageSize - 1) / graphPageSize).coerceAtLeast(1)
-    LaunchedEffect(graphPageCount) {
-        if (graphPage >= graphPageCount) graphPage = (graphPageCount - 1).coerceAtLeast(0)
+    val visibleNodes = result.orEmpty()
+    val graphIds = visibleNodes.map { it.id }
+    val graphPageCount = (((counts?.matching ?: 0) + graphPageSize - 1) / graphPageSize).coerceAtLeast(1)
+    LaunchedEffect(counts, graphPage) {
+        if (counts != null && graphPage >= graphPageCount) graphPage = graphPageCount - 1
     }
-    val graphNodes = remember(visibleNodes, graphPage) {
-        visibleNodes.drop(graphPage * graphPageSize).take(graphPageSize)
+    LaunchedEffect(result) {
+        if (result != null && graphIds.none { it == selectedGraphNodeId }) selectedGraphNodeId = null
+        if (result != null && graphIds.none { it == expandedId }) expandedId = null
     }
+    var edgePage by remember(graphIds) { mutableStateOf(0) }
+    val edges = if (graphIds.isEmpty()) emptyList() else studyState(userDb, graphIds, edgePage) {
+        userDb.personalPages().graphEdges(graphIds, edgePage * 48)
+    }.orEmpty()
     var sourceSearch by rememberSaveable { mutableStateOf("") }
     var sourceChoices by remember { mutableStateOf<List<MindMapSourceItem>>(emptyList()) }
     val sourceKindLabel = when (sourceKind) {
@@ -137,17 +134,9 @@ fun MindMapScreen(userDb: UserDatabase) {
             emptyList()
         }
     }
-    val relatedByNode = remember(edges) {
-        buildMap<Long, MutableList<com.mindunlock.app.data.local.MindMapEdgeEntity>> {
-            edges.forEach { edge ->
-                getOrPut(edge.sourceNodeId) { mutableListOf() }.add(edge)
-                getOrPut(edge.targetNodeId) { mutableListOf() }.add(edge)
-            }
-        }
-    }
-
     fun edit(node: MindMapNodeEntity? = null) {
         editingId = node?.id
+        editingVersion = node?.updatedAt ?: 0L
         nodeTitle = node?.title.orEmpty()
         nodeDescription = node?.description.orEmpty()
         nodeType = node?.nodeType ?: "ایده"
@@ -168,12 +157,12 @@ fun MindMapScreen(userDb: UserDatabase) {
                 Button(onClick = { edit() }, modifier = Modifier.weight(1f)) { Text("گره جدید") }
                 OutlinedButton(
                     onClick = {
-                        selectedSource = nodes.first().id
-                        selectedTarget = nodes[1].id
+                        selectedSource = selectedGraphNodeId ?: visibleNodes.firstOrNull()?.id ?: 0L
+                        selectedTarget = visibleNodes.firstOrNull { it.id != selectedSource }?.id ?: 0L
                         relationType = "مرتبط با"
                         showEdgeDialog = true
                     },
-                    enabled = nodes.size >= 2,
+                    enabled = (counts?.nodes ?: 0) >= 2,
                     modifier = Modifier.weight(1f)
                 ) { Text("ایجاد ارتباط") }
             }
@@ -182,14 +171,12 @@ fun MindMapScreen(userDb: UserDatabase) {
             }
         }
         item {
-            OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), label = { Text("جست‌وجوی گره‌ها") }, singleLine = true)
-            Text("گره‌ها: ${nodes.size}  ·  ارتباط‌ها: ${edges.size}", style = MaterialTheme.typography.labelLarge)
+            OutlinedTextField(query, { query = it.take(160); graphPage = 0 }, modifier = Modifier.fillMaxWidth(), label = { Text("جست‌وجوی گره‌ها") }, singleLine = true)
+            if (counts != null) Text(PersianDate.toPersianDigits("گره‌ها: ${counts.nodes}  ·  ارتباط‌ها: ${counts.edges}"), style = MaterialTheme.typography.labelLarge)
             if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
         if (visibleNodes.isNotEmpty()) {
             item {
-                val graphIds = remember(graphNodes) { graphNodes.map { it.id }.toSet() }
-                val graphEdges = remember(edges, graphIds) { edges.filter { it.sourceNodeId in graphIds && it.targetNodeId in graphIds } }
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("نمای گراف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -200,12 +187,16 @@ fun MindMapScreen(userDb: UserDatabase) {
                                 .verticalScroll(rememberScrollState())
                         ) {
                             MindMapGraphCanvas(
-                                nodes = graphNodes,
-                                edges = graphEdges,
+                                nodes = visibleNodes,
+                                edges = edges.take(48),
                                 selectedNodeId = selectedGraphNodeId,
                                 scale = graphScale,
                                 onSelectNode = { selectedGraphNodeId = it }
                             )
+                        }
+                        if (edgePage > 0 || edges.size > 48) {
+                            Text("صفحه‌بندی خط‌های ارتباطی این نما", style = MaterialTheme.typography.labelSmall)
+                            PageButtons(edgePage, edges.size > 48) { edgePage = it }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             TextButton(onClick = { graphScale = (graphScale - 0.1f).coerceAtLeast(0.8f) }, enabled = graphScale > 0.8f) { Text("کوچک‌تر") }
@@ -217,7 +208,7 @@ fun MindMapScreen(userDb: UserDatabase) {
                 if (graphPageCount > 1) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(onClick = { graphPage = (graphPage - 1).coerceAtLeast(0) }, enabled = graphPage > 0) { Text("صفحه قبل") }
-                        Text("نمایش ${graphPage * graphPageSize + 1} تا ${minOf((graphPage + 1) * graphPageSize, visibleNodes.size)} از ${visibleNodes.size} گره", style = MaterialTheme.typography.labelSmall)
+                        Text(PersianDate.toPersianDigits("گره‌های ${graphPage * graphPageSize + 1} تا ${graphPage * graphPageSize + visibleNodes.size} از ${counts?.matching ?: 0}"), style = MaterialTheme.typography.labelSmall)
                         TextButton(onClick = { graphPage = (graphPage + 1).coerceAtMost(graphPageCount - 1) }, enabled = graphPage < graphPageCount - 1) { Text("صفحه بعد") }
                     }
                 }
@@ -230,10 +221,10 @@ fun MindMapScreen(userDb: UserDatabase) {
                         TextButton(onClick = { edit(selected) }) { Text("ویرایش گره انتخاب‌شده") }
                     }
                 }
-                if (visibleNodes.size > graphPageSize) Text("برای دیدن همه گره‌ها از صفحه‌بندی استفاده کن؛ فهرست پایین نیز جزئیات و ارتباط‌ها را نشان می‌دهد.", style = MaterialTheme.typography.bodySmall)
+                if (graphPageCount > 1) Text("برای دیدن همه گره‌ها از صفحه‌بندی استفاده کن؛ فهرست پایین نیز جزئیات و ارتباط‌ها را نشان می‌دهد.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (nodes.isEmpty()) {
+        if (counts?.nodes == 0) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -242,11 +233,10 @@ fun MindMapScreen(userDb: UserDatabase) {
                     }
                 }
             }
-        } else if (visibleNodes.isEmpty()) {
+        } else if (result != null && visibleNodes.isEmpty()) {
             item { Text("گرهی با این عبارت پیدا نشد.") }
         }
         itemsIndexed(visibleNodes, key = { _, node -> node.id }) { index, node ->
-            val related = relatedByNode[node.id].orEmpty()
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -265,22 +255,28 @@ fun MindMapScreen(userDb: UserDatabase) {
                                 Text("منبع پیوندشده: $sourceLabel #${node.sourceId}", style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        Text("${index + 1} · #${node.id}", style = MaterialTheme.typography.labelSmall)
+                        Text("${graphPage * graphPageSize + index + 1} · #${node.id}", style = MaterialTheme.typography.labelSmall)
                     }
                     if (node.description.isNotBlank()) Text(node.description)
-                    Text("ارتباط‌ها: ${related.size}", style = MaterialTheme.typography.labelMedium)
-                    related.forEach { edge ->
-                        val otherId = if (edge.sourceNodeId == node.id) edge.targetNodeId else edge.sourceNodeId
-                        val direction = if (edge.sourceNodeId == node.id) "به" else "از"
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("• ${direction} «${names[otherId] ?: "گره حذف‌شده"}» — ${edge.relationType}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { scope.launch { userDb.mindMapDao().deleteEdge(edge.id); status = "ارتباط حذف شد." } }) { Text("حذف") }
+                    TextButton(onClick = { expandedId = if (expandedId == node.id) null else node.id }) {
+                        Text(if (expandedId == node.id) "بستن ارتباط‌ها" else "مشاهدهٔ همهٔ ارتباط‌های گره")
+                    }
+                    if (expandedId == node.id) {
+                        var page by remember(node.id) { mutableStateOf(0) }
+                        val related = studyState(userDb, node.id, page) { userDb.personalPages().relations(node.id, page * 10) }
+                        PageButtons(page, (related?.size ?: 0) > 10) { page = it }
+                        if (related?.isEmpty() == true) Text("ارتباطی در این صفحه نیست.")
+                        related.orEmpty().take(10).forEach { edge ->
+                            val direction = if (edge.sourceNodeId == node.id) "به" else "از"
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("• $direction «${edge.otherTitle}» — ${edge.relationType}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = { scope.launch { userDb.mindMapDao().deleteEdge(edge.id); status = "ارتباط حذف شد." } }) { Text("حذف") }
+                            }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
                             selectedGraphNodeId = node.id
-                            graphPage = index / graphPageSize
                         }) { Text("نمایش در گراف") }
                         TextButton(onClick = { edit(node) }) { Text("ویرایش") }
                         TextButton(onClick = { pendingDeleteId = node.id }) { Text("حذف") }
@@ -318,7 +314,7 @@ fun MindMapScreen(userDb: UserDatabase) {
                     label = { Text("جست‌وجو در منابع") },
                     singleLine = true
                 )
-                Text("حداکثر ۱۰۰ نتیجهٔ مرتبط؛ برای یافتن موارد قدیمی‌تر، عبارت دقیق‌تری جست‌وجو کن.", style = MaterialTheme.typography.bodySmall)
+                Text("حداکثر ۵۰ نتیجهٔ مرتبط، برای یافتن موارد قدیمی‌تر، عبارت دقیق‌تری جست‌وجو کن.", style = MaterialTheme.typography.bodySmall)
                 if (sourceChoices.isEmpty()) {
                     Text(if (sourceSearch.isBlank()) "در این بخش داده‌ای برای افزودن وجود ندارد." else "موردی با این عبارت پیدا نشد.")
                 } else {
@@ -353,7 +349,7 @@ fun MindMapScreen(userDb: UserDatabase) {
     )
 
     if (pendingDeleteId != null) {
-        val deletingNode = nodes.firstOrNull { it.id == pendingDeleteId }
+        val deletingNode = visibleNodes.firstOrNull { it.id == pendingDeleteId }
         AlertDialog(
             onDismissRequest = { pendingDeleteId = null },
             title = { Text("حذف گره؟") },
@@ -391,10 +387,16 @@ fun MindMapScreen(userDb: UserDatabase) {
                     if (id == null) {
                         userDb.mindMapDao().insertNode(MindMapNodeEntity(title = nodeTitle.trim(), description = nodeDescription.trim(), nodeType = nodeType.trim(), createdAt = now, updatedAt = now))
                     } else {
-                        nodes.firstOrNull { it.id == id }?.let {
-                            userDb.mindMapDao().updateNode(it.copy(title = nodeTitle.trim(), description = nodeDescription.trim(), nodeType = nodeType.trim(), updatedAt = now))
+                        val changed = userDb.personalPages().editNode(
+                            id, nodeTitle.trim(), nodeDescription.trim(), nodeType.trim(),
+                            maxOf(now, editingVersion + 1), editingVersion
+                        )
+                        if (changed != 1) {
+                            status = "گره تغییر کرده است. متن در ویرایشگر باقی ماند."
+                            return@launch
                         }
                     }
+                    graphPage = 0
                     status = "گره ذخیره شد."
                     showNodeDialog = false
                 }
@@ -407,22 +409,33 @@ fun MindMapScreen(userDb: UserDatabase) {
         onDismissRequest = { showEdgeDialog = false },
         title = { Text("ایجاد ارتباط معنایی") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box {
-                    OutlinedButton(onClick = { sourceMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("مبدأ: ${names[selectedSource] ?: "انتخاب گره"}")
-                    }
-                    DropdownMenu(expanded = sourceMenu, onDismissRequest = { sourceMenu = false }) {
-                        nodes.forEach { n -> DropdownMenuItem(text = { Text(n.title) }, onClick = { selectedSource = n.id; sourceMenu = false }) }
-                    }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val names = studyState(userDb, selectedSource, selectedTarget) {
+                    userDb.personalPages().endpoints(selectedSource, selectedTarget)
+                }.orEmpty().associate { it.id to it.title }
+                var picking by remember { mutableStateOf("") }
+                OutlinedButton(onClick = { picking = "source" }, modifier = Modifier.fillMaxWidth()) {
+                    Text("مبدأ: ${names[selectedSource] ?: "انتخاب گره"}")
                 }
-                Box {
-                    OutlinedButton(onClick = { targetMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("مقصد: ${names[selectedTarget] ?: "انتخاب گره"}")
+                OutlinedButton(onClick = { picking = "target" }, modifier = Modifier.fillMaxWidth()) {
+                    Text("مقصد: ${names[selectedTarget] ?: "انتخاب گره"}")
+                }
+                if (picking.isNotEmpty()) {
+                    var term by remember(picking) { mutableStateOf("") }
+                    var page by remember(picking, term) { mutableStateOf(0) }
+                    val label = if (picking == "source") "مبدأ" else "مقصد"
+                    OutlinedTextField(term, { term = it.take(120) }, label = { Text("عنوان یا شناسهٔ $label") }, singleLine = true)
+                    val choices = studyState(userDb, term, page, debounce = term.isNotBlank()) {
+                        userDb.personalPages().nodeChoices(term.trim(), page * 10)
                     }
-                    DropdownMenu(expanded = targetMenu, onDismissRequest = { targetMenu = false }) {
-                        nodes.forEach { n -> DropdownMenuItem(text = { Text(n.title) }, onClick = { selectedTarget = n.id; targetMenu = false }) }
+                    PageButtons(page, (choices?.size ?: 0) > 10) { page = it }
+                    choices.orEmpty().take(10).forEach { choice ->
+                        TextButton(onClick = {
+                            if (picking == "source") selectedSource = choice.id else selectedTarget = choice.id
+                            picking = ""
+                        }) { Text("#${choice.id} · ${choice.title}", maxLines = 2) }
                     }
+                    if (choices?.isEmpty() == true) Text("گرهی پیدا نشد.")
                 }
                 OutlinedTextField(relationType, { relationType = it.take(80) }, label = { Text("نوع ارتباط؛ مانند پیش‌نیاز یا مرتبط با") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             }
@@ -465,7 +478,8 @@ private fun MindMapGraphCanvas(
                 val cellWidth = (size.width - gapPx * (columns - 1)) / columns
                 val cellHeight = nodeHeight.toPx()
                 val centers = nodes.mapIndexed { index, node ->
-                    val column = index % columns
+                    val column = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl)
+                        columns - 1 - index % columns else index % columns
                     val row = index / columns
                     node.id to Offset(
                         column * (cellWidth + gapPx) + cellWidth / 2f,
