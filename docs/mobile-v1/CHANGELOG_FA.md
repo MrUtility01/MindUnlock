@@ -15,3 +15,7 @@
 - ReviewPolicy سؤال بدون کلید معتبر را کنار می‌گذارد. برای کارت معتبر بدون موعد، رفتار صف مرور ملاک است. سابقه فقط با تطابق هم‌زمان مطلب و فصل شمرده می‌شود.
 - آزمون مهاجرت، برخورد کلید، تغییر زندهٔ داده و لغو اضافه شد. نتیجهٔ اجرای جدید و اندازه‌گیری مبنا در این نقطه هنوز تأیید نشده است. G00 و G02 بازند.
 - [اجرای 48964082125](https://github.com/MrUtility01/MindUnlock/actions/runs/48964082125) برای `ec6365e` در KSP متوقف شد. ستون غیرتهی reviewKind در دو projection قدیمی نبود. مسیر متادیتا اصلاح و تابع صفحهٔ بدون مصرف حذف شد. آزمون‌های این اجرا به مرحلهٔ اجرا نرسیدند. جست‌وجوی آخرین مطالعه برای شروع از progress تنظیم و اسکریپت مقایسهٔ SQLite اضافه شد.
+
+## 2026-12-12 — A05 / 0.6.36 reference candidate
+- Concurrent A02 work advanced HEAD to ec75d853aa9397b93d78bd9f7cf730f75796b1fc; CI 48964245560 completed successfully. Preserved its dashboard, Room migrations, test and host benchmark changes. Rebased scope to reference only; earlier candidate 880f1f27cda3c36b5622dde32389b1ac4cd6718d not applied to branch. No force-push.
+- Native offline reference reachable from home, dashboard error fallback and More. 18 original public-safe diagnostic cards, category/search/Persian normalization/copy, source URLs and caveats. Some source pages checked, not execution on targets; no Windows import, favorites or SRS yet. JUnit QuickReferenceTest added; CI pending at this commit. No DB schema change relative to ec75d85, no private payload or release. Main unchanged.

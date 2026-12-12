@@ -59,6 +59,7 @@ fun DashboardScreen(
             Text("خلاصهٔ مطالعه بارگذاری نشد. اطلاعات ذخیره‌شده را می‌توان از بخش‌های دیگر دید.")
             TextButton(onClick = model::reload) { Text("تلاش مجدد") }
             TextButton(onClick = { onNavigate("courses") }) { Text("دانشنامه") }
+            TextButton(onClick = { onNavigate("reference") }) { Text("مرجع سریع آفلاین") }
         }
         is HomeState.Ready -> DashboardContent(current.data, model::save, onNavigate, onContinue)
     }
@@ -209,6 +210,7 @@ private fun DashboardContent(
             Text("موضوع فعالی برای پیگیری انتخاب نشده است.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("شروع یادگیری", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        ActionTile("مرجع سریع آفلاین IT", "reference", onNavigate, Modifier.fillMaxWidth())
         ActionTile("نقشه ذهنی و گراف دانش", "mindmap", onNavigate, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             ActionTile("دانشنامه", "courses", onNavigate, Modifier.weight(1f))

@@ -278,6 +278,7 @@ private fun MindUnlockRoot(
         "reader" -> "مطالعه"
         "courses" -> "مسیر پیشرفت فناوری اطلاعات"
         "archive" -> "آرشیو دانش"
+        "reference" -> "مرجع سریع آفلاین"
         "mindmap" -> "نقشه ذهنی و گراف دانش"
         "flashcards" -> "فلش‌کارت و مرور فاصله‌دار"
         "notes" -> "دفتر یادداشت"
@@ -420,6 +421,7 @@ private fun MindUnlockRoot(
                 "courses", "growth" -> RoadmapCatalogScreen(repository.database, onOpenChapter = { id -> selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" })
                 "subject" -> ChapterListScreen(repository.database, selectedSubject, onChapterClick = { id -> selectedChapter = id; screen = "chapter" })
                 "chapter" -> ChapterContentScreen(repository.database, selectedChapter, onItemClick = { uid -> selectedItem = uid; previousScreen = "chapter"; screen = "reader" })
+                "reference" -> QuickReferenceScreen()
                 "archive" -> KnowledgeArchiveScreen(repository.database, onOpenItem = { uid -> selectedItem = uid; previousScreen = "archive"; screen = "reader" })
                 "mindmap" -> MindMapScreen(userDatabase)
                 "reader" -> ReaderScreen(repository.database, userDatabase, selectedItem, preferences)
@@ -458,6 +460,7 @@ private fun MoreScreen(onNavigate: (String) -> Unit) {
         Text("ابزارها در چند گروه مشخص چیده شده‌اند تا مسیرهای روزمره سریع‌تر پیدا شوند. داده‌های شخصی روی همین دستگاه نگهداری می‌شوند.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("یادگیری و تمرین", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         ActionTile("مسیر رشد تخصصی IT", "growth", onNavigate, Modifier.fillMaxWidth())
+        ActionTile("مرجع سریع آفلاین IT", "reference", onNavigate, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionTile("تمرین", "quiz", onNavigate, Modifier.weight(1f))
             ActionTile("آزمون", "exam", onNavigate, Modifier.weight(1f))
