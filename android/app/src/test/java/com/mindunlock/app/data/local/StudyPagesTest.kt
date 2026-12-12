@@ -156,4 +156,90 @@ class StudyPagesTest {
         assertTrue(first.more)
         assertEquals(6,repository.snapshot(1,now,zone).report.chapters.size)
     }
+
+    @Test fun notePreviewsStaySmallAndExportPreservesAllTiedTimestampsAndFullBodies() = runBlocking {
+        val pages = user.personalPages()
+        val full = "س".repeat(3000) + " پیوست  "
+        val notes = (1L..25L).map { id ->
+            NoteEntity(id, "u$id", "c$id", "n$id", "<$id>$full", now, id)
+        }
+        user.noteDao().upsertAll(notes)
+        assertEquals(25, pages.noteCount().first())
+        val first = pages.notes("پیوست", 0).first()
+        assertEquals(11, first.size)
+        assertEquals(400, first.first().body.length)
+        assertEquals(25L, first.first().id)
+        assertEquals(15L, pages.notes("", 10).first().first().id)
+        assertEquals(5, pages.notes("", 20).first().size)
+        val old = user.noteDao().getById(first.first().id)!!
+        assertEquals(1, pages.editNote(old.id,"جدید",old.body,now+1,now))
+        assertEquals(0, pages.editNote(old.id,"قدیمی","lost",now+2,now))
+        assertEquals(old.copy(title="جدید",updatedAt=now+1),user.noteDao().getById(old.id))
+        val out = java.io.StringWriter()
+        assertEquals(25,NoteFiles.writeAll(user,out))
+        val contents = out.toString()
+        assertEquals(notes.reversed().map { it.body },contents.lines().filter { it.startsWith("<") })
+        assertTrue(contents.contains("شناسه مطلب: u25"))
+        assertTrue(contents.contains("شناسه فصل: c25"))
+    }
+
+    @Test fun rejectUnsafeNoteInputsWithoutReplacingExistingData() = runBlocking {
+        val input = """{"title":"عنوان","markdown":"متن کامل"}"""
+        val note = NoteFiles.read(input.byteInputStream(), "test.JSON")
+        assertEquals("عنوان",note.title)
+        assertEquals("متن کامل",note.body)
+        user.noteDao().upsert(note)
+        val cases = listOf(
+            "bad.txt" to byteArrayOf(0xc0.toByte(),0x80.toByte()),
+            "huge.md" to ByteArray(NoteFiles.MAX_BYTES + 1) { 65 },
+            "blank.txt" to "  ".toByteArray(),
+            "run.exe" to "test".toByteArray(),
+            "bad.json" to "{".toByteArray()
+        )
+        for ((name,bytes) in cases) {
+            assertTrue(name, runCatching { NoteFiles.read(bytes.inputStream(),name) }.isFailure)
+        }
+        assertEquals(1,user.personalPages().noteCount().first())
+        assertEquals("# تیتر
+خلاصه",NoteFiles.read("# تیتر
+خلاصه".byteInputStream(),"n.md").body)
+    }
+
+    @Test fun plannerFiltersUseExclusiveEndAndFocusOrder() = runBlocking {
+        val tasks = listOf(
+            StudyTaskEntity(1,"a",dueAt=now-1), StudyTaskEntity(2,"a",dueAt=now),
+            StudyTaskEntity(3,"a",dueAt=now+999), StudyTaskEntity(4,"a",dueAt=now+1000),
+            StudyTaskEntity(5,"b",dueAt=now+45,completed=true), StudyTaskEntity(6,"c")
+        )
+        user.studyTaskDao().upsertAll(tasks)
+        val pages = user.personalPages()
+        assertEquals(PlannerCounts(6,1),pages.plannerCounts(now).first())
+        assertEquals(com.mindunlock.app.PlannerPolicy.selectDailyFocusTasks(tasks,now),pages.focus().first())
+        assertEquals(listOf(2L,3L),pages.tasks("pending","A",now,now+1000,0).first().map { it.id })
+        assertEquals(listOf(5L),pages.tasks("completed","",now,now+1000,0).first().map { it.id })
+        assertEquals(6,pages.tasks("all","",null,null,0).first().size)
+    }
+
+    @Test fun personalSearchUsesBoundedPagesAndLiteralWildcards() = runBlocking {
+        val ids = 1L..24L
+        user.mindDumpDao().upsertAll(ids.map {
+            MindDumpEntity(it,"ایده %$it",status=if(it>20) "archived" else "inbox",updatedAt=now)
+        })
+        user.journalEntryDao().upsertAll(ids.map {
+            JournalEntryEntity(it,body="entry$it",tags=if(it==1L) "DNS" else "IP",updatedAt=now)
+        })
+        user.laterTopicDao().upsertAll(ids.map {
+            LaterTopicEntity(it,"موضوع $it",priority=if(it==3L) 1 else 2,updatedAt=now)
+        })
+        val pages = user.personalPages()
+        assertEquals(InboxCounts(20,4),pages.inboxCounts().first())
+        assertEquals(11,pages.inbox("inbox","",0).first().size)
+        assertEquals(10,pages.inbox("inbox","",10).first().size)
+        assertEquals(listOf(22L),pages.inbox("archived","%22",0).first().map { it.id })
+        assertEquals(1L,pages.journal("dns",0).first().single().id)
+        assertEquals(4,pages.journal("",20).first().size)
+        assertEquals(3L,pages.topics("parked",1,"موضوع",0).first().single().id)
+        assertEquals(11,pages.topics("all",0,"",0).first().size)
+        assertTrue(pages.topics("active",0,"",0).first().isEmpty())
+    }
 }

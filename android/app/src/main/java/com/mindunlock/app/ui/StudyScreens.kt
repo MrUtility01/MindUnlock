@@ -106,6 +106,9 @@ import com.mindunlock.app.data.local.LabStepProgressEntity
 import com.mindunlock.app.data.local.LabQuestionResponseEntity
 import com.mindunlock.app.data.local.LearningSessionFeedbackEntity
 import com.mindunlock.app.data.local.NoteEntity
+import com.mindunlock.app.data.local.NotePreview
+import com.mindunlock.app.data.repository.NoteFiles
+import androidx.room.withTransaction
 import com.mindunlock.app.data.local.MindDumpWorkflow
 import com.mindunlock.app.data.local.ProgressEntity
 import com.mindunlock.app.data.local.StudyTaskEntity
@@ -691,70 +694,65 @@ fun QuizScreen(db: AppDatabase, userDb: UserDatabase, examMode: Boolean = false)
 
 @Composable
 fun NotesScreen(userDb: UserDatabase) {
-    val notes by userDb.noteDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var showDialog by remember { mutableStateOf(false) }
-    var editingId by remember { mutableStateOf<Long?>(null) }
+    var edited by remember { mutableStateOf<NoteEntity?>(null) }
+    var pendingDeletion by remember { mutableStateOf<NotePreview?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var opening by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
+    var page by remember(query) { mutableIntStateOf(0) }
     var exportMessage by remember { mutableStateOf("") }
-    val visible = notes.filter { query.isBlank() || it.title.contains(query, true) || it.body.contains(query, true) }
+
+    fun openEditor(note: NoteEntity?) {
+        edited = note
+        title = note?.title.orEmpty()
+        body = note?.body.orEmpty()
+        saveError = ""
+        showDialog = true
+    }
+
+    fun closeEditor() {
+        showDialog = false
+        edited = null
+        title = ""
+        body = ""
+    }
+
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) {
             scope.launch {
                 var imported = 0
-                val errors = mutableListOf<String>()
                 uris.forEach { uri ->
-                    runCatching {
-                        val displayName = context.contentResolver.query(
-                            uri,
-                            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
-                            null, null, null
-                        )?.use { cursor ->
-                            if (cursor.moveToFirst()) cursor.getString(0) else null
-                        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "مطلب واردشده"
-                        val extension = displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
-                        require(extension in setOf("md", "markdown", "txt", "json")) {
-                            "فرمت پشتیبانی‌نشده: $displayName"
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val resolver = context.contentResolver
+                            val name = resolver.query(
+                                uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+                            )?.use { if (it.moveToFirst()) it.getString(0) else null }
+                                ?: uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+                            val note = resolver.openInputStream(uri)?.use { NoteFiles.read(it, name) }
+                                ?: error("فایل باز نشد.")
+                            userDb.noteDao().upsert(note)
                         }
-                        val raw = withContext(Dispatchers.IO) {
-                            context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                                ?: error("خواندن فایل ممکن نشد: $displayName")
-                        }
-                        require(raw.isNotBlank()) { "فایل خالی است: $displayName" }
-                        val fileTitle = displayName.substringBeforeLast('.').ifBlank { "مطلب واردشده" }
-                        val parsedTitle: String?
-                        val body: String
-                        if (extension == "json") {
-                            val element = JsonParser.parseString(raw)
-                            val obj = element.takeIf { it.isJsonObject }?.asJsonObject
-                            parsedTitle = obj?.get("title")?.takeIf { it.isJsonPrimitive }?.asString
-                            val contentValue = listOf("body", "content", "markdown", "text", "description")
-                                .firstNotNullOfOrNull { key -> obj?.get(key)?.takeIf { it.isJsonPrimitive }?.asString }
-                            body = contentValue ?: com.google.gson.Gson().toJson(element)
-                        } else {
-                            parsedTitle = raw.lineSequence().firstOrNull { it.trimStart().startsWith("# ") }
-                                ?.trim()?.removePrefix("# ")?.trim()
-                            body = raw
-                        }
-                        userDb.noteDao().upsert(
-                            NoteEntity(
-                                title = parsedTitle?.takeIf { it.isNotBlank() } ?: fileTitle,
-                                body = body,
-                                updatedAt = System.currentTimeMillis()
-                            )
-                        )
                         imported++
-                    }.onFailure { errors += (it.message ?: "خطای ناشناخته") }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Only report counts. The provider may include private paths in its error.
+                    }
                 }
-                exportMessage = buildString {
-                    append("تعداد ").append(imported).append(" فایل بدون تأیید وارد شد.")
-                    if (errors.isNotEmpty()) append(" خطاها: ").append(errors.take(3).joinToString("؛ "))
-                }
+                page = 0
+                exportMessage = PersianDate.toPersianDigits(
+                    "واردشده $imported از ${uris.size}" +
+                        if (imported == uris.size) "" else " · فرمت، کدگذاری UTF-8 و سقف یک مگابایت هر فایل را بررسی کنید."
+                )
             }
         }
     }
@@ -762,32 +760,19 @@ fun NotesScreen(userDb: UserDatabase) {
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
         if (uri != null) {
-            val snapshot = notes.sortedByDescending { it.updatedAt }
             scope.launch {
-                val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching {
-                        val output = context.contentResolver.openOutputStream(uri)
-                            ?: error("امکان باز کردن فایل مقصد وجود ندارد.")
-                        output.bufferedWriter(Charsets.UTF_8).use { writer ->
-                            writer.appendLine("یادداشت‌های MindUnlock")
-                            writer.appendLine("تعداد: " + snapshot.size)
-                            writer.appendLine()
-                            snapshot.forEachIndexed { index, note ->
-                                writer.appendLine((index + 1).toString() + ". " + note.title)
-                                writer.appendLine(note.body)
-                                if (!note.chapterId.isNullOrBlank()) writer.appendLine("شناسه فصل: " + note.chapterId)
-                                if (!note.itemUid.isNullOrBlank()) writer.appendLine("شناسه مطلب: " + note.itemUid)
-                                writer.appendLine()
-                                writer.appendLine("----------------------------------------")
-                                writer.appendLine()
-                            }
-                        }
+                try {
+                    val count = withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                            NoteFiles.writeAll(userDb, it)
+                        } ?: error("فایل باز نشد.")
                     }
+                    exportMessage = PersianDate.toPersianDigits("خروجی $count یادداشت ذخیره شد.")
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    exportMessage = "ذخیرهٔ خروجی کامل نشد. فایل مقصد را بررسی کنید."
                 }
-                exportMessage = result.fold(
-                    { "خروجی " + snapshot.size + " یادداشت ذخیره شد." },
-                    { "ذخیرهٔ خروجی ناموفق بود: " + (it.message ?: "خطای ناشناخته") }
-                )
             }
         } else {
             exportMessage = "ذخیرهٔ خروجی لغو شد."
@@ -795,10 +780,11 @@ fun NotesScreen(userDb: UserDatabase) {
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("یادداشت‌ها · " + notes.size, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        val count = studyState(userDb) { userDb.personalPages().noteCount() }
+        Text("یادداشت‌ها · " + PersianDate.toPersianDigits(count?.toString() ?: "…"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = { editingId = null; title = ""; body = ""; showDialog = true },
+                onClick = { openEditor(null) }, enabled = !opening,
                 modifier = Modifier.weight(1f)
             ) { Icon(Icons.Default.Add, null); Text("نوشتن مطلب") }
             OutlinedButton(
@@ -808,29 +794,41 @@ fun NotesScreen(userDb: UserDatabase) {
         }
         OutlinedButton(
             onClick = { exportLauncher.launch("MindUnlock-Notes.txt") },
-            enabled = notes.isNotEmpty(),
+            enabled = (count ?: 0) > 0,
             modifier = Modifier.fillMaxWidth()
         ) { Icon(Icons.Default.Download, null); Text("خروجی همه یادداشت‌ها") }
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در یادداشت‌ها") }, singleLine = true)
+        OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در یادداشت‌ها") }, singleLine = true)
         if (exportMessage.isNotBlank()) Text(exportMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        val rows = studyState(userDb, query, page, debounce = query.isNotBlank()) {
+            userDb.personalPages().notes(query.trim(), page * 10)
+        }
+        PageButtons(page, (rows?.size ?: 0) > 10) { page = it }
+        if (rows == null) return@Column
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-            if (visible.isEmpty()) {
-                item { EmptyMessage(if (notes.isEmpty()) "هنوز یادداشتی ذخیره نشده است." else "یادداشتی با این عبارت پیدا نشد.") }
+            if (rows.isEmpty()) {
+                item { EmptyMessage(if (count == 0) "هنوز یادداشتی ذخیره نشده است." else "یادداشتی در این صفحه پیدا نشد.") }
             }
-            items(visible, key = { it.id }) { note ->
-                Card(onClick = { editingId = note.id; title = note.title; body = note.body; showDialog = true }, modifier = Modifier.fillMaxWidth()) {
+            items(rows.take(10), key = { it.id }) { note ->
+                Card(onClick = {
+                    if (!opening) {
+                        opening = true
+                        scope.launch {
+                            try {
+                                val full = userDb.noteDao().getById(note.id)
+                                if (full == null) exportMessage = "این یادداشت دیگر وجود ندارد."
+                                else openEditor(full)
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                exportMessage = "باز کردن یادداشت ممکن نشد."
+                            } finally { opening = false }
+                        }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(note.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            IconButton(onClick = {
-                                scope.launch {
-                                    val deleted = MindDumpWorkflow.deleteNoteAndRestoreInbox(userDb, note.id)
-                                    exportMessage = if (deleted) {
-                                        if (note.sourceMindDumpId != null) "یادداشت حذف و متن نهایی آن به صندوق ورودی بازگردانده شد."
-                                        else "یادداشت حذف شد."
-                                    } else "حذف انجام نشد؛ داده‌ها حفظ شدند."
-                                }
-                            }) {
+                            IconButton(onClick = { pendingDeletion = note }, enabled = !opening) {
                                 Icon(Icons.Default.Delete, contentDescription = "حذف")
                             }
                         }
@@ -857,35 +855,75 @@ fun NotesScreen(userDb: UserDatabase) {
             }
         }
     }
+    pendingDeletion?.let { note ->
+        AlertDialog(
+            onDismissRequest = { pendingDeletion = null },
+            title = { Text("حذف یادداشت؟") },
+            text = { Text(note.title) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeletion = null
+                    scope.launch {
+                        try {
+                            val deleted = userDb.withTransaction {
+                                if (userDb.noteDao().getById(note.id)?.updatedAt != note.updatedAt) false
+                                else MindDumpWorkflow.deleteNoteAndRestoreInbox(userDb, note.id)
+                            }
+                            exportMessage = when {
+                                !deleted -> "حذف انجام نشد. آخرین نسخه را بررسی کنید."
+                                note.sourceMindDumpId != null -> "یادداشت حذف و متن نهایی به صندوق بازگردانده شد."
+                                else -> "یادداشت حذف شد."
+                            }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) { exportMessage = "حذف انجام نشد." }
+                    }
+                }) { Text("حذف") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeletion = null }) { Text("انصراف") } }
+        )
+    }
     if (showDialog) AlertDialog(
-        onDismissRequest = { showDialog = false },
-        title = { Text(if (editingId == null) "یادداشت جدید" else "ویرایش یادداشت") },
+        onDismissRequest = { if (!saving) closeEditor() },
+        title = { Text(if (edited == null) "یادداشت جدید" else "ویرایش یادداشت") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("عنوان") }, singleLine = true)
-                OutlinedTextField(body, { body = it }, label = { Text("متن") }, minLines = 4)
+                if (saveError.isNotEmpty()) Text(saveError, color = MaterialTheme.colorScheme.error)
+                OutlinedTextField(title, { title = it }, enabled = !saving, label = { Text("عنوان") }, singleLine = true)
+                OutlinedTextField(body, { body = it }, enabled = !saving, label = { Text("متن") }, minLines = 4, maxLines = 10)
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                if (body.isNotBlank()) scope.launch {
-                    val old = notes.firstOrNull { it.id == editingId }
-                    userDb.noteDao().upsert(
-                        NoteEntity(
-                            id = editingId ?: 0L,
-                            itemUid = old?.itemUid,
-                            chapterId = old?.chapterId,
-                            title = title.ifBlank { "یادداشت" },
-                            body = body.trim(),
-                            updatedAt = System.currentTimeMillis(),
-                            sourceMindDumpId = old?.sourceMindDumpId
-                        )
-                    )
+            TextButton(enabled = body.isNotBlank() && !saving, onClick = {
+                if (saving) return@TextButton
+                saving = true
+                val old = edited
+                val name = title.ifBlank { "یادداشت" }
+                val fullText = body
+                scope.launch {
+                    try {
+                        if (old == null) {
+                            userDb.noteDao().upsert(NoteEntity(title = name, body = fullText))
+                        } else {
+                            val now = maxOf(System.currentTimeMillis(), Math.addExact(old.updatedAt, 1L))
+                            if (userDb.personalPages().editNote(old.id, name, fullText, now, old.updatedAt) != 1) {
+                                saveError = "نسخهٔ اصلی تغییر کرده است. با ذخیرهٔ دوباره یک یادداشت جدا می‌سازید."
+                                edited = null
+                                return@launch
+                            }
+                        }
+                        closeEditor()
+                        page = 0
+                        exportMessage = "یادداشت ذخیره شد."
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        saveError = "ذخیره انجام نشد. دوباره تلاش کنید."
+                    } finally { saving = false }
                 }
-                showDialog = false
-            }) { Text("ذخیره") }
+            }) { Text(if (saving) "در حال ذخیره…" else "ذخیره") }
         },
-        dismissButton = { TextButton(onClick = { showDialog = false }) { Text("انصراف") } }
+        dismissButton = { TextButton(enabled = !saving, onClick = { closeEditor() }) { Text("انصراف") } }
     )
 }
 
@@ -951,7 +989,6 @@ private fun LabDetailLine(label: String, value: String) {
 
 @Composable
 fun PlannerScreen(userDb: UserDatabase) {
-    val tasks by userDb.studyTaskDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var title by rememberSaveable { mutableStateOf("") }
@@ -1007,19 +1044,19 @@ fun PlannerScreen(userDb: UserDatabase) {
     }
 
     val now = System.currentTimeMillis()
-    val dailyFocusTasks = PlannerPolicy.selectDailyFocusTasks(tasks, now)
-    val overdueCount = tasks.count { !it.completed && it.dueAt != null && it.dueAt < now }
     val selectedLocalDate = selectedPlannerDate.takeIf { it.isNotBlank() }
         ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    val dateScopedTasks = selectedLocalDate?.let { PlannerPolicy.tasksForLocalDate(tasks, it) } ?: tasks
-    val visibleTasks = dateScopedTasks.filter { task ->
-        (filter == "all" || (filter == "pending" && !task.completed) || (filter == "completed" && task.completed)) &&
-            (query.isBlank() || task.title.contains(query, true) || task.details.contains(query, true))
-    }
+    val zone = ZoneId.systemDefault()
+    val start = selectedLocalDate?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
+    val end = selectedLocalDate?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
+    var page by remember(start, end, filter, query) { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("برنامهٔ روزانه، تکلیف و پروژهٔ شخصی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("کارهای عقب‌افتاده: $overdueCount · کل کارها: ${tasks.size}", style = MaterialTheme.typography.bodySmall, color = if (overdueCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        val dailyFocusTasks = studyState(userDb) { userDb.personalPages().focus() }.orEmpty()
+        val stats = studyState(userDb, now / 60000L) { userDb.personalPages().plannerCounts(now) }
+        val overdueCount = stats?.overdue ?: 0
+        Text("کارهای عقب‌افتاده: $overdueCount · کل کارها: ${stats?.total ?: 0}", style = MaterialTheme.typography.bodySmall, color = if (overdueCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("سه تمرکز پیشنهادی امروز", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -1124,8 +1161,8 @@ fun PlannerScreen(userDb: UserDatabase) {
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
 
         HorizontalDivider()
-        Text("برنامه‌های ثبت‌شده (${visibleTasks.size})", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجوی کارها") }, singleLine = true)
+        Text("برنامه‌های ثبت‌شده", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("جست‌وجوی کارها") }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("pending" to "در انتظار", "completed" to "انجام‌شده", "all" to "همه").forEach { (value, label) ->
                 FilterChip(selected = filter == value, onClick = { filter = value }, label = { Text(label) })
@@ -1153,6 +1190,12 @@ fun PlannerScreen(userDb: UserDatabase) {
                 }
             )
         }
+        val tasks = studyState(userDb, start, end, filter, query, page, debounce = query.isNotBlank()) {
+            userDb.personalPages().tasks(filter, query.trim(), start, end, page * 10)
+        }
+        PageButtons(page, (tasks?.size ?: 0) > 10) { page = it }
+        if (tasks == null) return@Column
+        val visibleTasks = tasks.take(10)
         if (visibleTasks.isEmpty()) {
             Text("موردی مطابق فیلتر و جست‌وجو پیدا نشد.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

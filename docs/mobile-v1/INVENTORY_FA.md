@@ -1,0 +1,346 @@
+# موجودی کد و مسیرهای خواندن اندروید
+
+این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
+
+تعداد فایل‌های Kotlin در برنامه 70 و در آزمون 31 است. 25 صفحهٔ متصل به ناوبری، 20 رابط DAO و 89 متد خواندن Room دیده شد. 31 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+
+فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
+
+## مسیرها و صفحه‌ها
+
+| صفحه | مسیرها | فایل |
+|---|---|---|
+| AboutScreen | about | MainActivity.kt |
+| BackupRestoreScreen | backup | BackupRestoreScreen.kt |
+| BookmarksScreen | bookmarks | ui/StudyScreens.kt |
+| ChapterContentScreen | chapter | ui/ContentBrowser.kt |
+| DashboardScreen | home | ui/DashboardScreen.kt |
+| FlashcardsScreen | flashcards, review | ui/StudyScreens.kt |
+| GitHubBrowserScreen | github | ui/GitHubBrowserScreen.kt |
+| GrowthPathScreen | بدون مسیر مستقیم | GrowthPathScreen.kt |
+| JournalScreen | journal | JournalScreen.kt |
+| KnowledgeArchiveScreen | archive | ui/ContentBrowser.kt |
+| LabsScreen | labs | ui/StudyScreens.kt |
+| LaterTopicsScreen | later | LaterTopicsScreen.kt |
+| LearningEngineScreen | learning | LearningEngineScreen.kt |
+| LearningProfileScreen | profile | LearningProfileScreen.kt |
+| MindDumpScreen | inbox | MindDumpScreen.kt |
+| MindMapScreen | mindmap | MindMapScreen.kt |
+| MoreScreen | more | MainActivity.kt |
+| NotesScreen | notes | ui/StudyScreens.kt |
+| PlannerScreen | planner | ui/StudyScreens.kt |
+| ProgressScreen | progress | ui/StudyScreens.kt |
+| QuickReferenceScreen | reference | QuickReferenceScreen.kt |
+| QuizScreen | exam, quiz | ui/StudyScreens.kt |
+| ReaderScreen | reader | ui/StudyScreens.kt |
+| RoadmapCatalogScreen | courses, growth, subject | ui/RoadmapCatalogScreen.kt |
+| SettingsScreen | settings | ui/StudyScreens.kt |
+| SyncScreen | sync | ui/StudyScreens.kt |
+
+## خواندن‌های Room
+
+ستون جدول، اولین FROM است. پرس‌وجوهای چندجدولی در فایل مرجع درج شده‌اند. عدد نشان‌دهندهٔ حداکثر ردیف خروجی است. پارامتر را فراخواننده می‌فرستد.
+
+| رابط | متد | جدول | سقف | شیوه |
+|---|---|---|---|---|
+| BookmarkDao | exists | bookmarks | تکی یا تجمیع | suspend |
+| BookmarkDao | getAll | bookmarks | بدون حد SQL | suspend |
+| BookmarkDao | observeAll | bookmarks | بدون حد SQL | Flow |
+| BookmarkDao | observeMarked | bookmarks | تکی یا تجمیع | Flow |
+| ChapterDao | get | chapters | تکی یا تجمیع | suspend |
+| ChapterDao | getAll | chapters | بدون حد SQL | suspend |
+| ChapterDao | observeAvailableRoadmapIds | chapters | 50 | Flow |
+| ChapterDao | observeHeader | chapters | تکی یا تجمیع | Flow |
+| ChapterDao | observeRoadmapCount | chapters | تکی یا تجمیع | Flow |
+| ContentItemDao | countConflictingUids | content_items | بدون حد SQL | suspend |
+| ContentItemDao | get | content_items | تکی یا تجمیع | suspend |
+| ContentItemDao | getByUids | content_items | بدون حد SQL | suspend |
+| ContentItemDao | getForChapter | content_items | بدون حد SQL | suspend |
+| ContentItemDao | observe | content_items | تکی یا تجمیع | Flow |
+| ContentItemDao | observeReader | content_items | تکی یا تجمیع | Flow |
+| ContentItemDao | observeSearchPage | content_items | ۳۱، RawQuery | Flow |
+| ContentItemDao | verifiedChapterId | content_items | تکی یا تجمیع | suspend |
+| DashboardDao | activeTopic | later_topics | تکی یا تجمیع | suspend |
+| DashboardDao | awaitingFeedback | learning_sessions | تکی یا تجمیع | suspend |
+| DashboardDao | completed | learning_sessions | 5 | suspend |
+| DashboardDao | counts | mind_dump | تکی یا تجمیع | suspend |
+| DashboardDao | latest | learning_sessions | تکی یا تجمیع | suspend |
+| DashboardDao | reflection | learning_session_feedback | تکی یا تجمیع | suspend |
+| DashboardDao | tasks | study_tasks | 3 | suspend |
+| JournalEntryDao | findBySourceMindDumpId | journal_entries | تکی یا تجمیع | suspend |
+| JournalEntryDao | getAll | journal_entries | بدون حد SQL | suspend |
+| JournalEntryDao | getById | journal_entries | تکی یا تجمیع | suspend |
+| JournalEntryDao | observeAll | journal_entries | بدون حد SQL | Flow |
+| JournalEntryDao | searchMindMapSources | journal_entries | پارامتر | suspend |
+| LabQuestionResponseDao | getAll | lab_question_responses | بدون حد SQL | suspend |
+| LabQuestionResponseDao | observeByItem | lab_question_responses | بدون حد SQL | Flow |
+| LabStepProgressDao | getAll | lab_step_progress | بدون حد SQL | suspend |
+| LabStepProgressDao | observeByItem | lab_step_progress | بدون حد SQL | Flow |
+| LaterTopicDao | getAll | later_topics | بدون حد SQL | suspend |
+| LaterTopicDao | observeAll | later_topics | بدون حد SQL | Flow |
+| LaterTopicDao | searchMindMapSources | later_topics | پارامتر | suspend |
+| LearningProfileDao | get | learning_profile | تکی یا تجمیع | suspend |
+| LearningProfileDao | observe | learning_profile | تکی یا تجمیع | Flow |
+| LearningSessionDao | getActive | learning_sessions | تکی یا تجمیع | suspend |
+| LearningSessionDao | getAll | learning_sessions | بدون حد SQL | suspend |
+| LearningSessionDao | observeActive | learning_sessions | تکی یا تجمیع | Flow |
+| LearningSessionDao | observeAll | learning_sessions | بدون حد SQL | Flow |
+| LearningSessionFeedbackDao | get | learning_session_feedback | تکی یا تجمیع | suspend |
+| LearningSessionFeedbackDao | getAll | learning_session_feedback | بدون حد SQL | suspend |
+| LearningSessionFeedbackDao | observeAll | learning_session_feedback | بدون حد SQL | Flow |
+| LearningStageProgressDao | getAll | learning_stage_progress | بدون حد SQL | suspend |
+| LearningStageProgressDao | observeByChapter | learning_stage_progress | 9 | Flow |
+| MediaCacheDao | observePath | media_cache | تکی یا تجمیع | Flow |
+| MindDumpDao | getAll | mind_dump | بدون حد SQL | suspend |
+| MindDumpDao | getById | mind_dump | تکی یا تجمیع | suspend |
+| MindDumpDao | getByLinkedTaskId | mind_dump | تکی یا تجمیع | suspend |
+| MindDumpDao | getLaterTopicById | later_topics | تکی یا تجمیع | suspend |
+| MindDumpDao | getLaterTopicBySourceMindDumpId | later_topics | تکی یا تجمیع | suspend |
+| MindDumpDao | getLinkedTask | study_tasks | تکی یا تجمیع | suspend |
+| MindDumpDao | getTaskBySourceMindDumpId | study_tasks | تکی یا تجمیع | suspend |
+| MindDumpDao | observeAll | mind_dump | بدون حد SQL | Flow |
+| MindDumpDao | searchMindMapSources | mind_dump | پارامتر | suspend |
+| MindMapDao | findBySource | mind_map_nodes | تکی یا تجمیع | suspend |
+| MindMapDao | getAllEdges | mind_map_edges | بدون حد SQL | suspend |
+| MindMapDao | getAllNodes | mind_map_nodes | بدون حد SQL | suspend |
+| MindMapDao | nodeExists | mind_map_nodes | تکی یا تجمیع | suspend |
+| MindMapDao | observeEdges | mind_map_edges | بدون حد SQL | Flow |
+| MindMapDao | observeNodes | mind_map_nodes | بدون حد SQL | Flow |
+| NoteDao | findBySourceMindDumpId | notes | تکی یا تجمیع | suspend |
+| NoteDao | getAll | notes | بدون حد SQL | suspend |
+| NoteDao | getById | notes | تکی یا تجمیع | suspend |
+| NoteDao | observeAll | notes | بدون حد SQL | Flow |
+| NoteDao | searchMindMapSources | notes | پارامتر | suspend |
+| PersonalPagesDao | exportCount | notes | تکی یا تجمیع | suspend |
+| PersonalPagesDao | exportNotes | notes | 10 | suspend |
+| PersonalPagesDao | focus | study_tasks | 3 | Flow |
+| PersonalPagesDao | inbox | mind_dump | 11 | Flow |
+| PersonalPagesDao | inboxCounts | mind_dump | تکی یا تجمیع | Flow |
+| PersonalPagesDao | journal | journal_entries | 11 | Flow |
+| PersonalPagesDao | noteCount | notes | تکی یا تجمیع | Flow |
+| PersonalPagesDao | notes | notes | 11 | Flow |
+| PersonalPagesDao | plannerCounts | study_tasks | تکی یا تجمیع | Flow |
+| PersonalPagesDao | tasks | study_tasks | 11 | Flow |
+| PersonalPagesDao | topics | later_topics | 11 | Flow |
+| ProgressDao | get | progress | تکی یا تجمیع | suspend |
+| ProgressDao | getAll | progress | بدون حد SQL | suspend |
+| ProgressDao | observeAll | progress | بدون حد SQL | Flow |
+| ProgressDao | observeItem | progress | تکی یا تجمیع | Flow |
+| ServerConfigDao | get | server_config | تکی یا تجمیع | suspend |
+| StudyTaskDao | findBySourceMindDumpId | study_tasks | تکی یا تجمیع | suspend |
+| StudyTaskDao | getAll | study_tasks | بدون حد SQL | suspend |
+| StudyTaskDao | getById | study_tasks | تکی یا تجمیع | suspend |
+| StudyTaskDao | observeAll | study_tasks | بدون حد SQL | Flow |
+| StudyTaskDao | searchMindMapSources | study_tasks | پارامتر | suspend |
+
+## متدهای نوشتن و تراکنش‌ها
+
+| رابط | متدها |
+|---|---|
+| BookmarkDao | addIfAbsent, delete, deleteAll, upsert, upsertAll |
+| ChapterDao | upsert |
+| ContentItemDao | deleteForChapter, insertClassified, upsertAll |
+| DashboardDao | — |
+| JournalEntryDao | delete, deleteAll, insert, insertFromMindDump, update, upsertAll |
+| LabQuestionResponseDao | delete, deleteAll, upsert, upsertAll |
+| LabStepProgressDao | delete, deleteAll, upsert, upsertAll |
+| LaterTopicDao | delete, deleteAll, insert, update, updateStatus, upsertAll |
+| LearningProfileDao | deleteAll, upsert |
+| LearningSessionDao | deleteAll, finish, insert, pause, resume, startIfNone, upsertAll |
+| LearningSessionFeedbackDao | delete, deleteAll, upsert, upsertAll |
+| LearningStageProgressDao | delete, deleteAll, deleteFromIndex, upsert, upsertAll |
+| MediaCacheDao | upsert |
+| MindDumpDao | convertToLaterTopic, convertToTask, delete, deleteAll, deleteLaterTopic, insert, insertLaterTopic, insertTask, restoreToInbox, returnLaterTopicToInbox, updateContent, updateContentAndCategory, updateStatus, upsertAll |
+| MindMapDao | connect, createLinkedNode, deleteEdge, deleteNode, insertEdge, insertLinkedNode, insertNode, updateNode |
+| NoteDao | delete, deleteAll, insertFromMindDump, upsert, upsertAll |
+| PersonalPagesDao | editNote |
+| ProgressDao | complete, createIfAbsent, deleteAll, markOpened, markRead, recordAnswer, updateOpened, upsert, upsertAll |
+| ServerConfigDao | upsert |
+| StudyTaskDao | delete, deleteAll, upsert, upsertAll |
+
+## خواندن‌های مشترک دو پایگاه
+
+StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌عمر استفاده می‌کند. مسیرهای فایل با پارامتر متصل می‌شوند. query_only و محدودیت حداکثر ۵۰ ردیف برقرار است. جدول زیر ثابت‌های SQL از جمله زیرپرس‌وجوها را بررسی می‌کند. شمارش‌های تکی درون‌خطی و SQL پویا در آزمون‌های میزبان و Room پوشش جدا دارند.
+
+| فایل | نام | سقف صریح |
+|---|---|---|
+| data/local/DashboardDao.kt | TOTALS | تجمیع یا زیرپرس‌وجو |
+| data/local/DashboardDao.kt | DUE | تجمیع یا زیرپرس‌وجو |
+| data/local/DashboardDao.kt | LAST_READ | 1 |
+| data/local/DashboardDao.kt | CHAPTER | 1 |
+| data/local/DashboardDao.kt | CHAPTER_PROGRESS | تجمیع یا زیرپرس‌وجو |
+| data/repository/LearningRepository.kt | SELECTED | 1 |
+| data/repository/LearningRepository.kt | NEXT | 1 |
+| data/repository/LearningRepository.kt | LIST | 31 |
+| data/repository/LearningRepository.kt | TOPIC_COUNT | تجمیع یا زیرپرس‌وجو |
+| data/repository/LearningRepository.kt | TOPICS | 5 |
+| data/repository/ProgressRepository.kt | RECORDS | تجمیع یا زیرپرس‌وجو |
+| data/repository/ProgressRepository.kt | TOTALS | تجمیع یا زیرپرس‌وجو |
+| data/repository/ProgressRepository.kt | CHAPTERS | 21 |
+| data/repository/ProgressRepository.kt | CHANGED | تجمیع یا زیرپرس‌وجو |
+| data/repository/ProgressRepository.kt | TASKS | تجمیع یا زیرپرس‌وجو |
+| data/repository/ProgressRepository.kt | SESSION_STATS | تجمیع یا زیرپرس‌وجو |
+| data/repository/StudyPagesRepository.kt | BOOKMARKS | 31 |
+| data/repository/StudyPagesRepository.kt | LAB_TOTALS | تجمیع یا زیرپرس‌وجو |
+| data/repository/StudyPagesRepository.kt | LABS | 31 |
+| data/repository/StudyPagesRepository.kt | PROJECTS | 6 |
+| data/repository/StudyQueueRepository.kt | QUEUE_COUNTS | تجمیع یا زیرپرس‌وجو |
+| data/repository/StudyQueueRepository.kt | NEXT_REVIEW | 1 |
+| data/repository/StudyQueueRepository.kt | AT_INDEX | 1 |
+
+## نقاط بررسی دستی در کد فعال و مسیرهای پشتیبان
+
+این جدول تطبیق ایستا با مشاهدهٔ فهرست بدون سقف، خواندن کامل، یا فراخوانی با ورودی فهرستی است. متدهای بی‌مصرف هم در جدول DAO ثبت شده‌اند.
+
+| فایل | تابع | فراخوانی |
+|---|---|---|
+| MindMapScreen.kt | MindMapScreen | mindMapDao().observeNodes |
+| MindMapScreen.kt | MindMapScreen | mindMapDao().observeEdges |
+| MindMapScreen.kt | MindMapScreen | mindDumpDao().searchMindMapSources |
+| MindMapScreen.kt | MindMapScreen | noteDao().searchMindMapSources |
+| MindMapScreen.kt | MindMapScreen | studyTaskDao().searchMindMapSources |
+| MindMapScreen.kt | MindMapScreen | laterTopicDao().searchMindMapSources |
+| MindMapScreen.kt | MindMapScreen | journalEntryDao().searchMindMapSources |
+| UserDataBackupManager.kt | export | progressDao().getAll |
+| UserDataBackupManager.kt | export | noteDao().getAll |
+| UserDataBackupManager.kt | export | bookmarkDao().getAll |
+| UserDataBackupManager.kt | export | studyTaskDao().getAll |
+| UserDataBackupManager.kt | export | mindDumpDao().getAll |
+| UserDataBackupManager.kt | export | journalEntryDao().getAll |
+| UserDataBackupManager.kt | export | laterTopicDao().getAll |
+| UserDataBackupManager.kt | export | labStepProgressDao().getAll |
+| UserDataBackupManager.kt | export | learningSessionDao().getAll |
+| UserDataBackupManager.kt | export | labQuestionResponseDao().getAll |
+| UserDataBackupManager.kt | export | learningSessionFeedbackDao().getAll |
+| UserDataBackupManager.kt | export | learningStageProgressDao().getAll |
+| UserDataBackupManager.kt | export | mindMapDao().getAllNodes |
+| UserDataBackupManager.kt | export | mindMapDao().getAllEdges |
+| UserDataBackupManager.kt | deleteAllPersonalData | mindMapDao().getAllEdges |
+| UserDataBackupManager.kt | deleteAllPersonalData | mindMapDao().getAllNodes |
+| UserDataBackupManager.kt | restore | mindMapDao().getAllEdges |
+| UserDataBackupManager.kt | restore | mindMapDao().getAllNodes |
+| data/remote/GitHubContentSyncRepository.kt | inspectOnIo | contentItemDao().getForChapter |
+| data/remote/GitHubContentSyncRepository.kt | importSelectedOnIo | contentItemDao().getForChapter |
+| data/remote/GitHubContentSyncRepository.kt | importSelectedOnIo | contentItemDao().getForChapter |
+| data/remote/GitHubContentSyncRepository.kt | keepLocalVersionOnIo | contentItemDao().getForChapter |
+| data/remote/GitHubContentSyncRepository.kt | takeRemoteVersionOnIo | contentItemDao().getForChapter |
+| data/remote/GitHubContentSyncRepository.kt | takeRemoteVersionOnIo | contentItemDao().getForChapter |
+| data/remote/GitHubContentSyncRepository.kt | takeRemoteVersionOnIo | contentItemDao().getForChapter |
+| data/remote/GitHubContentSyncRepository.kt | importCompressedCourse | contentItemDao().getByUids |
+| data/remote/GitHubContentSyncRepository.kt | takeRemoteCompressedCourse | contentItemDao().getByUids |
+| data/remote/GitHubContentSyncRepository.kt | githubBundleChapters | chapterDao().getAll |
+| data/remote/GitHubContentSyncRepository.kt | githubBundleFingerprint | contentItemDao().getForChapter |
+| ui/StudyScreens.kt | LabScenarioReaderPanel | labStepProgressDao().observeByItem |
+| ui/StudyScreens.kt | LabScenarioReaderPanel | labQuestionResponseDao().observeByItem |
+
+## اندازهٔ فایل‌ها و وابستگی‌های مستقیم
+
+| فایل Kotlin برنامه | بایت | خط |
+|---|---:|---:|
+| ui/StudyScreens.kt | 152082 | 2404 |
+| GrowthPathScreen.kt | 53635 | 202 |
+| data/remote/GitHubContentSyncRepository.kt | 41932 | 759 |
+| data/local/UserDatabase.kt | 33358 | 542 |
+| MainActivity.kt | 32918 | 546 |
+| MindMapScreen.kt | 30797 | 533 |
+| LearningEngineScreen.kt | 30710 | 484 |
+| data/repository/SyncRepository.kt | 23876 | 428 |
+| ui/DashboardScreen.kt | 23164 | 348 |
+| MindDumpScreen.kt | 22652 | 425 |
+| LaterTopicsScreen.kt | 19330 | 349 |
+| LearningProfileScreen.kt | 18115 | 261 |
+| UserDataBackupCodec.kt | 17438 | 242 |
+| BackupRestoreScreen.kt | 15708 | 253 |
+| ui/GitHubBrowserScreen.kt | 15550 | 256 |
+| JournalScreen.kt | 15474 | 257 |
+| ui/GitHubAuthCard.kt | 14689 | 241 |
+| data/remote/GitHubDeviceAuth.kt | 13461 | 287 |
+| data/remote/GitHubWriteRepository.kt | 11601 | 215 |
+| ui/GitHubContentSyncCard.kt | 11146 | 197 |
+| data/remote/GitHubPublicRepository.kt | 10964 | 216 |
+| LearningAnalytics.kt | 10234 | 232 |
+| data/local/MindDumpWorkflow.kt | 9085 | 173 |
+| CrashDiagnostics.kt | 8553 | 199 |
+| data/local/Entities.kt | 8485 | 240 |
+| QuickReference.kt | 8150 | 35 |
+| UserDataBackupManager.kt | 8060 | 156 |
+| data/local/ContentSearch.kt | 7606 | 144 |
+| ui/ContentBrowser.kt | 7132 | 113 |
+| data/repository/ProgressRepository.kt | 7107 | 122 |
+| PersianDate.kt | 6627 | 161 |
+| StartupRecoveryActivity.kt | 6549 | 149 |
+| ui/RoadmapCatalogScreen.kt | 5658 | 86 |
+| data/local/LegacyDatabaseMigrator.kt | 5619 | 98 |
+| data/local/AppDatabase.kt | 5163 | 136 |
+| UserDataMarkdownExporter.kt | 4985 | 50 |
+| LearningPathPolicy.kt | 4848 | 132 |
+| data/repository/LearningRepository.kt | 4787 | 82 |
+| data/repository/StudyPagesRepository.kt | 4723 | 75 |
+| data/local/DashboardDao.kt | 4614 | 95 |
+| data/repository/StudyQueueRepository.kt | 4025 | 85 |
+| ui/ReaderGallery.kt | 3812 | 78 |
+| LabScenarioMetadata.kt | 3784 | 77 |
+| data/local/PersonalPagesDao.kt | 3705 | 79 |
+| RoadmapCatalog.kt | 3686 | 56 |
+| data/repository/DashboardRepository.kt | 3684 | 71 |
+| data/repository/NoteFiles.kt | 3663 | 77 |
+| data/local/StudyReadDao.kt | 3637 | 77 |
+| QuickReferenceScreen.kt | 3505 | 55 |
+| data/remote/GitHubRepositorySettings.kt | 3465 | 68 |
+| ui/GitHubRepositorySettingsCard.kt | 3428 | 54 |
+| data/local/ReaderMedia.kt | 3382 | 67 |
+| StartupTemporaryCleanup.kt | 2991 | 75 |
+| ui/theme/Theme.kt | 2875 | 76 |
+| PlannerPolicy.kt | 2731 | 69 |
+| LearningStagePolicy.kt | 2552 | 39 |
+| data/local/ContentMigration.kt | 2280 | 44 |
+| ReviewPolicy.kt | 1833 | 41 |
+| AppLock.kt | 1787 | 35 |
+| ui/StudyState.kt | 1761 | 39 |
+| StudyReminderReceiver.kt | 1696 | 37 |
+| DownloadAuditLog.kt | 1660 | 40 |
+| data/model/SyncModels.kt | 1498 | 53 |
+| data/remote/SyncApi.kt | 1417 | 44 |
+| data/repository/SyncEndpointPolicy.kt | 1285 | 26 |
+| ReviewScheduler.kt | 1199 | 36 |
+| LearningPersonalTopicPolicy.kt | 906 | 25 |
+| data/local/MindDumpTaskMapper.kt | 716 | 21 |
+| MindUnlockApp.kt | 548 | 19 |
+| LearningPersonalization.kt | 177 | 4 |
+
+نسخهٔ افزونه‌ها از Gradle ریشه و وابستگی‌های مستقیم از ماژول app استخراج می‌شوند. فهرست کامل بسته‌های ترانزیتی در این بخش محاسبه نمی‌شود.
+
+- `id("com.android.application") version "8.7.2" apply false`
+- `id("org.jetbrains.kotlin.android") version "2.0.21" apply false`
+- `id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false`
+- `id("com.google.devtools.ksp") version "2.0.21-1.0.25" apply false`
+- `implementation("org.apache.commons:commons-compress:1.27.1")`
+- `val composeBom = platform("androidx.compose:compose-bom:2024.10.01")`
+- `implementation(composeBom)`
+- `androidTestImplementation(composeBom)`
+- `implementation("androidx.core:core-ktx:1.15.0")`
+- `implementation("androidx.activity:activity-compose:1.9.3")`
+- `implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")`
+- `implementation("androidx.compose.ui:ui")`
+- `implementation("androidx.compose.ui:ui-tooling-preview")`
+- `implementation("androidx.compose.material3:material3")`
+- `implementation("androidx.compose.material:material-icons-extended")`
+- `implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")`
+- `implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")`
+- `implementation("androidx.room:room-runtime:2.6.1")`
+- `implementation("androidx.room:room-ktx:2.6.1")`
+- `ksp("androidx.room:room-compiler:2.6.1")`
+- `implementation("com.squareup.okhttp3:okhttp:4.12.0")`
+- `implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")`
+- `implementation("com.squareup.retrofit2:retrofit:2.11.0")`
+- `implementation("com.squareup.retrofit2:converter-gson:2.11.0")`
+- `implementation("com.google.code.gson:gson:2.11.0")`
+- `implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")`
+- `debugImplementation("androidx.compose.ui:ui-tooling")`
+- `debugImplementation("androidx.compose.ui:ui-test-manifest")`
+- `testImplementation("junit:junit:4.13.2")`
+- `testImplementation("org.robolectric:robolectric:4.14.1")`
+
+## کنترل خودکار
+
+- `android-lite-review.yml`

@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
@@ -24,7 +23,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +43,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun MindDumpScreen(userDatabase: UserDatabase) {
     val scope = rememberCoroutineScope()
-    val entries by userDatabase.mindDumpDao().observeAll().collectAsState(initial = emptyList())
     var draft by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("thought") }
     var showArchived by rememberSaveable { mutableStateOf(false) }
@@ -74,14 +71,14 @@ fun MindDumpScreen(userDatabase: UserDatabase) {
             }
         }
     }
-    val inboxCount = entries.count { it.status == "inbox" }
-    val archivedCount = entries.count { it.status == "archived" }
-    val visibleEntries = entries.filter { entry ->
-        (if (showArchived) entry.status == "archived" else entry.status == "inbox") &&
-            (searchQuery.isBlank() ||
-                entry.content.contains(searchQuery.trim(), ignoreCase = true) ||
-                entry.category.contains(searchQuery.trim(), ignoreCase = true))
+    var page by remember(searchQuery, showArchived) { mutableStateOf(0) }
+    val entries = studyState(userDatabase, searchQuery, showArchived, page, debounce = searchQuery.isNotBlank()) {
+        userDatabase.personalPages().inbox(if (showArchived) "archived" else "inbox", searchQuery.trim(), page * 10)
     }
+    val visibleEntries = entries.orEmpty().take(10)
+    val counts = studyState(userDatabase) { userDatabase.personalPages().inboxCounts() }
+    val inboxCount = counts?.active ?: 0
+    val archivedCount = counts?.archived ?: 0
 
     Column(
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -160,7 +157,7 @@ fun MindDumpScreen(userDatabase: UserDatabase) {
         }
         OutlinedTextField(
             value = searchQuery,
-            onValueChange = { searchQuery = it },
+            onValueChange = { searchQuery = it.take(160) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text(if (showArchived) "جست‌وجو در بایگانی" else "جست‌وجو در ورودی‌ها") },
@@ -177,6 +174,8 @@ fun MindDumpScreen(userDatabase: UserDatabase) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        PageButtons(page, (entries?.size ?: 0) > 10) { page = it }
+        if (entries == null) return@Column
         if (visibleEntries.isEmpty()) {
             Text(
                 if (searchQuery.isNotBlank()) "موردی با این عبارت پیدا نشد."
@@ -252,7 +251,7 @@ fun MindDumpScreen(userDatabase: UserDatabase) {
         }
     }
     pendingDeleteEntryId?.let { entryId ->
-        val pendingEntry = entries.firstOrNull { it.id == entryId }
+        val pendingEntry = visibleEntries.firstOrNull { it.id == entryId }
         if (pendingEntry != null) {
             AlertDialog(
                 onDismissRequest = { pendingDeleteEntryId = null },
@@ -275,7 +274,7 @@ fun MindDumpScreen(userDatabase: UserDatabase) {
         }
     }
     pendingEditEntryId?.let { entryId ->
-        val pendingEntry = entries.firstOrNull { it.id == entryId }
+        val pendingEntry = visibleEntries.firstOrNull { it.id == entryId }
         if (pendingEntry != null) {
             AlertDialog(
                 onDismissRequest = { if (entryId !in processingEntryIds) pendingEditEntryId = null },

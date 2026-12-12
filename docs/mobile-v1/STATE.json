@@ -16,9 +16,9 @@
     "catalog_csv_sha256": "c935ac41a53ab5f6cfdcec30a63017e6043a581fd46b497662c2bdba9508d643"
   },
   "stages": {
-    "A00": "inventory_and_measurement_in_progress",
+    "A00": "source_dao_routes_and_direct_dependencies_inventoried",
     "A01": "partial_baseline_lite_ci_passed",
-    "A02": "home_reader_fts_verified_ci_more_bounded_screens_under_test",
+    "A02": "study_progress_and_catalog_ci_green_personal_paging_under_test",
     "A03": "open",
     "A04": "open",
     "A05": "partial_native_reference_seed_18",
@@ -30,7 +30,7 @@
     "A11": "open"
   },
   "gates": {
-    "G00": "open",
+    "G00": "partial",
     "G01": "partial",
     "G02": "partial",
     "G03": "open",
@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "A00/A02: verify full CI after Compose key correction and learning/catalog projections, generate screen and DAO inventory. Continue paginated personal screens, graph and backup, then verify upgrade, device performance and battery. Preserve A05 offline reference.",
+  "next_action": "A00/A02: verify CI for PersonalPagesDao, NoteFiles and screen inventory. Bound the mind map graph, lab responses, remaining backup and sync reads. Preserve the A05 seed. Collect device evidence before release.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -58,22 +58,25 @@
     "scope": "host Python and SQLite, no device"
   },
   "last_verified_build": {
-    "sha": "42be330aa8cb9cf822a402a7d25c873680b360f2",
-    "run": 48964862341,
-    "unit_passed": 172,
-    "apk_bytes": 19899217,
+    "sha": "5113cd10a06f53fb83ee866fd6fa89a857f59fd7",
+    "run": 48965537500,
+    "unit_passed": 177,
+    "apk_bytes": 19915601,
+    "apk_sha256": "30117f77deebf5cb9b093e1b772e84cf860474b6d7652df9eea7588848cd72b3",
+    "certificate_sha256": "ad29f3b65c51bd7aa96743f04fc10f7e15ae8661d1ba73c111d440f69957a1cb",
+    "artifact_id": 16613123492,
+    "artifact_expires": "2026-12-26T10:54:46Z",
     "conclusion": "success"
   },
   "last_green_source": {
-    "sha": "42be330aa8cb9cf822a402a7d25c873680b360f2",
-    "run": 48964862341,
-    "unit_passed": 172,
-    "apk_bytes": 19899217,
+    "sha": "5113cd10a06f53fb83ee866fd6fa89a857f59fd7",
+    "run": 48965537500,
+    "unit_passed": 177,
+    "apk_bytes": 19915601,
+    "apk_sha256": "30117f77deebf5cb9b093e1b772e84cf860474b6d7652df9eea7588848cd72b3",
+    "certificate_sha256": "ad29f3b65c51bd7aa96743f04fc10f7e15ae8661d1ba73c111d440f69957a1cb",
+    "artifact_id": 16613123492,
+    "artifact_expires": "2026-12-26T10:54:46Z",
     "conclusion": "success"
-  },
-  "last_attempt": {
-    "sha": "d4972c2b0811d33e7adf8e23dec33a89c39ce847",
-    "run": 48965310735,
-    "status": "compile_failed_compose_vararg_key"
   }
 }

@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +44,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 @Composable
 fun LaterTopicsScreen(userDatabase: UserDatabase) {
     val scope = rememberCoroutineScope()
-    val topics by userDatabase.laterTopicDao().observeAll().collectAsState(initial = emptyList())
     var title by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf("") }
     var revisitDate by rememberSaveable { mutableStateOf("") }
@@ -81,11 +79,11 @@ fun LaterTopicsScreen(userDatabase: UserDatabase) {
         }
     }
 
-    val visible = topics.filter { topic ->
-        (filter == "all" || topic.status == filter) &&
-            (classificationFilter == 0 || topic.priority == classificationFilter) &&
-            (query.isBlank() || topic.title.contains(query, true) || topic.details.contains(query, true))
+    var page by remember(query, filter, classificationFilter) { mutableStateOf(0) }
+    val topics = studyState(userDatabase, query, filter, classificationFilter, page, debounce = query.isNotBlank()) {
+        userDatabase.personalPages().topics(filter, classificationFilter, query.trim(), page * 10)
     }
+    val visible = topics.orEmpty().take(10)
 
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -158,7 +156,7 @@ fun LaterTopicsScreen(userDatabase: UserDatabase) {
             Text(if (isSavingTopic) "در حال ذخیره…" else "ذخیره موضوع")
         }
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در موضوعات") }, singleLine = true)
+        OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در موضوعات") }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("all" to "همه وضعیت‌ها", "parked" to "در انتظار", "active" to "در حال پیگیری", "done" to "انجام‌شده").forEach { (value, label) ->
                 FilterChip(selected = filter == value, onClick = { filter = value }, label = { Text(label) })
@@ -171,6 +169,8 @@ fun LaterTopicsScreen(userDatabase: UserDatabase) {
             }
         }
         }
+        PageButtons(page, (topics?.size ?: 0) > 10) { page = it }
+        if (topics == null) return@Column
         if (visible.isEmpty()) {
             Text("موضوعی برای نمایش وجود ندارد.", modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
@@ -276,7 +276,7 @@ fun LaterTopicsScreen(userDatabase: UserDatabase) {
         )
     }
     pendingDeleteTopicId?.let { topicId ->
-        val pendingTopic = topics.firstOrNull { it.id == topicId }
+        val pendingTopic = visible.firstOrNull { it.id == topicId }
         if (pendingTopic != null) {
             AlertDialog(
                 onDismissRequest = { pendingDeleteTopicId = null },
