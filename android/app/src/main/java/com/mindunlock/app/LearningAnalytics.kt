@@ -220,7 +220,7 @@ object LearningAnalytics {
         )
     }
 
-    private fun persianWeekday(day: Int): String = when (day) {
+    internal fun persianWeekday(day: Int): String = when (day) {
         1 -> "دوشنبه"
         2 -> "سه‌شنبه"
         3 -> "چهارشنبه"

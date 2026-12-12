@@ -109,6 +109,10 @@ import com.mindunlock.app.data.local.NoteEntity
 import com.mindunlock.app.data.local.MindDumpWorkflow
 import com.mindunlock.app.data.local.ProgressEntity
 import com.mindunlock.app.data.local.StudyTaskEntity
+import com.mindunlock.app.data.repository.ProgressRepository
+import com.mindunlock.app.data.repository.Deck
+import com.mindunlock.app.data.repository.StudyQueueRepository
+import com.mindunlock.app.data.repository.StudyPagesRepository
 import com.mindunlock.app.data.repository.ManifestChapter
 import com.mindunlock.app.data.repository.SyncRepository
 import kotlinx.coroutines.launch
@@ -274,7 +278,6 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
         }
     }
 
-    val context = LocalContext.current
     var readerLoadError by remember(itemUid) { mutableStateOf("") }
     var readerLoadAttempt by remember(itemUid) { mutableIntStateOf(0) }
     val readerFlow = remember(db, itemUid, readerLoadAttempt) {
@@ -357,19 +360,9 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
                             val correct = selectedOption == correctIndex
                             answerMessage = if (correct) "پاسخ درست است." else "پاسخ صحیح: گزینهٔ ${correctIndex + 1}"
                             scope.launch {
-                                val timestamp = System.currentTimeMillis()
-                                val old = userDb.progressDao().get(current.uid) ?: ProgressEntity(current.uid, current.chapterId)
-                                val schedule = ReviewScheduler.schedule(if (correct) 4 else 0, old.intervalDays, timestamp)
-                                userDb.progressDao().upsert(old.copy(
-                                    attempts = old.attempts + 1,
-                                    correct = old.correct + if (correct) 1 else 0,
-                                    wrong = old.wrong + if (correct) 0 else 1,
-                                    quality = if (correct) 4 else 0,
-                                    intervalDays = schedule.intervalDays,
-                                    dueAt = schedule.dueAt,
-                                    lastResult = if (correct) "correct" else "wrong",
-                                    updatedAt = timestamp
-                                ))
+                                val saved = userDb.progressDao().recordAnswer(current.uid, current.chapterId,
+                                    if (correct) 4 else 0, if (correct) "correct" else "wrong", System.currentTimeMillis())
+                                if (!saved) answerMessage = "شناسهٔ این مطلب در فصل دیگری سابقه دارد. پاسخ ذخیره نشد."
                             }
                         }
                     }) { Text("بررسی پاسخ") }
@@ -390,18 +383,17 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
             OutlinedButton(onClick = {
                 scope.launch {
                     if (marked) userDb.bookmarkDao().delete(current.uid)
-                    else userDb.bookmarkDao().upsert(BookmarkEntity(current.uid, current.chapterId))
+                    else userDb.bookmarkDao().addIfAbsent(BookmarkEntity(current.uid, current.chapterId))
                 }
             }) { Icon(Icons.Default.Bookmark, null); Text(if (marked) "حذف نشانک" else "نشانک") }
             OutlinedButton(onClick = { noteDialog = true }) { Text("یادداشت مرتبط") }
         }
-        Button(onClick = {
+        Button(enabled = current.sourceStatus == "verified", onClick = {
             scope.launch {
-                val old = userDb.progressDao().get(current.uid) ?: ProgressEntity(current.uid, current.chapterId)
-                userDb.progressDao().upsert(old.copy(completed = true, completedAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
+                userDb.progressDao().markRead(current.uid, current.chapterId, System.currentTimeMillis())
             }
         }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Check, null); Text("خواندم؛ ثبت در پیشرفت") }
-        if (current.sourceStatus != "verified") Text("این محتوا تأییدشده نیست و برای مطالعه در اپ اندروید قابل استفاده نیست.", color = MaterialTheme.colorScheme.error)
+        if (current.sourceStatus != "verified") Text("پیش‌نمایش محتوای نیازمند بازبینی. در پیشرفت مطالعه محاسبه نمی‌شود.", color = MaterialTheme.colorScheme.error)
     }
     if (noteDialog) {
         AlertDialog(onDismissRequest = { noteDialog = false }, title = { Text("یادداشت برای این مطلب") },
@@ -604,50 +596,27 @@ private fun LabScenarioReaderPanel(
 
 @Composable
 fun FlashcardsScreen(db: AppDatabase, userDb: UserDatabase, preferences: android.content.SharedPreferences, reviewOnly: Boolean = false) {
-    val all by db.contentItemDao().observeByTypes(listOf("flashcard", "question", "quiz", "exercise", "practice", "exam")).collectAsState(initial = emptyList())
-    val progress by userDb.progressDao().observeAll().collectAsState(initial = emptyList())
-    val flashcards = all.filter { it.type == "flashcard" && it.sourceStatus == "verified" }
-    val reviewCandidates = all.filter { item ->
-        if (item.sourceStatus != "verified") return@filter false
-        if (item.type == "flashcard") return@filter true
-        val meta = runCatching { JsonParser.parseString(item.metadataJson ?: "{}").asJsonObject }.getOrNull()
-        val options = readStringArray(item.optionsJson ?: meta?.get("options")?.toString())
-        val correct = meta?.get("correct_index")?.let { runCatching { it.asInt }.getOrNull() }
-        item.type?.let { it in setOf("question", "quiz", "exercise", "practice", "exam") } == true &&
-            options.isNotEmpty() && correct != null && correct in options.indices
-    }
-    val now = System.currentTimeMillis()
-    val progressByItem = remember(progress) { progress.associateBy { it.itemUid } }
-    val dueCandidates = remember(reviewCandidates, progressByItem, now) {
-        reviewCandidates.filter { item ->
-            progressByItem[item.uid]?.dueAt?.let { it <= now } ?: true
-        }.sortedWith(
-            compareBy<ContentItemEntity> { progressByItem[it.uid]?.dueAt ?: 0L }
-                .thenBy { progressByItem[it.uid]?.quality ?: -1 }
-                .thenBy { it.title.orEmpty() }
-        )
-    }
-    val weakCount = reviewCandidates.count { item ->
-        val record = progressByItem[item.uid]
-        record != null && (record.wrong > record.correct || record.quality < 3)
-    }
-    val deck = if (reviewOnly) dueCandidates else flashcards
     var index by rememberSaveable(reviewOnly) { mutableIntStateOf(0) }
-    var flipped by rememberSaveable(reviewOnly) { mutableStateOf(false) }
+    val deck = studyState(db, userDb, reviewOnly, index) {
+        StudyQueueRepository(db, userDb).observe(if (reviewOnly) Deck.DUE else Deck.CARDS, index)
+    } ?: return
+    val current = deck.item
+    var flipped by rememberSaveable(current?.uid) { mutableStateOf(false) }
+    var saving by remember(current?.uid) { mutableStateOf(false) }
+    var failed by remember(current?.uid) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val current = deck.getOrNull(index)
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(if (reviewOnly) "مرور هوشمند روزانه" else "دستهٔ فلش‌کارت‌ها", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard(if (reviewOnly) "موارد سررسیدشده" else "فلش‌کارت‌ها", if (reviewOnly) dueCandidates.size.toString() else flashcards.size.toString(), Modifier.weight(1f))
-            MetricCard("نیازمند تقویت", weakCount.toString(), Modifier.weight(1f))
+            MetricCard(if (reviewOnly) "موارد سررسیدشده" else "فلش‌کارت‌ها", deck.size.toString(), Modifier.weight(1f))
+            MetricCard("نیازمند تقویت", deck.weak.toString(), Modifier.weight(1f))
         }
         if (reviewOnly) {
             Text("پرسش‌های دارای کلید پاسخ و فلش‌کارت‌ها در یک صف مرور قرار می‌گیرند. پاسخ اشتباه پس از ۱۰ دقیقه دوباره سررسید می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (current == null) {
             EmptyMessage(
-                if (reviewOnly && reviewCandidates.isNotEmpty()) "مرورهای سررسیدشده تمام شدند. موارد بعدی طبق فاصله‌گذاری در زمان مقرر نمایش داده می‌شوند."
+                if (reviewOnly && deck.candidates > 0) "مرورهای سررسیدشده تمام شدند. موارد بعدی طبق فاصله‌گذاری در زمان مقرر نمایش داده می‌شوند."
                 else if (reviewOnly) "هنوز فلش‌کارت یا پرسش چهارگزینه‌ای معتبر برای مرور وجود ندارد."
                 else "هنوز فلش‌کارتی دریافت نشده است."
             )
@@ -655,7 +624,7 @@ fun FlashcardsScreen(db: AppDatabase, userDb: UserDatabase, preferences: android
             Text("${index + 1} از ${deck.size}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
             LinearProgressIndicator(progress = { (index + 1f) / deck.size.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
             val meta = runCatching { JsonParser.parseString(current.metadataJson ?: "{}").asJsonObject }.getOrNull()
-            val isFlashcard = current.type == "flashcard"
+            val isFlashcard = current.reviewKind == ReviewPolicy.CARD
             val options = readStringArray(current.optionsJson ?: meta?.get("options")?.toString())
             val correctIndex = meta?.get("correct_index")?.let { runCatching { it.asInt }.getOrNull() }
             val explanation = meta?.get("explanation")?.let { runCatching { it.asString }.getOrNull() }.orEmpty()
@@ -680,34 +649,33 @@ fun FlashcardsScreen(db: AppDatabase, userDb: UserDatabase, preferences: android
                     Text(if (flipped) "برای بازگشت به روی کارت لمس کن" else "ابتدا پاسخ را در ذهن بازیابی کن؛ سپس کارت را برگردان.", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            val old = progress.firstOrNull { it.itemUid == current.uid }
+            val old = deck.progress
             Text("تلاش‌ها: ${old?.attempts ?: 0} · درست: ${old?.correct ?: 0} · اشتباه: ${old?.wrong ?: 0} · فاصله: ${old?.intervalDays ?: 0} روز", style = MaterialTheme.typography.labelSmall)
+            if (failed) Text("ثبت مرور انجام نشد. دادهٔ قبلی محفوظ است.", color = MaterialTheme.colorScheme.error)
             if (flipped) {
                 Text("کیفیت یادآوری را صادقانه ارزیابی کن", fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("دوباره" to 0, "سخت" to 3, "خوب" to 4, "آسان" to 5).forEach { (label, quality) ->
-                        FilledTonalButton(onClick = {
-                            scope.launch {
-                                val timestamp = System.currentTimeMillis()
-                                val previous = userDb.progressDao().get(current.uid) ?: ProgressEntity(current.uid, current.chapterId)
-                                val schedule = ReviewScheduler.schedule(quality, previous.intervalDays, timestamp)
-                                userDb.progressDao().upsert(previous.copy(
-                                    attempts = previous.attempts + 1,
-                                    correct = previous.correct + if (quality >= 3) 1 else 0,
-                                    wrong = previous.wrong + if (quality < 3) 1 else 0,
-                                    quality = quality,
-                                    intervalDays = schedule.intervalDays,
-                                    dueAt = schedule.dueAt,
-                                    lastResult = when (quality) {
-                                        0 -> "review_again"
-                                        3 -> "review_hard"
-                                        4 -> "review_good"
-                                        else -> "review_easy"
-                                    },
-                                    updatedAt = timestamp
-                                ))
-                                if (!reviewOnly) index = (index + 1).coerceAtMost(deck.size)
-                                flipped = false
+                        FilledTonalButton(enabled = !saving, onClick = {
+                            if (!saving) {
+                                saving = true
+                                scope.launch {
+                                    try {
+                                        val result = when (quality) {
+                                            0 -> "review_again"
+                                            3 -> "review_hard"
+                                            4 -> "review_good"
+                                            else -> "review_easy"
+                                        }
+                                        failed = !userDb.progressDao().recordAnswer(current.uid, current.chapterId, quality, result, System.currentTimeMillis())
+                                        if (!failed) {
+                                            if (!reviewOnly) index = (index + 1).coerceAtMost((deck.size - 1).coerceAtLeast(0))
+                                            flipped = false
+                                        }
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                                    catch (_: Exception) { failed = true }
+                                    finally { saving = false }
+                                }
                             }
                         }, modifier = Modifier.weight(1f)) { Text(label) }
                     }
@@ -716,7 +684,7 @@ fun FlashcardsScreen(db: AppDatabase, userDb: UserDatabase, preferences: android
             }
             if (!reviewOnly) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 OutlinedButton(onClick = { index = (index - 1).coerceAtLeast(0); flipped = false }, enabled = index > 0) { Text("قبلی") }
-                OutlinedButton(onClick = { index = (index + 1).coerceAtMost(deck.lastIndex); flipped = false }, enabled = index < deck.lastIndex) { Text("بعدی") }
+                OutlinedButton(onClick = { index = (index + 1).coerceAtMost((deck.size - 1)); flipped = false }, enabled = index < (deck.size - 1)) { Text("بعدی") }
             }
         }
     }
@@ -724,8 +692,6 @@ fun FlashcardsScreen(db: AppDatabase, userDb: UserDatabase, preferences: android
 
 @Composable
 fun QuizScreen(db: AppDatabase, userDb: UserDatabase, examMode: Boolean = false) {
-    val questions by db.contentItemDao().observeByTypes(listOf("question", "quiz", "exercise", "practice", "exam")).collectAsState(initial = emptyList())
-    val valid = questions.filter { it.sourceStatus == "verified" && readStringArray(it.optionsJson ?: runCatching { JsonParser.parseString(it.metadataJson ?: "{}").asJsonObject.get("options")?.toString() }.getOrNull() ).isNotEmpty() }
     val scope = rememberCoroutineScope()
     var index by rememberSaveable(examMode) { mutableIntStateOf(0) }
     var answer by rememberSaveable(examMode) { mutableIntStateOf(-1) }
@@ -733,7 +699,12 @@ fun QuizScreen(db: AppDatabase, userDb: UserDatabase, examMode: Boolean = false)
     var finished by rememberSaveable(examMode) { mutableStateOf(false) }
     var score by rememberSaveable(examMode) { mutableIntStateOf(0) }
     var scoredCount by rememberSaveable(examMode) { mutableIntStateOf(0) }
-    val item = valid.getOrNull(index)
+    val valid = studyState(db, userDb, index) {
+        StudyQueueRepository(db, userDb).observe(Deck.QUIZ, index)
+    } ?: return
+    val item = valid.item
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (examMode) "آزمون" else "تمرین", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         if (finished) {
@@ -754,12 +725,12 @@ fun QuizScreen(db: AppDatabase, userDb: UserDatabase, examMode: Boolean = false)
             val options = readStringArray(item.optionsJson ?: meta?.get("options")?.toString())
             options.forEachIndexed { i, option ->
                 Card(
-                    onClick = { if (!checked) answer = i },
+                    onClick = { if (!checked && !saving) answer = i },
                     colors = CardDefaults.cardColors(containerColor = if (answer == i) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = answer == i, onClick = { if (!checked) answer = i }, enabled = !checked)
+                        RadioButton(selected = answer == i, onClick = { if (!checked && !saving) answer = i }, enabled = !checked && !saving)
                         Text(option)
                     }
                 }
@@ -767,37 +738,34 @@ fun QuizScreen(db: AppDatabase, userDb: UserDatabase, examMode: Boolean = false)
             val correct = meta?.get("correct_index")?.let { runCatching { it.asInt }.getOrNull() }
             if (checked && !examMode) {
                 Text(if (correct != null && answer == correct) "پاسخ درست است." else if (correct != null) "پاسخ صحیح: گزینهٔ ${correct + 1}" else "کلید پاسخ برای این سؤال ثبت نشده است؛ نمره‌ای محاسبه نشد.", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                meta?.get("explanation")?.let { Text("نکته: ${it.asString}") }
+                meta?.get("explanation")?.takeIf { it.isJsonPrimitive }?.let { Text("نکته: ${it.asString}") }
             }
-            Button(enabled = answer >= 0 && !checked, onClick = {
-                checked = true
-                if (correct != null) {
+            if (failed) Text("پاسخ ذخیره نشد. دوباره تلاش کن.", color = MaterialTheme.colorScheme.error)
+            Button(enabled = answer in options.indices && !checked && !saving && correct != null, onClick = {
+                if (!saving && !checked && correct != null) {
                     val isCorrect = correct == answer
-                    if (isCorrect) score++
-                    scoredCount++
+                    saving = true
                     scope.launch {
-                        val timestamp = System.currentTimeMillis()
-                        val old = userDb.progressDao().get(item.uid) ?: ProgressEntity(item.uid, item.chapterId)
-                        val schedule = ReviewScheduler.schedule(if (isCorrect) 4 else 0, old.intervalDays, timestamp)
-                        userDb.progressDao().upsert(old.copy(
-                            attempts = old.attempts + 1,
-                            correct = old.correct + if (isCorrect) 1 else 0,
-                            wrong = old.wrong + if (isCorrect) 0 else 1,
-                            quality = if (isCorrect) 4 else 0,
-                            intervalDays = schedule.intervalDays,
-                            dueAt = schedule.dueAt,
-                            lastResult = if (isCorrect) "correct" else "wrong",
-                            updatedAt = timestamp
-                        ))
+                        try {
+                            failed = !userDb.progressDao().recordAnswer(item.uid, item.chapterId,
+                                if (isCorrect) 4 else 0, if (isCorrect) "correct" else "wrong", System.currentTimeMillis())
+                            if (!failed) {
+                                checked = true
+                                if (isCorrect) score++
+                                scoredCount++
+                                if (examMode) {
+                                    if (index < valid.size - 1) { index++; answer = -1; checked = false }
+                                    else finished = true
+                                }
+                            }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (_: Exception) { failed = true }
+                        finally { saving = false }
                     }
-                }
-                if (examMode) {
-                    if (index < valid.lastIndex) { index++; answer = -1; checked = false }
-                    else finished = true
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text(if (examMode) "ثبت پاسخ و ادامه" else "بررسی پاسخ") }
             if (!examMode && checked) {
-                OutlinedButton(onClick = { if (index < valid.lastIndex) { index++; answer = -1; checked = false } else finished = true }, modifier = Modifier.fillMaxWidth()) { Text(if (index < valid.lastIndex) "سؤال بعدی" else "پایان تمرین") }
+                OutlinedButton(onClick = { if (index < (valid.size - 1)) { index++; answer = -1; checked = false } else finished = true }, modifier = Modifier.fillMaxWidth()) { Text(if (index < (valid.size - 1)) "سؤال بعدی" else "پایان تمرین") }
             }
             if (examMode) Text("در حالت آزمون، پاسخ صحیح تا پایان نمایش داده نمی‌شود.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -1006,92 +974,51 @@ fun NotesScreen(userDb: UserDatabase) {
 
 @Composable
 fun LabsScreen(db: AppDatabase, userDb: UserDatabase, onOpenItem: (String) -> Unit) {
-    val content by db.contentItemDao().observeByTypes(listOf("lab", "command", "example", "exercise", "practice", "project", "troubleshooting", "checklist")).collectAsState(initial = emptyList())
-    val tasks by userDb.studyTaskDao().observeAll().collectAsState(initial = emptyList())
-    val progress by userDb.progressDao().observeAll().collectAsState(initial = emptyList())
-    var selected by rememberSaveable { mutableStateOf("همه") }
+    var selected by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
-    val verified = content.filter { it.sourceStatus == "verified" }
-    val progressByUid = remember(progress) { progress.associateBy { it.itemUid } }
-    val visible = verified.filter { item ->
-        (selected == "همه" || kindLabel(item.type) == selected) &&
-            (query.isBlank() || listOf(item.title, item.summary, item.content, item.chapterId)
-                .any { it.orEmpty().contains(query, ignoreCase = true) })
-    }
-    val projectTasks = tasks.filter { it.taskType == "project" }
-    val completed = verified.count { progressByUid[it.uid]?.completed == true }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    var page by remember(query, selected) { mutableIntStateOf(0) }
+    var projectPage by rememberSaveable { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("آزمایشگاه و تمرین عملی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("سناریوهای مرحله‌ای، تجهیزات، دستورات، خروجی مورد انتظار و عیب‌یابی را در کنار هم دنبال کن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard("سناریوها", verified.size.toString(), Modifier.weight(1f))
-            MetricCard("تکمیل‌شده", completed.toString(), Modifier.weight(1f))
-            MetricCard("پروژه‌ها", projectTasks.size.toString(), Modifier.weight(1f))
-        }
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجوی سناریو، دستور یا موضوع") }, singleLine = true)
+        OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("جست‌وجوی سناریو، دستور یا موضوع") }, singleLine = true)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("همه", "آزمایشگاه", "تمرین", "دستور", "مثال", "پروژه").forEach { label ->
-                FilterChip(selected = selected == label, onClick = { selected = label }, label = { Text(label) })
+            listOf("", "lab","exercise","command","example","project","troubleshooting","checklist").forEach { kind ->
+                FilterChip(selected = selected == kind, onClick = { selected = kind },
+                    label = { Text(if (kind.isEmpty()) "همه" else kindLabel(kind)) })
             }
         }
+        val slice = studyState(db, userDb, query, selected, page, projectPage, debounce = query.isNotBlank()) {
+            StudyPagesRepository(db, userDb).labs(query, selected, page, projectPage)
+        } ?: return@Column
+        Text(PersianDate.toPersianDigits("${slice.total} سناریو · ${slice.completed} تکمیل‌شده · ${slice.projectCount} پروژهٔ شخصی"))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-            items(visible, key = { it.uid }) { item ->
-                LabScenarioCard(
-                    item = item,
-                    progress = progressByUid[item.uid],
-                    onOpen = { onOpenItem(item.uid) },
-                )
-            }
-            items(projectTasks, key = { "project-${it.id}" }) { task ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("پروژه شخصی", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        Text(task.title, fontWeight = FontWeight.SemiBold)
-                        if (task.details.isNotBlank()) Text(task.details, style = MaterialTheme.typography.bodySmall)
-                        Text(if (task.completed) "تکمیل‌شده" else "در حال انجام", style = MaterialTheme.typography.labelSmall)
+            if (slice.items.isEmpty()) item { EmptyMessage("با این فیلتر مورد عملی تأییدشده‌ای پیدا نشد.") }
+            items(slice.items, key = { "item-" + it.uid }) { item ->
+                Card(onClick = { onOpenItem(item.uid) }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(kindLabel(item.type) + " · " + when {
+                            item.done -> "تکمیل‌شده"
+                            item.attempts > 0 -> "در حال تمرین"
+                            else -> "شروع‌نشده"
+                        }, color = MaterialTheme.colorScheme.primary)
+                        Text(item.title ?: "سناریوی بدون عنوان", fontWeight = FontWeight.SemiBold)
+                        item.summary?.let { Text(cleanHtml(it), maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                        Text("مشاهدهٔ جزئیات و مراحل", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
-            if (visible.isEmpty() && projectTasks.isEmpty()) {
-                item { EmptyMessage(if (verified.isEmpty()) "مورد عملی تأییدشده‌ای دریافت نشده است." else "با این فیلتر موردی پیدا نشد.") }
+            item { PageButtons(page, slice.moreItems) { page = it } }
+            if (slice.projectCount > 0) item { Text("پروژه‌های شخصی", fontWeight = FontWeight.Bold) }
+            items(slice.projects, key = { "project-" + it.id }) { task ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(13.dp)) {
+                        Text(task.title, fontWeight = FontWeight.SemiBold)
+                        Text(task.details, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        Text(if (task.completed) "تکمیل‌شده" else "در حال انجام")
+                    }
+                }
             }
-        }
-    }
-}
-
-@Composable
-private fun LabScenarioCard(
-    item: ContentItemEntity,
-    progress: ProgressEntity?,
-    onOpen: () -> Unit,
-) {
-    val details = remember(item.metadataJson) { LabScenarioParser.parse(item.metadataJson) }
-    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(kindLabel(item.type), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                Text(if (progress?.completed == true) "تکمیل‌شده" else if ((progress?.attempts ?: 0) > 0) "در حال تمرین" else "شروع‌نشده", style = MaterialTheme.typography.labelSmall)
-            }
-            Text(item.title ?: "سناریوی بدون عنوان", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            if (!item.summary.isNullOrBlank()) Text(cleanHtml(item.summary), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (details.goal.isNotBlank()) LabDetailLine("هدف", details.goal)
-            if (details.topology.isNotBlank()) LabDetailLine("توپولوژی", details.topology)
-            if (details.prerequisites.isNotEmpty()) LabDetailLine("پیش‌نیازها", details.prerequisites.joinToString("، "))
-            if (details.equipment.isNotEmpty()) LabDetailLine("تجهیزات", details.equipment.joinToString("، "))
-            if (details.services.isNotEmpty()) LabDetailLine("سرویس‌ها", details.services.joinToString("، "))
-            if (details.commands.isNotEmpty()) LabDetailLine("مراحل / دستورات", details.commands.take(3).joinToString("  •  "))
-            if (details.expectedOutput.isNotEmpty()) LabDetailLine("خروجی مورد انتظار", details.expectedOutput.joinToString("؛ "))
-            if (details.troubleshooting.isNotEmpty()) LabDetailLine("عیب‌یابی", details.troubleshooting.joinToString("؛ "))
-            if (details.questions.isNotEmpty()) LabDetailLine("سؤالات کنترل", details.questions.joinToString("؛ "))
-            val metaLine = listOfNotNull(
-                details.difficulty.takeIf(String::isNotBlank),
-                details.estimatedMinutes?.let { "$it دقیقه" }
-            ).joinToString(" · ")
-            if (metaLine.isNotBlank()) Text(metaLine, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!details.hasStructuredDetails) Text("جزئیات سناریو در متن کامل مطلب قرار دارد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onOpen, modifier = Modifier.weight(1f)) { Text("شروع سناریو") }
-            }
+            item { PageButtons(projectPage, slice.moreProjects) { projectPage = it } }
         }
     }
 }
@@ -1565,13 +1492,11 @@ fun PersianJalaliDatePicker(
 
 @Composable
 fun ProgressScreen(db: AppDatabase, userDb: UserDatabase) {
-    val items by db.contentItemDao().observeAll().collectAsState(initial = emptyList())
-    val chapters by db.chapterDao().observeAll().collectAsState(initial = emptyList())
-    val progress by userDb.progressDao().observeAll().collectAsState(initial = emptyList())
-    val tasks by userDb.studyTaskDao().observeAll().collectAsState(initial = emptyList())
-    val sessions by userDb.learningSessionDao().observeAll().collectAsState(initial = emptyList())
-    val feedbacks by userDb.learningSessionFeedbackDao().observeAll().collectAsState(initial = emptyList())
-    val feedbackBySession = remember(feedbacks) { feedbacks.associateBy { it.sessionId } }
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    val slice = studyState(db, userDb, page) { ProgressRepository(db,userDb).observe(page) } ?: return
+    val snapshot = slice.report
+    val sessions = slice.sessions
+    val feedbackBySession = slice.feedback
     val scope = rememberCoroutineScope()
     var selectedFeedbackSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var feedbackComprehension by rememberSaveable { mutableIntStateOf(3) }
@@ -1580,9 +1505,6 @@ fun ProgressScreen(db: AppDatabase, userDb: UserDatabase) {
     var feedbackEnergyBefore by rememberSaveable { mutableIntStateOf(3) }
     var feedbackEnergyAfter by rememberSaveable { mutableIntStateOf(3) }
     var feedbackNote by rememberSaveable { mutableStateOf("") }
-    val snapshot = remember(chapters, items, progress, tasks, sessions, feedbacks) {
-        LearningAnalytics.build(chapters, items, progress, tasks, sessions, System.currentTimeMillis(), sessionFeedback = feedbacks)
-    }
     val completion = if (snapshot.totalItems == 0) 0f else snapshot.completedItems.toFloat() / snapshot.totalItems
     val maxActivity = snapshot.recentActivity.maxOfOrNull { it.sessionMinutes }?.coerceAtLeast(1L) ?: 1L
 
@@ -1657,12 +1579,7 @@ fun ProgressScreen(db: AppDatabase, userDb: UserDatabase) {
         }
         Text("بازخورد تجربه یادگیری", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("این بازخورد خوداظهاری است و از امتیاز آزمون یا سنجش عملکرد جدا نگه داشته می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val completedSessionsForFeedback = sessions.filter { session ->
-            val endedAt = session.endedAt
-            session.startedAt <= System.currentTimeMillis() &&
-                endedAt != null && endedAt >= session.startedAt &&
-                endedAt <= System.currentTimeMillis()
-        }.take(5)
+        val completedSessionsForFeedback = sessions
         if (completedSessionsForFeedback.isEmpty()) {
             EmptyMessage("پس از پایان اولین جلسه، می‌توانی تجربه یادگیری را ثبت کنی.")
         } else {
@@ -1732,6 +1649,7 @@ fun ProgressScreen(db: AppDatabase, userDb: UserDatabase) {
                 }
             }
         }
+        PageButtons(page, slice.more) { page = it }
         Text("حریم خصوصی: این گزارش فقط از محتوای آموزشی، پیشرفت و کارهای برنامه‌ریز استفاده می‌کند؛ متن دفتر روزانه و صندوق ورودی وارد گزارش نمی‌شود و داده‌ای به سرور ارسال نمی‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     val selectedSession = sessions.firstOrNull { it.id == selectedFeedbackSessionId }
@@ -1780,41 +1698,37 @@ fun ProgressScreen(db: AppDatabase, userDb: UserDatabase) {
 
 @Composable
 fun BookmarksScreen(db: AppDatabase, userDb: UserDatabase, onOpenItem: (String) -> Unit) {
-    val bookmarks by userDb.bookmarkDao().observeAll().collectAsState(initial = emptyList())
-    val bookmarkUids = remember(bookmarks) { bookmarks.map { it.itemUid }.distinct() }
-    val saved by db.contentItemDao().observeByUids(bookmarkUids).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var pendingRemoval by remember { mutableStateOf<String?>(null) }
     var removingBookmark by remember { mutableStateOf(false) }
     var bookmarkMessage by remember { mutableStateOf("") }
 
-    val visible = saved.filter { item ->
-        query.isBlank() ||
-            item.title.orEmpty().contains(query, true) ||
-            item.summary.orEmpty().contains(query, true) ||
-            item.content.orEmpty().contains(query, true) ||
-            item.chapterId.contains(query, true)
-    }
-
+    var page by remember(query) { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("نشانک‌ها · " + bookmarks.size, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در نشانک‌ها") }, singleLine = true)
+        Text("نشانک‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در نشانک‌ها") }, singleLine = true)
         if (bookmarkMessage.isNotBlank()) {
             Text(bookmarkMessage, style = MaterialTheme.typography.bodySmall, color = if (bookmarkMessage.startsWith("حذف نشانک ناموفق")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
         }
+        val saved = studyState(db, userDb, query, page, debounce = query.isNotBlank()) {
+            StudyPagesRepository(db, userDb).saved(query, page)
+        } ?: return@Column
+        val visible = saved.entries
+        Text(PersianDate.toPersianDigits("${saved.total} نشانک ذخیره‌شده"))
+        PageButtons(page, saved.hasNext) { page = it }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (visible.isEmpty()) {
-                item { EmptyMessage(if (saved.isEmpty()) "هنوز نشانکی ذخیره نشده است." else "نشانکی با این عبارت پیدا نشد.") }
+                item { EmptyMessage(if (saved.total == 0) "هنوز نشانکی ذخیره نشده است." else "نشانکی با این عبارت پیدا نشد.") }
             }
             items(visible, key = { it.uid }) { item ->
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(
-                            Modifier.weight(1f).clickable { onOpenItem(item.uid) },
+                            Modifier.weight(1f).clickable(enabled = item.available) { onOpenItem(item.uid) },
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(item.title ?: "بدون عنوان", fontWeight = FontWeight.SemiBold)
+                            Text(if (item.available) item.title ?: "بدون عنوان" else "مطلب این نشانک روی دستگاه موجود نیست", fontWeight = FontWeight.SemiBold)
                             Text(kindLabel(item.type), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             if (!item.summary.isNullOrBlank()) {
                                 Text(cleanHtml(item.summary), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)

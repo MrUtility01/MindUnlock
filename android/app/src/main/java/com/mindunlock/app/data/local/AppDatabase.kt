@@ -55,14 +55,8 @@ interface ContentItemDao {
     @Query("SELECT chapterId FROM content_items WHERE uid=:uid AND sourceStatus='verified' LIMIT 1")
     suspend fun verifiedChapterId(uid: String): String?
 
-    @Query("SELECT ci.* FROM content_items ci LEFT JOIN chapters c ON c.id = ci.chapterId ORDER BY COALESCE(c.orderIndex, 2147483647), ci.orderIndex, ci.title COLLATE NOCASE")
-    fun observeAll(): Flow<List<ContentItemEntity>>
-
     @Query("SELECT COUNT(*) FROM content_items")
     fun observeItemCount(): Flow<Int>
-
-    @Query("SELECT * FROM content_items WHERE uid IN (:uids) ORDER BY chapterId, orderIndex, title")
-    fun observeByUids(uids: List<String>): Flow<List<ContentItemEntity>>
 
     @androidx.room.RawQuery(observedEntities = [ContentItemEntity::class, ChapterEntity::class])
     fun observeSearchPage(sql: androidx.sqlite.db.SupportSQLiteQuery): Flow<List<ContentItemListEntry>>
@@ -81,9 +75,6 @@ interface ContentItemDao {
 
     @Query("SELECT COUNT(*) FROM content_items WHERE chapterId <> :chapterId AND uid IN (:uids)")
     suspend fun countConflictingUids(chapterId: String, uids: List<String>): Int
-
-    @Query("SELECT ci.* FROM content_items ci LEFT JOIN chapters c ON c.id = ci.chapterId WHERE lower(ci.type) IN (:types) ORDER BY COALESCE(c.orderIndex, 2147483647), ci.orderIndex, ci.title COLLATE NOCASE")
-    fun observeByTypes(types: List<String>): Flow<List<ContentItemEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertClassified(items: List<ContentItemEntity>)

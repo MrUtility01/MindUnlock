@@ -54,6 +54,32 @@ interface LearningProfileDao {
 
 @Dao
 interface ProgressDao {
+    @Transaction
+    suspend fun markRead(uid: String, chapterId: String, now: Long) {
+        createIfAbsent(ProgressEntity(uid, chapterId))
+        complete(uid, chapterId, now)
+    }
+
+    @Query("UPDATE progress SET completed=1, completedAt=:now, updatedAt=:now WHERE itemUid=:uid AND chapterId=:chapterId")
+    suspend fun complete(uid: String, chapterId: String, now: Long)
+
+
+    @Transaction
+    suspend fun recordAnswer(uid: String, chapterId: String, quality: Int, result: String, now: Long): Boolean {
+        require(quality in 0..5)
+        val old = get(uid) ?: ProgressEntity(uid, chapterId)
+        if (old.chapterId != chapterId) return false
+        val next = com.mindunlock.app.ReviewScheduler.schedule(quality, old.intervalDays, now)
+        upsert(old.copy(
+            attempts = old.attempts + 1,
+            correct = old.correct + if (quality >= 3) 1 else 0,
+            wrong = old.wrong + if (quality < 3) 1 else 0,
+            quality = quality, intervalDays = next.intervalDays, dueAt = next.dueAt,
+            lastResult = result, updatedAt = now
+        ))
+        return true
+    }
+
     @Query("SELECT * FROM progress WHERE itemUid=:uid AND chapterId=:chapterId LIMIT 1")
     fun observeItem(uid: String, chapterId: String): Flow<ProgressEntity?>
 
@@ -187,6 +213,9 @@ interface NoteDao {
 
 @Dao
 interface BookmarkDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addIfAbsent(bookmark: BookmarkEntity): Long
+
     @Query("SELECT EXISTS(SELECT 1 FROM bookmarks WHERE itemUid=:uid AND chapterId=:chapterId)")
     fun observeMarked(uid: String, chapterId: String): Flow<Boolean>
 
