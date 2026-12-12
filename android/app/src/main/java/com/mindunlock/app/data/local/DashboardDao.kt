@@ -66,7 +66,7 @@ internal object StudySql {
     const val TOTALS = """
         SELECT (SELECT count(*) FROM catalog.chapters),
                (SELECT count(*) FROM catalog.content_items WHERE sourceStatus='verified'),
-               (SELECT count(*) FROM learner.progress p JOIN catalog.content_items i
+               (SELECT count(*) FROM learner.progress p CROSS JOIN catalog.content_items i
                 ON i.uid=p.itemUid AND i.chapterId=p.chapterId AND i.sourceStatus='verified' WHERE p.completed=1)
     """
     const val DUE = """
@@ -77,7 +77,7 @@ internal object StudySql {
     """
     const val LAST_READ = """
         SELECT i.uid, substr(i.title,1,220), i.chapterId FROM learner.progress p
-        JOIN catalog.content_items i ON i.uid=p.itemUid AND i.chapterId=p.chapterId
+        CROSS JOIN catalog.content_items i ON i.uid=p.itemUid AND i.chapterId=p.chapterId
         JOIN catalog.chapters c ON c.id=i.chapterId
         WHERE p.lastOpenedAt IS NOT NULL AND i.sourceStatus='verified'
         ORDER BY p.lastOpenedAt DESC, p.itemUid DESC LIMIT 1

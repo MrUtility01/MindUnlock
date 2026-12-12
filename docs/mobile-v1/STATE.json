@@ -52,5 +52,19 @@
     "head": "6e0164bddcbe8bee303759db78403cf3f23520ff",
     "run": 48962840282,
     "conclusion": "success"
+  },
+  "last_attempt": {
+    "sha": "ec6365ee73bf39a764e7fa0f31449c9cced2a952",
+    "run": 48964082125,
+    "status": "ksp_failed_missing_reviewKind_projection"
+  },
+  "host_benchmark": {
+    "rows": 100000,
+    "repetitions": 20,
+    "before_rows": 157755,
+    "home_rows": 17,
+    "before_p95_ms": 208.73,
+    "home_p95_ms": 99.83,
+    "scope": "host SQLite reads, no UI, no device"
   }
 }

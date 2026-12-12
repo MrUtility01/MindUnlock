@@ -42,7 +42,7 @@ data class ContentItemListEntry(
 
 @Dao
 interface ContentItemDao {
-    @Query("SELECT uid, chapterId, type, title, orderIndex, optionsJson, answer, explanation, sourceStatus, metadataJson FROM content_items WHERE uid = :uid LIMIT 1")
+    @Query("SELECT uid, chapterId, type, title, orderIndex, optionsJson, answer, explanation, sourceStatus, metadataJson, summary, reviewKind FROM content_items WHERE uid = :uid LIMIT 1")
     fun observeMetadata(uid: String): Flow<ContentItemEntity?>
 
     @Query("SELECT content FROM content_items WHERE uid = :uid LIMIT 1")
@@ -53,9 +53,6 @@ interface ContentItemDao {
 
     @Query("SELECT COUNT(*) FROM content_items")
     fun observeItemCount(): Flow<Int>
-
-    @Query("SELECT COUNT(*) FROM content_items WHERE lower(type) = 'flashcard'")
-    fun observeFlashcardCount(): Flow<Int>
 
     @Query("SELECT * FROM content_items WHERE uid IN (:uids) ORDER BY chapterId, orderIndex, title")
     fun observeByUids(uids: List<String>): Flow<List<ContentItemEntity>>
@@ -71,12 +68,6 @@ interface ContentItemDao {
 
     @Query("SELECT uid, chapterId, type, title, summary, orderIndex, sourceStatus FROM content_items WHERE chapterId = :chapterId AND (:sourceStatus = '' OR sourceStatus = :sourceStatus) AND (:type = '' OR lower(type) = :type) AND (:query = '' OR COALESCE(title, '') LIKE '%' || :query || '%' OR COALESCE(summary, '') LIKE '%' || :query || '%' OR COALESCE(content, '') LIKE '%' || :query || '%') ORDER BY orderIndex, title LIMIT :limit OFFSET :offset")
     suspend fun getChapterPage(chapterId: String, type: String, query: String, limit: Int, offset: Int, sourceStatus: String = ""): List<ContentItemListEntry>
-
-    @Query("SELECT * FROM content_items WHERE chapterId = :chapterId ORDER BY orderIndex, title")
-    fun observeForChapter(chapterId: String): Flow<List<ContentItemEntity>>
-
-    @Query("SELECT uid, chapterId, type, title, orderIndex, optionsJson, answer, explanation, sourceStatus, metadataJson FROM content_items WHERE chapterId = :chapterId ORDER BY orderIndex, title LIMIT :limit OFFSET :offset")
-    fun observeForChapterPage(chapterId: String, limit: Int, offset: Int): Flow<List<ContentItemEntity>>
 
     @Query("SELECT * FROM content_items WHERE chapterId = :chapterId ORDER BY orderIndex, title")
     suspend fun getForChapter(chapterId: String): List<ContentItemEntity>
