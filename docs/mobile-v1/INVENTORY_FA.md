@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 70 و در آزمون 31 است. 25 صفحهٔ متصل به ناوبری، 20 رابط DAO و 93 متد خواندن Room دیده شد. 28 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 72 و در آزمون 32 است. 25 صفحهٔ متصل به ناوبری، 21 رابط DAO و 96 متد خواندن Room دیده شد. 28 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -72,6 +72,9 @@
 | JournalEntryDao | getById | journal_entries | تکی یا تجمیع | suspend |
 | JournalEntryDao | observeAll | journal_entries | بدون حد SQL | Flow |
 | JournalEntryDao | searchMindMapSources | journal_entries | پارامتر | suspend |
+| LabPagesDao | answers | lab_question_responses | 5 | Flow |
+| LabPagesDao | counts | lab_step_progress | تکی یا تجمیع | Flow |
+| LabPagesDao | visibleChecks | lab_step_progress | 15 | Flow |
 | LabQuestionResponseDao | getAll | lab_question_responses | بدون حد SQL | suspend |
 | LabQuestionResponseDao | observeByItem | lab_question_responses | بدون حد SQL | Flow |
 | LabStepProgressDao | getAll | lab_step_progress | بدون حد SQL | suspend |
@@ -146,6 +149,7 @@
 | ContentItemDao | deleteForChapter, firstCollision, insertClassified, upsertAll |
 | DashboardDao | — |
 | JournalEntryDao | delete, deleteAll, insert, insertFromMindDump, update, upsertAll |
+| LabPagesDao | completeIfReady, reopen |
 | LabQuestionResponseDao | delete, deleteAll, upsert, upsertAll |
 | LabStepProgressDao | delete, deleteAll, upsert, upsertAll |
 | LaterTopicDao | delete, deleteAll, insert, update, updateStatus, upsertAll |
@@ -226,27 +230,26 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/remote/GitHubContentSyncRepository.kt | takeRemoteVersionOnIo | contentItemDao().getForChapter |
 | data/remote/GitHubContentSyncRepository.kt | githubBundleChapters | chapterDao().getAll |
 | data/remote/GitHubContentSyncRepository.kt | githubBundleFingerprint | contentItemDao().getForChapter |
-| ui/StudyScreens.kt | LabScenarioReaderPanel | labStepProgressDao().observeByItem |
-| ui/StudyScreens.kt | LabScenarioReaderPanel | labQuestionResponseDao().observeByItem |
 
 ## اندازهٔ فایل‌ها و وابستگی‌های مستقیم
 
 | فایل Kotlin برنامه | بایت | خط |
 |---|---:|---:|
-| ui/StudyScreens.kt | 152082 | 2404 |
+| ui/StudyScreens.kt | 152381 | 2413 |
 | GrowthPathScreen.kt | 53635 | 202 |
 | data/remote/GitHubContentSyncRepository.kt | 41788 | 755 |
-| data/local/UserDatabase.kt | 33246 | 542 |
-| MainActivity.kt | 32918 | 546 |
+| data/local/UserDatabase.kt | 33287 | 543 |
+| MainActivity.kt | 32931 | 546 |
 | MindMapScreen.kt | 32436 | 547 |
 | LearningEngineScreen.kt | 30710 | 484 |
 | data/repository/SyncRepository.kt | 23876 | 428 |
 | ui/DashboardScreen.kt | 23164 | 348 |
 | MindDumpScreen.kt | 22652 | 425 |
+| QuickReference.kt | 19696 | 72 |
 | LaterTopicsScreen.kt | 19330 | 349 |
 | LearningProfileScreen.kt | 18115 | 261 |
 | UserDataBackupCodec.kt | 17438 | 242 |
-| BackupRestoreScreen.kt | 15708 | 253 |
+| BackupRestoreScreen.kt | 15682 | 253 |
 | ui/GitHubBrowserScreen.kt | 15550 | 256 |
 | JournalScreen.kt | 15474 | 257 |
 | ui/GitHubAuthCard.kt | 14689 | 241 |
@@ -255,16 +258,16 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/GitHubContentSyncCard.kt | 11146 | 197 |
 | data/remote/GitHubPublicRepository.kt | 10964 | 216 |
 | LearningAnalytics.kt | 10234 | 232 |
+| QuickReferenceScreen.kt | 9943 | 140 |
 | data/local/MindDumpWorkflow.kt | 9085 | 173 |
 | CrashDiagnostics.kt | 8553 | 199 |
 | data/local/Entities.kt | 8485 | 240 |
-| QuickReference.kt | 8150 | 35 |
-| UserDataBackupManager.kt | 7872 | 156 |
+| UserDataBackupManager.kt | 8114 | 159 |
 | data/local/ContentSearch.kt | 7606 | 144 |
 | ui/ContentBrowser.kt | 7132 | 113 |
 | data/repository/ProgressRepository.kt | 7107 | 122 |
 | PersianDate.kt | 6627 | 161 |
-| StartupRecoveryActivity.kt | 6549 | 149 |
+| StartupRecoveryActivity.kt | 6536 | 149 |
 | data/local/PersonalPagesDao.kt | 6114 | 127 |
 | ui/RoadmapCatalogScreen.kt | 5658 | 86 |
 | data/local/LegacyDatabaseMigrator.kt | 5619 | 98 |
@@ -281,17 +284,18 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/repository/DashboardRepository.kt | 3684 | 71 |
 | data/repository/NoteFiles.kt | 3663 | 77 |
 | data/local/StudyReadDao.kt | 3637 | 77 |
-| QuickReferenceScreen.kt | 3505 | 55 |
 | data/remote/GitHubRepositorySettings.kt | 3465 | 68 |
 | ui/GitHubRepositorySettingsCard.kt | 3428 | 54 |
 | data/local/ReaderMedia.kt | 3382 | 67 |
 | StartupTemporaryCleanup.kt | 2991 | 75 |
 | ui/theme/Theme.kt | 2875 | 76 |
 | PlannerPolicy.kt | 2731 | 69 |
+| data/local/LabPagesDao.kt | 2697 | 64 |
 | LearningStagePolicy.kt | 2552 | 39 |
 | data/local/ContentMigration.kt | 2280 | 44 |
 | ReviewPolicy.kt | 1833 | 41 |
 | AppLock.kt | 1787 | 35 |
+| StorageUsage.kt | 1769 | 43 |
 | ui/StudyState.kt | 1761 | 39 |
 | StudyReminderReceiver.kt | 1696 | 37 |
 | DownloadAuditLog.kt | 1660 | 40 |

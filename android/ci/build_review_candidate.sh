@@ -11,6 +11,15 @@ if grep -qi 'sherpa-onnx' app/build.gradle.kts; then echo 'Audio runtime still p
 python3 -B ci/mobile_inventory.py
 python3 -B ci/fts_check.py
 python3 -B ci/study_benchmark.py --rows 5000 --repeat 2
+deps=$(mktemp)
+trap 'rm -f "$deps"' EXIT
+bash ./gradlew -q :app:dependencies --configuration debugRuntimeClasspath > "$deps"
+if grep -qE 'FAILED|sherpa-onnx|tensorflow-lite|onnxruntime' "$deps"; then
+  echo "Unexpected dependency or unresolved runtime graph" >&2
+  exit 1
+fi
+sha256sum "$deps" | cut -d' ' -f1 | sed 's/^/DEBUG_DEPENDENCY_TREE_SHA256 /'
+grep -Eo '[a-zA-Z0-9._-]+:[a-zA-Z0-9._-]+:[a-zA-Z0-9._+-]+( -> [a-zA-Z0-9._+-]+)?' "$deps" | sort -u | sed 's/^/RUNTIME_DEP /'
 bash ./gradlew testDebugUnitTest assembleDebug --stacktrace
 # Print counts and artifact identity in the read-only run. Fail on missing evidence.
 python3 - <<'PY'
@@ -29,6 +38,8 @@ with zipfile.ZipFile(apk) as z:
     assert "classes.dex" in z.namelist()
     assert "assets/mindunlock-roadmap.txt" in z.namelist()
     assert not any("sherpa" in n.lower() or n.endswith((".onnx", ".tflite")) for n in z.namelist())
+    for prefix in ("classes", "lib/", "assets/", "res/", "resources.arsc"):
+        print("APK_GROUP",prefix,sum(i.compress_size for i in z.infolist() if i.filename.startswith(prefix)))
     print("APK_NATIVE", [n for n in z.namelist() if n.startswith("lib/")])
 print("APK_BYTES", apk.stat().st_size, "APK_SHA256", hashlib.sha256(apk.read_bytes()).hexdigest())
 PY

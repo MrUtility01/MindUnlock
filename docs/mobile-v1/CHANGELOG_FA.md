@@ -57,3 +57,12 @@
 ## 2026-12-12 — A05 / 0.6.37 reference candidate
 - Input HEAD e38fc402b9349b7e9c2388c1935a98fccab1076a; preserved concurrent A02 improvements, including personal pages and NoteFiles. Native reference 18→48, 30 original diagnostic entries across Run, network, SMB, printer, Linux, SQL, RouterOS, Cisco, Wireshark. Source links partially reviewed; not run on real targets.
 - Reference: pre-normalized in-memory search index, 120ms debounce/Dispatchers.Default, lazy compact cards, details, daily local card, four-card manual comparison, category counts, direct bottom navigation, local favorites in preferences with explicit exclusion from existing JSON backup; delete-all clears key. No new dependency or DB schema change. JUnit assertions extended; CI pending, device/upgrade not tested. No merge or release.
+
+- [اجرای 48966500816](https://github.com/MrUtility01/MindUnlock/actions/runs/48966500816) برای `e38fc402b9349b7e9c2388c1935a98fccab1076a` با ۱۸۳ آزمون، بدون خطا، شکست یا صرف‌نظر تأیید شد. آزمون‌های قبلی یادداشت و نقشه و بررسی تصادم گذشتند. حجم Debug برابر ۱۹٬۹۴۸٬۳۶۹ بایت بود.
+
+## ۲۰۲۶-۱۲-۱۲ — A01 و A02، آزمایشگاه و فضای ذخیره‌سازی
+
+- ۱۰ مرحله و ۵ پاسخ هر صفحه از LabPagesDao خوانده می‌شوند. شمارنده‌ها مستقل از صفحه و با قرارداد اندیس منفی خودارزیابی هستند. تکمیل آزمایشگاه به تأیید منبع و بررسی دوبارهٔ همهٔ مراحل در تراکنش وابسته است. «خواندم» نمی‌تواند این شرط را دور بزند. بازکردن مجدد تمرین فیلدهای زمان مرور را پاک نمی‌کند.
+- بررسی پوشه‌های تنظیمات و پاک‌سازی حافظهٔ موقت به I/O قابل لغو و بدون دنبال کردن پیوند نمادین منتقل شد. متن‌های قدیمی مرتبط با مدل صوتی از رابط حذف شدند. هیچ فایل قدیمی کاربر در این تغییر حذف نمی‌شود.
+- بررسی گراف وابستگی‌های اجرایی Debug و سهم فشردهٔ گروه‌های فایل APK به CI افزوده شد. دو آزمون برای مرزهای صفحهٔ تمرین و پیوند نمادین حافظهٔ موقت اضافه شد.
+- [اجرای 48966755867](https://github.com/MrUtility01/MindUnlock/actions/runs/48966755867) برای `95f5629db824db0df79992dbdbce2479081454ed` با 184 آزمون و بدون شکست، خطا یا صرف‌نظر به پایان رسید. حجم Debug برابر 19964753 بایت بود. تغییر هم‌زمان در نسخهٔ ۰٫۶٫۳۷ با ۴۸ کارت و علاقه‌مندی‌های محلی، بدون بازنویسی تاریخچه حفظ شد. این نتیجه مربوط به پیش از تغییرات آزمایشگاه است.

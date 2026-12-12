@@ -128,9 +128,9 @@ def inventory():
     for name in ["ui/DashboardScreen.kt", "ui/ContentBrowser.kt", "LearningEngineScreen.kt", "ui/RoadmapCatalogScreen.kt",
                  "MindDumpScreen.kt", "JournalScreen.kt", "LaterTopicsScreen.kt", "MindMapScreen.kt"]:
         assert ".observeAll(" not in sources[name] and "collectAsState(" not in sources[name], name
-    for name in ("ReaderScreen","FlashcardsScreen","QuizScreen","ProgressScreen","BookmarksScreen","LabsScreen","PlannerScreen","NotesScreen"):
+    for name in ("ReaderScreen","FlashcardsScreen","QuizScreen","ProgressScreen","BookmarksScreen","LabsScreen","PlannerScreen","NotesScreen","LabScenarioReaderPanel"):
         fn = sources["ui/StudyScreens.kt"].split("fun "+name+"(",1)[1].split("\n@Composable",1)[0]
-        assert all(term not in fn for term in (".observeAll(", ".observeByTypes(", ".getAll(", "collectAsState(")),name
+        assert all(term not in fn for term in (".observeAll(", ".observeByTypes(", ".observeByItem(", ".getAll(", "collectAsState(")),name
     assert "LIMIT 31" in sources["data/local/ContentSearch.kt"]
     assert "PRAGMA query_only=ON" in sources["data/local/StudyReadDao.kt"]
     return "\n".join(lines)+"\n"

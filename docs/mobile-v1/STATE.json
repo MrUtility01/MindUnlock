@@ -18,7 +18,7 @@
   "stages": {
     "A00": "source_dao_routes_and_direct_dependencies_inventoried",
     "A01": "partial_baseline_lite_ci_passed",
-    "A02": "study_progress_and_catalog_ci_green_personal_paging_under_test",
+    "A02": "graph_and_personal_pages_ci_green_lab_and_storage_under_test",
     "A03": "open",
     "A04": "open",
     "A05": "partial_48_native_cards_daily_compact_compare_favorites",
@@ -35,7 +35,7 @@
     "G02": "partial",
     "G03": "open",
     "G04": "open",
-    "G05": "partial_pending_ci_import_and_srs",
+    "G05": "partial_pending_import_favorites_backup_and_srs",
     "G06": "open",
     "G07": "open",
     "G08": "open",
@@ -43,11 +43,11 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "A00/A02: verify CI for graph, personal pages and cross-batch collisions after correcting the multiline test. Address lab queries, backup and remaining sync reads. Preserve A05 offline reference and test on device. A05: verify 0.6.37 CI, implement validated Windows reference import, backup-compatible favorites and review. Preserve concurrent changes.",
+  "next_action": "A00/A02: verify CI for paged labs and storage. Bound backup and restore, inspect debug runtime dependency evidence, then remaining sync reads. Preserve concurrent 0.6.37 changes. A05: validated Windows reference import, backup-compatible favorites and review.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
-  "notes": "0.6.37 candidate: 48 native cards, local favorites (not included in JSON backup), compact reference, comparison. No schema change in this commit. CI pending, no device tests.",
+  "notes": "0.6.37 code 52. 48 native reference cards, local favorites outside v3 backup, compact reference, comparison. No device tests or release.",
   "source_audit": {
     "head": "6e0164bddcbe8bee303759db78403cf3f23520ff",
     "run": 48962840282,
@@ -58,30 +58,25 @@
     "scope": "host Python and SQLite, no device"
   },
   "last_verified_build": {
-    "sha": "5113cd10a06f53fb83ee866fd6fa89a857f59fd7",
-    "run": 48965537500,
-    "unit_passed": 177,
-    "apk_bytes": 19915601,
-    "apk_sha256": "30117f77deebf5cb9b093e1b772e84cf860474b6d7652df9eea7588848cd72b3",
-    "certificate_sha256": "ad29f3b65c51bd7aa96743f04fc10f7e15ae8661d1ba73c111d440f69957a1cb",
-    "artifact_id": 16613123492,
-    "artifact_expires": "2026-12-26T10:54:46Z",
+    "sha": "95f5629db824db0df79992dbdbce2479081454ed",
+    "run": 48966755867,
+    "unit_passed": 184,
+    "apk_bytes": 19964753,
+    "apk_sha256": "ca35f9f7ed06fde46b6377d3a7882cf8b390949ebd18e7f1264ce9b1fb3d011f",
+    "certificate_sha256": "488515ca1d1e137b12490e8499820467b1c947c4428a4a93ea11f6a497886c2c",
+    "artifact_id": 16612614705,
+    "artifact_expires": "2026-12-26T11:08:22Z",
     "conclusion": "success"
   },
   "last_green_source": {
-    "sha": "5113cd10a06f53fb83ee866fd6fa89a857f59fd7",
-    "run": 48965537500,
-    "unit_passed": 177,
-    "apk_bytes": 19915601,
-    "apk_sha256": "30117f77deebf5cb9b093e1b772e84cf860474b6d7652df9eea7588848cd72b3",
-    "certificate_sha256": "ad29f3b65c51bd7aa96743f04fc10f7e15ae8661d1ba73c111d440f69957a1cb",
-    "artifact_id": 16613123492,
-    "artifact_expires": "2026-12-26T10:54:46Z",
+    "sha": "95f5629db824db0df79992dbdbce2479081454ed",
+    "run": 48966755867,
+    "unit_passed": 184,
+    "apk_bytes": 19964753,
+    "apk_sha256": "ca35f9f7ed06fde46b6377d3a7882cf8b390949ebd18e7f1264ce9b1fb3d011f",
+    "certificate_sha256": "488515ca1d1e137b12490e8499820467b1c947c4428a4a93ea11f6a497886c2c",
+    "artifact_id": 16612614705,
+    "artifact_expires": "2026-12-26T11:08:22Z",
     "conclusion": "success"
-  },
-  "last_attempt": {
-    "sha": "9f2b8688cb6bcc5ca16291bd665759da05cd2328",
-    "run": 48966238893,
-    "status": "ksp_unit_test_compile_failed_multiline_string"
   }
 }

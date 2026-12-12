@@ -286,4 +286,29 @@ class StudyPagesTest {
         assertNull(content.firstCollision(keys,setOf("c","other")))
         assertNull(content.firstCollision(emptyList(),emptySet()))
     }
+
+    @Test fun labPagesKeepSignedIndicesAndCompletionRechecksPersistence() = runBlocking {
+        val lab = ContentItemEntity("lab-item","c","lab")
+        val dao = user.labPages()
+        user.labStepProgressDao().upsertAll((-75..120).map { LabStepProgressEntity(lab.uid,it,true) })
+        user.labQuestionResponseDao().upsertAll((0..60).map { LabQuestionResponseEntity(lab.uid,it,"پاسخ $it") })
+        assertEquals(LabCounts(100,50),dao.counts(lab.uid,100,50).first())
+        assertEquals((-10..-6).toList()+(10..19).toList(),dao.visibleChecks(lab.uid,10,5).first())
+        assertEquals((5..9).toList(),dao.answers(lab.uid,5).first().map { it.questionIndex })
+        assertFalse(user.completeLab(lab.copy(sourceStatus="draft"),100,now))
+        assertNull(user.progressDao().get(lab.uid))
+        user.progressDao().recordAnswer(lab.uid,lab.chapterId,4,"correct",now)
+        val due = user.progressDao().get(lab.uid)?.dueAt
+        user.setLabStep(lab,42,false)
+        assertFalse(user.completeLab(lab,100,now))
+        user.setLabStep(lab,42,true)
+        assertTrue(user.completeLab(lab,100,now))
+        assertTrue(user.progressDao().get(lab.uid)!!.completed)
+        user.setLabStep(lab,99,false)
+        val after = user.progressDao().get(lab.uid)!!
+        assertFalse(after.completed)
+        assertEquals(1,after.correct)
+        assertEquals(due,after.dueAt)
+        assertEquals(99,dao.counts(lab.uid,100,50).first().finished)
+    }
 }

@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.withContext
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 
 import android.app.Activity
 import android.app.AlarmManager
@@ -107,6 +108,8 @@ import com.mindunlock.app.data.local.LabQuestionResponseEntity
 import com.mindunlock.app.data.local.LearningSessionFeedbackEntity
 import com.mindunlock.app.data.local.NoteEntity
 import com.mindunlock.app.data.local.NotePreview
+import com.mindunlock.app.data.local.completeLab
+import com.mindunlock.app.data.local.setLabStep
 import com.mindunlock.app.data.repository.NoteFiles
 import androidx.room.withTransaction
 import com.mindunlock.app.data.local.MindDumpWorkflow
@@ -308,7 +311,7 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
             }) { Icon(Icons.Default.Bookmark, null); Text(if (marked) "حذف نشانک" else "نشانک") }
             OutlinedButton(onClick = { noteDialog = true }) { Text("یادداشت مرتبط") }
         }
-        Button(enabled = current.sourceStatus == "verified", onClick = {
+        if (!labDetails.hasStructuredDetails) Button(enabled = current.sourceStatus == "verified", onClick = {
             scope.launch {
                 userDb.progressDao().markRead(current.uid, current.chapterId, System.currentTimeMillis())
             }
@@ -333,33 +336,46 @@ private fun LabScenarioReaderPanel(
     preferences: android.content.SharedPreferences
 ) {
     val scope = rememberCoroutineScope()
-    val savedSteps by remember(userDb, item.uid) { userDb.labStepProgressDao().observeByItem(item.uid) }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val savedAnswers by remember(userDb, item.uid) { userDb.labQuestionResponseDao().observeByItem(item.uid) }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val answerValues = remember(savedAnswers) { savedAnswers.associate { it.questionIndex to it.answer } }
-    var answerDrafts by remember(item.uid) { mutableStateOf(emptyMap<Int, String>()) }
-    var answerSaveErrors by remember(item.uid) { mutableStateOf(emptySet<Int>()) }
+    var stepPage by rememberSaveable(item.uid) { mutableIntStateOf(0) }
+    var questionPage by rememberSaveable(item.uid) { mutableIntStateOf(0) }
+    val startStep = stepPage * 10
+    val startQuestion = questionPage * 5
+    val totals = studyState(userDb, item.uid, details.commands.size, details.questions.size) {
+        userDb.labPages().counts(item.uid, details.commands.size, details.questions.size)
+    }
+    val checks = studyState(userDb, item.uid, startStep, startQuestion) {
+        userDb.labPages().visibleChecks(item.uid, startStep, startQuestion)
+    }
+    val savedAnswers = if (details.questions.isEmpty()) emptyList() else studyState(userDb, item.uid, startQuestion) {
+        userDb.labPages().answers(item.uid, startQuestion)
+    }
+    val answerValues = remember(savedAnswers) { savedAnswers.orEmpty().associate { it.questionIndex to it.answer } }
+    var answerDrafts by remember(item.uid, questionPage) { mutableStateOf(emptyMap<Int, String>()) }
+    var answerSaveErrors by remember(item.uid, questionPage) { mutableStateOf(emptySet<Int>()) }
+    var writing by remember(item.uid) { mutableIntStateOf(0) }
+    val saveLock = remember(item.uid) { kotlinx.coroutines.sync.Mutex() }
     fun saveLabAnswer(index: Int, answer: String) {
+        writing++
         scope.launch {
             try {
-                userDb.labQuestionResponseDao().upsert(
-                    LabQuestionResponseEntity(item.uid, index, answer)
-                )
+                saveLock.withLock {
+                    if (answerDrafts[index] == answer) {
+                        userDb.labQuestionResponseDao().upsert(LabQuestionResponseEntity(item.uid, index, answer))
+                    }
+                }
                 answerSaveErrors = answerSaveErrors - index
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (_: Exception) {
-                answerSaveErrors = answerSaveErrors + index
-            }
+                if (answerDrafts[index] == answer) answerSaveErrors = answerSaveErrors + index
+            } finally { writing-- }
         }
     }
-    LaunchedEffect(savedAnswers) {
-        answerDrafts = answerValues + answerDrafts
-    }
-    val completedIndexes = remember(savedSteps) { savedSteps.filter { it.completed }.map { it.stepIndex }.toSet() }
+    val completedIndexes = checks.orEmpty().toSet()
     val saved by remember(userDb, item.uid, item.chapterId) {
         userDb.progressDao().observeItem(item.uid, item.chapterId)
     }.collectAsStateWithLifecycle(initialValue = null)
-    val finishedSteps = completedIndexes.count { it in details.commands.indices }
+    val finishedSteps = totals?.finished ?: 0
     val allStepsDone = details.commands.isEmpty() || finishedSteps == details.commands.size
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         HorizontalDivider()
@@ -375,23 +391,14 @@ private fun LabScenarioReaderPanel(
                 progress = { finishedSteps.toFloat() / details.commands.size.coerceAtLeast(1) },
                 modifier = Modifier.fillMaxWidth()
             )
-            details.commands.forEachIndexed { index, command ->
+            PageButtons(stepPage, startStep + 10 < details.commands.size) { stepPage = it }
+            details.commands.asSequence().drop(startStep).take(10).toList().forEachIndexed { local, command ->
+                val index = startStep + local
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = index in completedIndexes,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                if (checked) {
-                                    userDb.labStepProgressDao().upsert(LabStepProgressEntity(item.uid, index, true))
-                                } else {
-                                    userDb.labStepProgressDao().delete(item.uid, index)
-                                    val old = userDb.progressDao().get(item.uid)
-                                    if (old?.completed == true && old.lastResult == "lab_completed") {
-                                        userDb.progressDao().upsert(old.copy(completed = false, completedAt = null, lastResult = "lab_in_progress", updatedAt = System.currentTimeMillis()))
-                                    }
-                                }
-                            }
-                        }
+                        enabled = checks != null,
+                        onCheckedChange = { checked -> scope.launch { userDb.setLabStep(item, index, checked) } }
                     )
                     Text("${index + 1}. $command", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -406,20 +413,25 @@ private fun LabScenarioReaderPanel(
             details.troubleshooting.forEachIndexed { index, issue -> Text("${index + 1}. $issue", style = MaterialTheme.typography.bodyMedium) }
         }
         if (details.questions.isNotEmpty()) {
-            var revealedAnswers by remember(item.uid, details.questions) { mutableStateOf(emptySet<Int>()) }
-            val checkedQuestions = details.questions.indices.count { index -> -(index + 1) in completedIndexes }
+            var revealedAnswers by remember(item.uid, details.questions, questionPage) { mutableStateOf(emptySet<Int>()) }
+            val checkedQuestions = totals?.checked ?: 0
             Text("کنترل یادگیری · $checkedQuestions از ${details.questions.size} سؤال بررسی‌شده", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
             Text(
                 "ابتدا پاسخ را بدون راهنما بنویس یا در ذهن مرور کن؛ سپس پاسخ مرجع را ببین و در صورت بررسی، سؤال را علامت بزن. این خودارزیابی است و نمرهٔ خودکار محسوب نمی‌شود.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            details.questions.forEachIndexed { index, question ->
+            if (writing == 0 && answerSaveErrors.isEmpty()) {
+                PageButtons(questionPage, startQuestion + 5 < details.questions.size) { questionPage = it }
+            } else if (writing > 0) Text("در حال ذخیرهٔ پاسخ…")
+            details.questions.asSequence().drop(startQuestion).take(5).toList().forEachIndexed { local, question ->
+                val index = startQuestion + local
                 val checkpointIndex = -(index + 1)
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             checked = checkpointIndex in completedIndexes,
+                            enabled = checks != null,
                             onCheckedChange = { checked ->
                                 scope.launch {
                                     if (checked) {
@@ -435,6 +447,7 @@ private fun LabScenarioReaderPanel(
                         Text("${index + 1}. $question", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     }
                     OutlinedTextField(
+                        enabled = savedAnswers != null,
                         value = answerDrafts[index] ?: answerValues[index].orEmpty(),
                         onValueChange = { answer ->
                             answerDrafts = answerDrafts + (index to answer)
@@ -492,17 +505,10 @@ private fun LabScenarioReaderPanel(
             Button(
                 onClick = {
                     scope.launch {
-                        val timestamp = System.currentTimeMillis()
-                        val old = userDb.progressDao().get(item.uid) ?: ProgressEntity(item.uid, item.chapterId)
-                        userDb.progressDao().upsert(old.copy(
-                            completed = true,
-                            completedAt = timestamp,
-                            lastResult = "lab_completed",
-                            updatedAt = timestamp
-                        ))
+                        userDb.completeLab(item, details.commands.size, System.currentTimeMillis())
                     }
                 },
-                enabled = allStepsDone && saved?.completed != true,
+                enabled = item.sourceStatus == "verified" && totals != null && allStepsDone && saved?.completed != true,
                 modifier = Modifier.weight(1f)
             ) { Text(if (saved?.completed == true) "آزمایش ثبت شده" else "ثبت تکمیل آزمایش") }
         }
@@ -1763,17 +1769,31 @@ fun SettingsScreen(
     var deletingPersonalData by remember { mutableStateOf(false) }
     val settingsScope = rememberCoroutineScope()
 
-    fun folderSize(file: java.io.File): Long =
-        if (!file.exists()) 0L else if (file.isFile) file.length()
-        else file.listFiles()?.sumOf { folderSize(it) } ?: 0L
-
-    fun privateDataSize(): Long {
-        val databaseFolder = context.getDatabasePath("mindunlock.db").parentFile
-        return folderSize(context.filesDir) + folderSize(databaseFolder ?: context.filesDir)
+    var cacheBytes by remember { mutableStateOf(0L) }
+    var storageBytes by remember { mutableStateOf(0L) }
+    var storageBusy by remember { mutableStateOf(false) }
+    fun refreshStorage(clearCache: Boolean = false) {
+        if (storageBusy) return
+        storageBusy = true
+        settingsScope.launch {
+            try {
+                val (cache, data) = withContext(Dispatchers.IO) {
+                    if (clearCache) inspectStorage(context.cacheDir, clearCache = true)
+                    val databases = context.getDatabasePath("mindunlock.db").parentFile
+                    inspectStorage(context.cacheDir) to
+                        (inspectStorage(context.filesDir) + (databases?.let { inspectStorage(it) } ?: 0L))
+                }
+                cacheBytes = cache
+                storageBytes = data
+                if (clearCache) settingsMessage = "حافظهٔ موقت پاک شد."
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                settingsMessage = "بررسی یا پاک‌سازی فضای ذخیره‌سازی کامل نشد."
+            } finally { storageBusy = false }
+        }
     }
-
-    var cacheBytes by remember { mutableStateOf(folderSize(context.cacheDir)) }
-    var storageBytes by remember { mutableStateOf(privateDataSize()) }
+    LaunchedEffect(context) { refreshStorage() }
     val appVersion = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "نامشخص"
@@ -1934,26 +1954,16 @@ fun SettingsScreen(
                 Text(
                     "حافظه موقت: " + String.format(java.util.Locale.US, "%.1f", cacheBytes / (1024.0 * 1024.0)) + " مگابایت"
                 )
-                Text("پاک‌سازی حافظه موقت، یادداشت‌ها، پیشرفت، نشانک‌ها و مدل‌های صوتی نصب‌شده را حذف نمی‌کند.", style = MaterialTheme.typography.bodySmall)
+                Text("پاک‌سازی حافظهٔ موقت یادداشت‌ها، پیشرفت و نشانک‌ها را حفظ می‌کند.", style = MaterialTheme.typography.bodySmall)
+                if (storageBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
-                            cacheBytes = folderSize(context.cacheDir)
-                            storageBytes = privateDataSize()
-                            settingsMessage = "حافظه موقت پاک‌سازی شد؛ اطلاعات مطالعه حفظ شده‌اند."
-                        }.onFailure {
-                            settingsMessage = "پاک‌سازی ناموفق بود: " + (it.message ?: "خطای ناشناخته")
-                        }
-                    },
+                    onClick = { refreshStorage(clearCache = true) },
+                    enabled = !storageBusy,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("پاک‌سازی امن حافظه موقت") }
+                ) { Text("پاک‌سازی امن حافظهٔ موقت") }
                 TextButton(
-                    onClick = {
-                        cacheBytes = folderSize(context.cacheDir)
-                        storageBytes = privateDataSize()
-                        settingsMessage = "اطلاعات فضای ذخیره‌سازی به‌روزرسانی شد."
-                    },
+                    onClick = { refreshStorage() },
+                    enabled = !storageBusy,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("به‌روزرسانی اطلاعات حافظه") }
                 if (settingsMessage.isNotBlank()) {
@@ -1972,7 +1982,7 @@ fun SettingsScreen(
                 }
                 HorizontalDivider()
                 Text("حذف دائمی اطلاعات شخصی", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                Text("این عملیات فقط داده‌های کاربر و نسخه‌های اضطراری داخلی را حذف می‌کند؛ کتابخانه آموزشی، تنظیمات برنامه، رمز قفل و مدل‌های گفتار باقی می‌مانند. فایل‌های پشتیبان صادرشده در حافظه یا فضای ابری نیز باید جداگانه حذف شوند.", style = MaterialTheme.typography.bodySmall)
+                Text("این عملیات فقط داده‌های کاربر و نسخه‌های اضطراری داخلی را حذف می‌کند؛ کتابخانه آموزشی، تنظیمات برنامه و رمز قفل باقی می‌مانند. فایل‌های پشتیبان صادرشده در حافظه یا فضای ابری نیز باید جداگانه حذف شوند.", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(
                     onClick = { showDeletePersonalDataDialog = true },
                     enabled = !deletingPersonalData,
@@ -2006,7 +2016,7 @@ fun SettingsScreen(
                 Text("گزارش آخرین کرش", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("خطاهای برنامه به‌صورت محلی ذخیره می‌شوند؛ گزارش شامل زمان، نسخه اندروید، دستگاه و Stack trace است.", style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { crashReportPreview = CrashDiagnostics.readLastReport(diagnosticContext) }, modifier = Modifier.weight(1f)) { Text("بررسی گزارش ذخیره‌شده") }
+                    OutlinedButton(onClick = { settingsScope.launch { crashReportPreview = withContext(Dispatchers.IO) { CrashDiagnostics.readLastReport(diagnosticContext).takeLast(5000) } } }, modifier = Modifier.weight(1f)) { Text("بررسی گزارش ذخیره‌شده") }
                     OutlinedButton(onClick = { CrashDiagnostics.shareLastReport(diagnosticContext) }, modifier = Modifier.weight(1f)) { Text("ارسال / اشتراک گزارش") }
                 }
                 if (crashReportPreview.isNotBlank()) {
@@ -2073,8 +2083,7 @@ fun SettingsScreen(
                             try {
                                 UserDataBackupManager.deleteAllPersonalData(context, userDb)
                                 crashReportPreview = ""
-                                storageBytes = privateDataSize()
-                                cacheBytes = folderSize(context.cacheDir)
+                                refreshStorage()
                                 settingsMessage = "همه داده‌های شخصی محلی حذف شدند. کتابخانه آموزشی و تنظیمات برنامه حفظ شده‌اند."
                                 showDeletePersonalDataDialog = false
                             } catch (error: Exception) {

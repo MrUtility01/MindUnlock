@@ -162,7 +162,7 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("موارد خارج از پشتیبان", fontWeight = FontWeight.SemiBold)
                 Text("• کتابخانه محتوای آموزشی و فایل فصل‌ها؛ این محتوا از منبع همگام‌سازی دوباره دریافت می‌شود.")
-                Text("• مدل‌های گفتار آفلاین و فایل‌های کش.")
+                Text("• فایل‌های حافظهٔ موقت.")
                 Text("• تنظیمات برنامه، رمز قفل و اطلاعات اتصال.")
                 Text("این جداسازی مانع انتقال ناخواسته تنظیمات حساس یا فایل‌های حجیم می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
