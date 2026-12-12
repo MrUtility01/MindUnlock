@@ -365,6 +365,7 @@ interface LaterTopicDao {
 
 @Database(entities = [ProgressEntity::class, NoteEntity::class, BookmarkEntity::class, StudyTaskEntity::class, MindDumpEntity::class, JournalEntryEntity::class, LaterTopicEntity::class, LabStepProgressEntity::class, LearningSessionEntity::class, LabQuestionResponseEntity::class, LearningProfileEntity::class, LearningSessionFeedbackEntity::class, LearningStageProgressEntity::class, MindMapNodeEntity::class, MindMapEdgeEntity::class], version = 15, exportSchema = false)
 abstract class UserDatabase : RoomDatabase() {
+    abstract fun dashboardDao(): DashboardDao
     abstract fun progressDao(): ProgressDao
     abstract fun noteDao(): NoteDao
     abstract fun bookmarkDao(): BookmarkDao
@@ -448,7 +449,7 @@ abstract class UserDatabase : RoomDatabase() {
                 db.execSQL("UPDATE learning_sessions SET resumedAt = startedAt WHERE endedAt IS NULL")
             }
         }
-                val MIGRATION_12_13 = object : Migration(12, 13) {
+        val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS mind_map_nodes (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, nodeType TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_mind_map_nodes_updatedAt ON mind_map_nodes(updatedAt)")
@@ -479,7 +480,15 @@ abstract class UserDatabase : RoomDatabase() {
         }
         @Volatile private var instance: UserDatabase? = null
         fun getInstance(context: Context): UserDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext, UserDatabase::class.java, "mindunlock-user.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15).build().also { instance = it }
+            instance ?: open(context, "mindunlock-user.db").also { instance = it }
         }
+
+        internal fun open(context: Context, name: String): UserDatabase =
+            Room.databaseBuilder(context.applicationContext, UserDatabase::class.java, name)
+                .addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
+                    MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15
+                ).build()
     }
 }

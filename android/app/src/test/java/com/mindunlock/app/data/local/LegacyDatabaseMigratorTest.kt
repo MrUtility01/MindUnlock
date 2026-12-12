@@ -410,6 +410,20 @@ fun legacyPrimaryKeyCollisionReplacesExistingDestinationRow() {
     )
 }
 
+@Test
+fun staleSplitMarkerNeverOverwritesNewerPersonalData() = runBlocking {
+    user.noteDao().upsert(NoteEntity(id = 7, title = "personal", body = "keep"))
+    val path = context.getDatabasePath("mindunlock.db")
+    path.parentFile?.mkdirs()
+    SQLiteDatabase.openOrCreateDatabase(path, null).use { source ->
+        source.execSQL("CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+        source.execSQL("INSERT INTO notes VALUES(7,'legacy','old',1),(8,'legacy','other',2)")
+    }
+    LegacyDatabaseMigrator.migrate(context, content, user)
+    assertEquals("keep", user.noteDao().getById(7)?.body)
+    assertEquals("other", user.noteDao().getById(8)?.body)
+}
+
 private fun assertRowCount(db: SupportSQLiteDatabase, table: String, expected: Int) {
         db.query("SELECT COUNT(*) FROM `$table`").use { cursor ->
             assertTrue("COUNT query returned no row for $table", cursor.moveToFirst())

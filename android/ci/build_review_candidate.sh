@@ -9,3 +9,29 @@ fi
 if grep -qi 'sherpa-onnx' app/build.gradle.kts; then echo 'Audio runtime still present' >&2; exit 1; fi
 # Build tracked source only.
 bash ./gradlew testDebugUnitTest assembleDebug --stacktrace
+# Print counts and artifact identity in the read-only run. Fail on missing evidence.
+python3 - <<'PY'
+from pathlib import Path
+from xml.etree import ElementTree as ET
+import hashlib, zipfile
+suites = [ET.parse(p).getroot() for p in Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml")]
+totals = {name: sum(int(s.get(name, 0)) for s in suites) for name in ("tests", "failures", "errors", "skipped")}
+print("UNIT_TOTALS", totals)
+assert totals["tests"] and not (totals["failures"] + totals["errors"])
+for suite in suites:
+    print("SUITE", suite.get("name"), suite.get("tests"), suite.get("skipped"))
+apk, = Path("app/build/outputs/apk/debug").glob("*.apk")
+with zipfile.ZipFile(apk) as z:
+    assert z.testzip() is None
+    assert "classes.dex" in z.namelist()
+    assert "assets/mindunlock-roadmap.txt" in z.namelist()
+    assert not any("sherpa" in n.lower() or n.endswith((".onnx", ".tflite")) for n in z.namelist())
+    print("APK_NATIVE", [n for n in z.namelist() if n.startswith("lib/")])
+print("APK_BYTES", apk.stat().st_size, "APK_SHA256", hashlib.sha256(apk.read_bytes()).hexdigest())
+PY
+tools_dir=$(find "${ANDROID_HOME:?}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+apk=app/build/outputs/apk/debug/app-debug.apk
+"$tools_dir/apksigner" verify --print-certs "$apk"
+permissions=$("$tools_dir/aapt" dump permissions "$apk")
+echo "$permissions"
+if grep -q 'RECORD_AUDIO' <<< "$permissions"; then exit 1; fi

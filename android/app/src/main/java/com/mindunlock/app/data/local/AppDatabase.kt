@@ -8,8 +8,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.room.Transaction
+import com.mindunlock.app.ReviewPolicy
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -29,17 +29,6 @@ interface ChapterDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(chapter: ChapterEntity)
 }
-
-data class DashboardContentItem(
-    val uid: String,
-    val chapterId: String,
-    val type: String?,
-    val title: String?,
-    val orderIndex: Int,
-    val optionsJson: String?,
-    val sourceStatus: String,
-    val metadataJson: String?
-)
 
 data class ContentItemListEntry(
     val uid: String,
@@ -61,9 +50,6 @@ interface ContentItemDao {
     
     @Query("SELECT ci.* FROM content_items ci LEFT JOIN chapters c ON c.id = ci.chapterId ORDER BY COALESCE(c.orderIndex, 2147483647), ci.orderIndex, ci.title COLLATE NOCASE")
     fun observeAll(): Flow<List<ContentItemEntity>>
-
-    @Query("SELECT uid, chapterId, type, title, orderIndex, optionsJson, sourceStatus, metadataJson FROM content_items WHERE sourceStatus = 'verified' ORDER BY chapterId, orderIndex, title COLLATE NOCASE")
-    fun observeDashboardItems(): Flow<List<DashboardContentItem>>
 
     @Query("SELECT COUNT(*) FROM content_items")
     fun observeItemCount(): Flow<Int>
@@ -111,7 +97,17 @@ interface ContentItemDao {
     fun observeByTypes(types: List<String>): Flow<List<ContentItemEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(items: List<ContentItemEntity>)
+    suspend fun insertClassified(items: List<ContentItemEntity>)
+
+    @Transaction
+    suspend fun upsertAll(items: List<ContentItemEntity>) {
+        var offset = 0
+        while (offset < items.size) {
+            val end = minOf(items.size, offset + 50)
+            insertClassified(items.subList(offset, end).map { it.copy(reviewKind = ReviewPolicy.classify(it)) })
+            offset = end
+        }
+    }
 
     @Query("DELETE FROM content_items WHERE chapterId = :chapterId")
     suspend fun deleteForChapter(chapterId: String)
@@ -137,7 +133,7 @@ interface MediaCacheDao {
 
 @Database(
     entities = [ChapterEntity::class, ContentItemEntity::class, ServerConfigEntity::class, MediaCacheEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -147,35 +143,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mediaCacheDao(): MediaCacheDao
 
     companion object {
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE content_items ADD COLUMN summary TEXT")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_content_items_chapterId ON content_items(chapterId)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_content_items_type ON content_items(type)")
-                db.execSQL("ALTER TABLE content_items ADD COLUMN sourceStatus TEXT NOT NULL DEFAULT 'verified'")
-                db.execSQL("ALTER TABLE content_items ADD COLUMN rawJson TEXT")
-                db.execSQL("ALTER TABLE progress ADD COLUMN wrong INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE progress ADD COLUMN quality INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE progress ADD COLUMN intervalDays INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE progress ADD COLUMN dueAt INTEGER")
-                db.execSQL("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, itemUid TEXT, chapterId TEXT, title TEXT NOT NULL, body TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_notes_itemUid ON notes(itemUid)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_notes_chapterId ON notes(chapterId)")
-                db.execSQL("CREATE TABLE IF NOT EXISTS bookmarks (itemUid TEXT NOT NULL PRIMARY KEY, chapterId TEXT NOT NULL, createdAt INTEGER NOT NULL)")
-                db.execSQL("CREATE TABLE IF NOT EXISTS study_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL, taskType TEXT NOT NULL, dueAt INTEGER, remindAt INTEGER, completed INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_study_tasks_remindAt ON study_tasks(remindAt)")
-                db.execSQL("CREATE TABLE IF NOT EXISTS media_cache (relativePath TEXT NOT NULL PRIMARY KEY, localPath TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL, downloadedAt INTEGER NOT NULL)")
-            }
-        }
-
         @Volatile private var instance: AppDatabase? = null
 
         fun getInstance(context: Context): AppDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(
-                context.applicationContext,
-                AppDatabase::class.java,
-                "mindunlock-content.db"
-            ).build().also { instance = it }
+            instance ?: open(context, "mindunlock-content.db").also { instance = it }
+        }
+
+        internal fun open(context: Context, name: String): AppDatabase {
+            return Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
+                .addMigrations(ContentMigration).build()
         }
     }
 }

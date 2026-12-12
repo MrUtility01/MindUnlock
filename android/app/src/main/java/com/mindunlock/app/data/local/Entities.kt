@@ -17,7 +17,11 @@ data class ChapterEntity(
     val syncedAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "content_items", indices = [Index("chapterId"), Index("type")])
+@Entity(tableName = "content_items", indices = [
+    Index("chapterId"), Index("type"),
+    Index(value = ["sourceStatus", "chapterId", "orderIndex", "uid"]),
+    Index(value = ["reviewKind", "uid", "chapterId"])
+])
 data class ContentItemEntity(
     @PrimaryKey val uid: String,
     val chapterId: String,
@@ -31,7 +35,8 @@ data class ContentItemEntity(
     val explanation: String? = null,
     val metadataJson: String? = null,
     val sourceStatus: String = "verified",
-    val rawJson: String? = null
+    val rawJson: String? = null,
+    @androidx.room.ColumnInfo(defaultValue = "0") val reviewKind: Int = 0
 )
 
 @Entity(tableName = "progress")

@@ -37,6 +37,7 @@ object LegacyDatabaseMigrator {
                     copyTable(source, contentTarget, "chapters")
                     onProgress("انتقال محتوای آموزشی...")
                     copyTable(source, contentTarget, "content_items")
+                    ContentMigration.rebuildReviewKinds(contentTarget)
                     onProgress("انتقال تنظیمات سرور...")
                     copyTable(source, contentTarget, "server_config")
                     onProgress("انتقال حافظه رسانه...")
@@ -77,7 +78,20 @@ object LegacyDatabaseMigrator {
                         else -> values.put(name, cursor.getString(index))
                     }
                 }
-                target.insert(table, SQLiteDatabase.CONFLICT_REPLACE, values)
+                // Never overwrite an existing personal row on retry or on a stale split marker.
+                val personalKey = when (table) {
+                    "notes", "study_tasks" -> "id"
+                    "progress", "bookmarks" -> "itemUid"
+                    else -> null
+                }
+                if (personalKey != null) {
+                    val key = requireNotNull(values.getAsString(personalKey))
+                    val alreadyPresent = target.query("SELECT 1 FROM $table WHERE $personalKey=? LIMIT 1", arrayOf(key))
+                        .use { it.moveToFirst() }
+                    if (alreadyPresent) continue
+                }
+                if (table == "content_items") values.remove("reviewKind")
+                target.insert(table, if (personalKey == null) SQLiteDatabase.CONFLICT_REPLACE else SQLiteDatabase.CONFLICT_ABORT, values)
             }
         }
     }

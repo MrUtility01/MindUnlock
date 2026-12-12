@@ -6,7 +6,6 @@ import com.mindunlock.app.data.local.ProgressEntity
 import com.mindunlock.app.data.local.StudyTaskEntity
 import com.mindunlock.app.data.local.LearningSessionEntity
 import com.mindunlock.app.data.local.LearningSessionFeedbackEntity
-import com.google.gson.JsonParser
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -71,8 +70,6 @@ data class LearningAnalyticsSnapshot(
 )
 
 object LearningAnalytics {
-    private val reviewTypes = setOf("flashcard", "question", "quiz", "exercise", "practice", "exam")
-
     fun build(
         chapters: List<ChapterEntity>,
         items: List<ContentItemEntity>,
@@ -84,10 +81,10 @@ object LearningAnalytics {
         sessionFeedback: List<LearningSessionFeedbackEntity> = emptyList()
     ): LearningAnalyticsSnapshot {
         val verified = items.filter { it.sourceStatus == "verified" }
-        val validIds = verified.mapTo(HashSet()) { it.uid }
+        val validIds = verified.associate { it.uid to it.chapterId }
         // Guard analytics against malformed or legacy rows without changing persisted learning data.
         val records = progress.asSequence()
-            .filter { it.itemUid in validIds }
+            .filter { validIds[it.itemUid] == it.chapterId }
             .map { record ->
                 val attempts = record.attempts.coerceAtLeast(0)
                 val correct = record.correct.coerceIn(0, attempts)
@@ -108,10 +105,10 @@ object LearningAnalytics {
         val accuracy = if (totalAttempts == 0) 0 else (totalCorrect * 100f / totalAttempts).roundToInt()
         val weak = records.count { it.attempts > 0 && (it.wrong > it.correct || it.quality in 1..2) }
         val due = verified.count { item ->
-            if (!isReviewCandidate(item)) false
+            if (ReviewPolicy.classify(item) == ReviewPolicy.NONE) false
             else {
                 val record = byItem[item.uid]
-                record == null || (record.dueAt != null && record.dueAt <= now)
+                record?.dueAt?.let { it <= now } ?: true
             }
         }
         val chapterTitlesById = chapters.associate { it.id to it.title }
@@ -221,20 +218,6 @@ object LearningAnalytics {
             chapters = chapterStats,
             recentActivity = recent
         )
-    }
-
-    private fun isReviewCandidate(item: ContentItemEntity): Boolean {
-        val type = item.type?.lowercase() ?: return false
-        if (type == "flashcard") return true
-        if (type !in reviewTypes) return false
-        val metadata = runCatching { JsonParser.parseString(item.metadataJson ?: "{}").asJsonObject }.getOrNull()
-        val optionsElement = item.optionsJson?.let { runCatching { JsonParser.parseString(it) }.getOrNull() }
-            ?: metadata?.get("options")
-        val options = runCatching {
-            optionsElement?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asString }.orEmpty()
-        }.getOrDefault(emptyList())
-        val correctIndex = metadata?.get("correct_index")?.let { runCatching { it.asInt }.getOrNull() }
-        return options.isNotEmpty() && correctIndex != null && correctIndex in options.indices
     }
 
     private fun persianWeekday(day: Int): String = when (day) {

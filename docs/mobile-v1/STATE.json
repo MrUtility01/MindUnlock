@@ -16,9 +16,9 @@
     "catalog_csv_sha256": "c935ac41a53ab5f6cfdcec30a63017e6043a581fd46b497662c2bdba9508d643"
   },
   "stages": {
-    "A00": "initial_audit",
+    "A00": "inventory_and_measurement_in_progress",
     "A01": "partial_baseline_lite_ci_passed",
-    "A02": "open",
+    "A02": "dashboard_and_content_migration_under_test",
     "A03": "open",
     "A04": "open",
     "A05": "open",
@@ -43,9 +43,14 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "A00/A02: complete bounded DAO and screen inventory; verify migrations and benchmark baseline; implement aggregate/bounded dashboard with actual tests, then reader/media and FTS. Preserve personal DB and catalog. Record evidence and current CI status.",
+  "next_action": "A00/A02: verify dashboard, production Room migrations and CI on this HEAD, finish the DAO/screen inventory and 100k measurements, then bound reader/media, review and indexed search. Preserve user v15 and catalog.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
-  "notes": "Handoff documentation and branch-only workflow isolation. New branch build result must be checked against its own HEAD; baseline CI is not evidence for later commits."
+  "notes": "Debug only. Local Gradle distribution blocked. Verify new CI against its exact head before marking tests passed.",
+  "source_audit": {
+    "head": "6e0164bddcbe8bee303759db78403cf3f23520ff",
+    "run": 48962840282,
+    "conclusion": "success"
+  }
 }
