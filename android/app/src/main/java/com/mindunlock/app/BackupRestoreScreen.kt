@@ -128,18 +128,7 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
                     val decoded = try {
                         withContext(Dispatchers.IO) {
                             val json = context.contentResolver.openInputStream(uri)?.use { input ->
-                                val output = java.io.ByteArrayOutputStream()
-                                val buffer = ByteArray(16384)
-                                while (true) {
-                                    ensureActive()
-                                    val count = input.read(buffer)
-                                    if (count < 0) break
-                                    require(count > 0 && output.size() + count <= BackupSnapshot.MAX_BYTES) {
-                                        "حداکثر حجم فایل پشتیبان ۲۵ مگابایت است."
-                                    }
-                                    output.write(buffer, 0, count)
-                                }
-                                Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(output.toByteArray())).toString()
+                                BackupSnapshot.readUtf8(input)
                             } ?: error("فایل قابل خواندن نیست.")
                             val plain = UserDataBackupCodec.decryptIfEncrypted(json, password)
                             ensureActive()

@@ -27,13 +27,17 @@ bash ./gradlew testDebugUnitTest assembleDebug --stacktrace
 python3 - <<'PY'
 from pathlib import Path
 from xml.etree import ElementTree as ET
-import hashlib, zipfile
+import hashlib, re, zipfile
 suites = [ET.parse(p).getroot() for p in Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml")]
 totals = {name: sum(int(s.get(name, 0)) for s in suites) for name in ("tests", "failures", "errors", "skipped")}
 print("UNIT_TOTALS", totals)
 assert totals["tests"] and not (totals["failures"] + totals["errors"])
 for suite in suites:
     print("SUITE", suite.get("name"), suite.get("tests"), suite.get("skipped"))
+    if suite.get("name") == "com.mindunlock.app.LargeBackupTest":
+        for line in suite.findtext("system-out", "").splitlines():
+            if re.fullmatch(r"BACKUP_STRESS sdk=[0-9]+ rows=[0-9]+ bytes=[0-9]+ max_chunk=[0-9]+", line):
+                print(line)
 apk, = Path("app/build/outputs/apk/debug").glob("*.apk")
 with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None

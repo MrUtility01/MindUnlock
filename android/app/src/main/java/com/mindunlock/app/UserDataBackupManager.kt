@@ -8,6 +8,12 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
+import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.DigestOutputStream
+import java.security.MessageDigest
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 
@@ -71,20 +77,13 @@ object UserDataBackupManager {
         val version = appVersion(context)
         val retained = userDb.withTransaction {
             // No writer may slip between snapshot and replacement. Any failure aborts all writes.
-            val safetyJson = BackupSnapshot.encode(userDb.backupPages(), System.currentTimeMillis(), version)
-            val safetyFile = writeSafetyBackupAtomically(safetyDirectory, safetyJson)
-            val expected = java.security.MessageDigest.getInstance("SHA-256").digest(safetyJson.toByteArray(Charsets.UTF_8))
-            val actual = java.security.MessageDigest.getInstance("SHA-256")
-            safetyFile.inputStream().use { input ->
-                val buffer = ByteArray(16384)
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    actual.update(buffer, 0, n)
+            val snapshotTime = System.currentTimeMillis()
+            val safetyFile = persistSafetyCopy(safetyDirectory, snapshotTime) { output ->
+                BackupSnapshot.write(userDb.backupPages(), snapshotTime, version) { _, bytes ->
+                    output.write(bytes)
                 }
             }
-            check(expected.contentEquals(actual.digest())) { "نسخهٔ ایمنی روی دیسک تأیید نشد." }
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            currentCoroutineContext().ensureActive()
 
             userDb.progressDao().deleteAll()
             userDb.noteDao().deleteAll()
@@ -142,7 +141,15 @@ internal fun writeSafetyBackupAtomically(
     safetyDirectory: File,
     safetyJson: String,
     timestamp: Long = System.currentTimeMillis()
+): File = persistSafetyCopy(safetyDirectory, timestamp) { it.write(safetyJson.toByteArray(Charsets.UTF_8)) }
+
+internal inline fun persistSafetyCopy(
+    safetyDirectory: File, timestamp: Long, write: (OutputStream) -> Unit
 ): File {
+    if (Files.isSymbolicLink(safetyDirectory.toPath()) ||
+        safetyDirectory.canonicalFile.parentFile != safetyDirectory.absoluteFile.parentFile?.canonicalFile) {
+        throw IOException("مسیر پشتیبان ایمنی معتبر نیست.")
+    }
     if (!safetyDirectory.exists() && !safetyDirectory.mkdirs()) {
         throw IOException("ایجاد پوشه پشتیبان ایمنی پیش از بازیابی ناموفق بود.")
     }
@@ -152,17 +159,30 @@ internal fun writeSafetyBackupAtomically(
 
     val temporaryFile = File.createTempFile("restore-safety-", ".tmp", safetyDirectory)
     try {
-        FileOutputStream(temporaryFile).use { output ->
-            output.write(safetyJson.toByteArray(Charsets.UTF_8))
-            output.fd.sync()
+        val expected = MessageDigest.getInstance("SHA-256")
+        FileOutputStream(temporaryFile).use { file ->
+            val output = DigestOutputStream(file, expected).buffered(16 * 1024)
+            write(output)
+            output.flush()
+            file.fd.sync()
+        }
+        val actual = MessageDigest.getInstance("SHA-256")
+        temporaryFile.inputStream().use { input ->
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                actual.update(buffer, 0, count)
+            }
+        }
+        check(temporaryFile.length() > 0 && MessageDigest.isEqual(expected.digest(), actual.digest())) {
+            "نسخهٔ ایمنی روی دیسک تأیید نشد."
         }
         val safetyFile = File(
             safetyDirectory,
             "before-restore-$timestamp-${UUID.randomUUID()}.json"
         )
-        if (!temporaryFile.renameTo(safetyFile)) {
-            throw IOException("ذخیره اتمیک پشتیبان ایمنی ناموفق بود؛ بازیابی انجام نشد.")
-        }
+        Files.move(temporaryFile.toPath(), safetyFile.toPath(), StandardCopyOption.ATOMIC_MOVE)
         return safetyFile
     } finally {
         if (temporaryFile.exists()) temporaryFile.delete()

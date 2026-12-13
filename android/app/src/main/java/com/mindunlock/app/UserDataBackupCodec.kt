@@ -203,10 +203,10 @@ object UserDataBackupCodec {
         checkStructure(json)
         val root = runCatching { JsonParser.parseString(json).asJsonObject }
             .getOrElse { throw IllegalArgumentException("ساختار JSON فایل پشتیبان معتبر نیست.") }
-        val schema = root.get("schemaVersion")?.takeIf { it.isJsonPrimitive }?.asInt
+        val schema = root.get("schemaVersion")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asString?.toIntOrNull()
             ?: throw IllegalArgumentException("نسخه ساختار پشتیبان مشخص نیست.")
         require(schema in 1..CURRENT_SCHEMA_VERSION) { "نسخه پشتیبان پشتیبانی نمی‌شود: $schema" }
-        val exportedAt = root.get("exportedAt")?.takeIf { it.isJsonPrimitive }?.asLong
+        val exportedAt = root.get("exportedAt")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asString?.toLongOrNull()
             ?: throw IllegalArgumentException("تاریخ ساخت پشتیبان وجود ندارد.")
         require(exportedAt > 0) { "تاریخ ساخت پشتیبان نامعتبر است." }
         val appVersion = root.get("appVersion")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()

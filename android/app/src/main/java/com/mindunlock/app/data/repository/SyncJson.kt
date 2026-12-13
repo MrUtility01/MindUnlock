@@ -8,7 +8,7 @@ import com.google.gson.JsonPrimitive
 import com.google.gson.Strictness
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
-import java.io.FilterInputStream
+import com.mindunlock.app.BoundedInput
 import java.io.InputStream
 import java.io.InputStreamReader
 import kotlinx.coroutines.currentCoroutineContext
@@ -25,21 +25,8 @@ internal object SyncJson {
     ): JsonObject {
         require(limit in 1..MAX_MANIFEST_BYTES)
         val context = currentCoroutineContext()
-        val bounded = object : FilterInputStream(input) {
-            var consumed = 0L
-            var ceiling = minOf(limit, MAX_BYTES)
-            override fun read(buffer: ByteArray, off: Int, len: Int): Int {
-                context.ensureActive()
-                val n = super.read(buffer, off, minOf(len.toLong(), ceiling + 1 - consumed).toInt())
-                if (n > 0) consumed += n
-                require(consumed <= ceiling) { "حجم پاسخ ویندوز بیش از حد مجاز است." }
-                return n
-            }
-            override fun read(): Int {
-                val one = ByteArray(1)
-                return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 255
-            }
-        }
+        val bounded = BoundedInput(input, context, limit, "حجم پاسخ ویندوز بیش از حد مجاز است.")
+        bounded.ceiling = minOf(limit, MAX_BYTES)
         // The decoder reports malformed UTF-8 rather than inserting replacement characters.
         return JsonReader(InputStreamReader(bounded, Charsets.UTF_8.newDecoder())).use { reader ->
             reader.setStrictness(Strictness.STRICT)
