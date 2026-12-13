@@ -8,7 +8,8 @@ if grep -R -nE '\b(OfflineTts|PersianSpeech|SpeechPlaybackQueue|TTS_SERVICE|Offl
 fi
 if grep -qi 'sherpa-onnx' app/build.gradle.kts; then echo 'Audio runtime still present' >&2; exit 1; fi
 # Build tracked source only.
-python3 -B ci/mobile_inventory.py
+python3 -B ci/mobile_inventory.py --check
+python3 -B ci/windows_v2_check.py
 python3 -B ci/fts_check.py
 python3 -B ci/study_benchmark.py --rows 5000 --repeat 2
 deps=$(mktemp)

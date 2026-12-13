@@ -41,6 +41,13 @@ interface ChapterDao {
     """)
     suspend fun firstBundleTitle(prefix: String): String?
 
+    @Query("""
+        SELECT EXISTS(SELECT 1 FROM chapters c WHERE c.id=:id AND c.contentHash=:hash AND c.itemCount=:count
+            AND (SELECT COUNT(*) FROM content_items i WHERE i.chapterId=c.id AND i.sourceStatus='verified')=:count
+            AND NOT EXISTS(SELECT 1 FROM content_items i WHERE i.chapterId=c.id AND i.sourceStatus<>'verified'))
+    """)
+    suspend fun isCurrent(id: String, hash: String, count: Int): Boolean
+
     @Query("SELECT * FROM chapters WHERE id = :id LIMIT 1")
     suspend fun get(id: String): ChapterEntity?
 

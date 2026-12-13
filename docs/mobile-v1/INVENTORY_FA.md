@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 77 و در آزمون 34 است. 25 صفحهٔ متصل به ناوبری، 22 رابط DAO و 112 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 80 و در آزمون 36 است. 25 صفحهٔ متصل به ناوبری، 22 رابط DAO و 113 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -66,6 +66,7 @@
 | ChapterDao | bundlePage | chapters | 20 | suspend |
 | ChapterDao | firstBundleTitle | chapters | تکی یا تجمیع | suspend |
 | ChapterDao | get | chapters | تکی یا تجمیع | suspend |
+| ChapterDao | isCurrent | chapters | تکی یا تجمیع | suspend |
 | ChapterDao | observeAvailableRoadmapIds | chapters | 50 | Flow |
 | ChapterDao | observeHeader | chapters | تکی یا تجمیع | Flow |
 | ChapterDao | observeRoadmapCount | chapters | تکی یا تجمیع | Flow |
@@ -238,12 +239,12 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | LearningEngineScreen.kt | 30710 | 484 |
 | ui/DashboardScreen.kt | 23107 | 347 |
 | MindDumpScreen.kt | 22652 | 425 |
-| data/repository/SyncRepository.kt | 22374 | 405 |
 | QuickReference.kt | 19696 | 72 |
 | UserDataBackupCodec.kt | 19559 | 285 |
 | LaterTopicsScreen.kt | 19330 | 349 |
 | LearningProfileScreen.kt | 18115 | 261 |
 | BackupRestoreScreen.kt | 17192 | 279 |
+| data/repository/SyncRepository.kt | 16932 | 354 |
 | ui/GitHubBrowserScreen.kt | 15550 | 256 |
 | JournalScreen.kt | 15474 | 257 |
 | ui/GitHubAuthCard.kt | 14689 | 241 |
@@ -262,20 +263,22 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/repository/ProgressRepository.kt | 7107 | 122 |
 | PersianDate.kt | 6627 | 161 |
 | StartupRecoveryActivity.kt | 6536 | 149 |
+| data/local/AppDatabase.kt | 6509 | 165 |
 | data/local/PersonalPagesDao.kt | 6114 | 127 |
-| data/local/AppDatabase.kt | 6074 | 158 |
 | ui/RoadmapCatalogScreen.kt | 5658 | 86 |
 | data/local/LegacyDatabaseMigrator.kt | 5619 | 98 |
+| data/repository/WindowsSyncV2.kt | 5163 | 84 |
+| data/repository/SyncJson.kt | 4989 | 101 |
 | UserDataMarkdownExporter.kt | 4985 | 50 |
 | LearningPathPolicy.kt | 4848 | 132 |
 | data/repository/LearningRepository.kt | 4787 | 82 |
 | data/repository/StudyPagesRepository.kt | 4723 | 75 |
 | data/local/DashboardDao.kt | 4614 | 95 |
-| data/repository/SyncImages.kt | 4363 | 81 |
+| data/repository/SyncImages.kt | 4332 | 81 |
+| RoadmapCatalog.kt | 4184 | 68 |
 | data/repository/StudyQueueRepository.kt | 4025 | 85 |
 | ui/ReaderGallery.kt | 3812 | 78 |
 | LabScenarioMetadata.kt | 3784 | 77 |
-| RoadmapCatalog.kt | 3686 | 56 |
 | data/repository/DashboardRepository.kt | 3684 | 71 |
 | data/repository/NoteFiles.kt | 3663 | 77 |
 | data/local/StudyReadDao.kt | 3637 | 77 |
@@ -302,6 +305,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/model/SyncModels.kt | 1498 | 53 |
 | data/remote/SyncApi.kt | 1317 | 41 |
 | ReviewScheduler.kt | 1199 | 36 |
+| data/repository/SyncCall.kt | 1182 | 37 |
 | LearningPersonalTopicPolicy.kt | 906 | 25 |
 | data/local/MindDumpTaskMapper.kt | 716 | 21 |
 | MindUnlockApp.kt | 548 | 19 |

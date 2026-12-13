@@ -27,11 +27,11 @@ internal object SyncImages {
         for (element in files) {
             if (!element.isJsonObject) continue
             val obj = element.asJsonObject
-            val path = obj.get("path")?.asString ?: continue
+            val path = obj.optionalText("path") ?: continue
             if (path !in paths) continue
             require(ReaderMedia.relativePath(path) == path && path !in mapped) { "مسیر تصویر نامعتبر یا تکراری است." }
-            val hash = obj.get("sha256")?.asString.orEmpty().lowercase()
-            val size = obj.get("size")?.asString?.toLongOrNull() ?: 0L
+            val hash = obj.requiredText("sha256").lowercase()
+            val size = obj.integer("size").toLong()
             require(hashFormat.matches(hash) && size in 1..MAX_FILE) { "هش یا اندازهٔ تصویر نامعتبر است." }
             total += size
             require(total <= MAX_TOTAL) { "حجم تصاویر فصل از حد مجاز بیشتر است." }

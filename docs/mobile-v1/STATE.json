@@ -24,7 +24,7 @@
     "A05": "partial_48_native_cards_daily_compact_compare_favorites",
     "A06": "partial_validated_queue_and_transactional_answers",
     "A07": "partial_bounded_lab_steps_and_checkpoints",
-    "A08": "partial_selective_sync_and_chapter_image_transactions",
+    "A08": "partial_windows_v2_contract_pending_ci_and_durable_resume",
     "A09": "partial_personal_backup_roundtrip_tls_default",
     "A10": "open",
     "A11": "open"
@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "A02/A08: verify HEAD and any docs-only run against last_verified_build. Start with a synthetic Windows v2 contract suite covering format/ok, catalog identity, chapter digest limitations, auth and expiry, selected media and cancellation mid-read. Add crash/restart recovery for unreferenced staged objects and interrupted sync, without removing old media or user data. Profile main thread, large backup/restore and 100k real media on Android 8 and low-RAM hardware when available. Keep 48 native cards and A05 Windows import, backup-compatible favorites and review open. No release without upgrade and signing evidence.",
+  "next_action": "A08.1: verify CI for strict Windows v2 contract and cancellation. Then A08.2: recover pending selections and staged objects safely across process interruption. Keep device, backup, A05 and signing work open.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,

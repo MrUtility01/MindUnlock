@@ -4,6 +4,10 @@ import android.content.Context
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import java.security.MessageDigest
+import com.mindunlock.app.data.repository.array
+import com.mindunlock.app.data.repository.integer
+import com.mindunlock.app.data.repository.optionalText
+import com.mindunlock.app.data.repository.requiredText
 
 internal data class RoadmapNode(val id: String, val parentId: String?, val title: String, val depth: Int, val line: Int) {
     val chapterId get() = "roadmap-" + id
@@ -41,16 +45,24 @@ internal object RoadmapCatalog {
         linkedMapOf<String, Any?>("depth" to it.depth, "id" to it.id, "line" to it.line, "parent_id" to it.parentId, "title" to it.title)
     }))
     fun load(context: Context): List<RoadmapNode> = context.assets.open("mindunlock-roadmap.txt").bufferedReader(Charsets.UTF_8).use { parse(it.readText()) }
-    fun requireMatches(local: List<RoadmapNode>, remote: JsonObject) {
-        require(remote.get("format")?.asString == "mindunlock-roadmap-catalog-v1" && remote.get("topic_id")?.asString == TOPIC &&
-            remote.get("catalog_sha256")?.asString == HASH) { "نسخه فهرست ویندوز و اندروید یکسان نیست." }
-        val nodes = remote.getAsJsonArray("nodes") ?: error("فهرست سرور ناقص است.")
-        require(nodes.size() == local.size) { "تعداد عناوین سرور نامعتبر است." }
-        local.forEachIndexed { i, node ->
-            val obj = nodes[i].asJsonObject
-            val parent = obj.get("parent_id")?.takeUnless { it.isJsonNull }?.asString
-            require(obj.get("id").asString == node.id && parent == node.parentId && obj.get("title").asString == node.title &&
-                obj.get("depth").asInt == node.depth && obj.get("line").asInt == node.line && obj.get("chapter_id").asString == node.chapterId) { "عدم تطابق شناسه یا ترتیب فهرست در عنوان " + (i+1) }
+    fun requireMatches(local: List<RoadmapNode>, remote: JsonObject): Map<String, Int> {
+        require(remote.requiredText("format") == "mindunlock-roadmap-catalog-v1" &&
+            remote.requiredText("topic_id") == TOPIC && remote.requiredText("catalog_sha256") == HASH) {
+            "نسخهٔ فهرست ویندوز و اندروید یکسان نیست."
         }
+        val nodes = remote.array("nodes")
+        require(local.size == COUNT && nodes.size() == COUNT) { "تعداد عناوین سرور نامعتبر است." }
+        val available = linkedMapOf<String, Int>()
+        local.forEachIndexed { i, node ->
+            require(nodes[i].isJsonObject) { "ردیف فهرست ویندوز معتبر نیست." }
+            val obj = nodes[i].asJsonObject
+            val count = obj.integer("item_count")
+            require(count >= 0 && obj.has("parent_id") && obj.optionalText("parent_id") == node.parentId &&
+                obj.requiredText("id") == node.id && obj.requiredText("title") == node.title &&
+                obj.integer("depth") == node.depth && obj.integer("line") == node.line &&
+                obj.requiredText("chapter_id") == node.chapterId) { "عدم تطابق شناسه یا ترتیب فهرست در عنوان " + (i+1) }
+            if (count > 0) available[node.chapterId] = count
+        }
+        return available
     }
 }
