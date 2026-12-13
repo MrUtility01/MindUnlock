@@ -24,7 +24,7 @@
     "A05": "partial_48_native_cards_daily_compact_compare_favorites",
     "A06": "partial_validated_queue_and_transactional_answers",
     "A07": "partial_bounded_lab_steps_and_checkpoints",
-    "A08": "partial_contract_verified_and_recovery_pending_ci",
+    "A08": "partial_resume_verified_on_robolectric_26_35_streaming_pending_ci",
     "A09": "partial_personal_backup_roundtrip_tls_default",
     "A10": "open",
     "A11": "open"
@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "A08.2: inspect CI of Room 2->3 queue, failure recovery and simulated restart on SDK 26/35. Validate larger transfers, stale revisions and resource bounds. Keep physical devices, Windows live test, backups, A05 and signing open.",
+  "next_action": "A02/A08: verify streamed 100k media manifest and stale cache rejection in CI. Stress large personal backup/restore and bound safety-copy memory. Keep Android devices, live Windows v2, internationalization and A05 open.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -63,25 +63,25 @@
     ]
   },
   "last_verified_build": {
-    "sha": "ead87510e1924b16e59750d92618b0eda43a3d66",
-    "run": 49077903844,
-    "unit_passed": 207,
-    "apk_bytes": 11123361,
-    "apk_sha256": "37728ce4509bb7530dd255cb83dec2c68f49e8d71dc3c1ed149991680ea44eff",
-    "certificate_sha256": "eec8b9c1817bce6eab2f30f30ad1df268c678840a211b2837833e579a68d1092",
-    "artifact_id": 16660873021,
-    "artifact_expires": "2026-12-27T06:43:52Z",
+    "sha": "3c01672fba16e1a6a13dd95bbc9007b3b8257927",
+    "run": 49078325524,
+    "unit_passed": 216,
+    "apk_bytes": 11156129,
+    "apk_sha256": "f81c93877befa062e9e7382017b9263a73c979509b40d0f31761b7ee385e0d92",
+    "certificate_sha256": "7a77e97f8667d87733a03b1ef0fa91e6697d029a61eebf4e759659a2d0606341",
+    "artifact_id": 16661202123,
+    "artifact_expires": "2026-12-27T06:48:50Z",
     "conclusion": "success"
   },
   "last_green_source": {
-    "sha": "ead87510e1924b16e59750d92618b0eda43a3d66",
-    "run": 49077903844,
-    "unit_passed": 207,
-    "apk_bytes": 11123361,
-    "apk_sha256": "37728ce4509bb7530dd255cb83dec2c68f49e8d71dc3c1ed149991680ea44eff",
-    "certificate_sha256": "eec8b9c1817bce6eab2f30f30ad1df268c678840a211b2837833e579a68d1092",
-    "artifact_id": 16660873021,
-    "artifact_expires": "2026-12-27T06:43:52Z",
+    "sha": "3c01672fba16e1a6a13dd95bbc9007b3b8257927",
+    "run": 49078325524,
+    "unit_passed": 216,
+    "apk_bytes": 11156129,
+    "apk_sha256": "f81c93877befa062e9e7382017b9263a73c979509b40d0f31761b7ee385e0d92",
+    "certificate_sha256": "7a77e97f8667d87733a03b1ef0fa91e6697d029a61eebf4e759659a2d0606341",
+    "artifact_id": 16661202123,
+    "artifact_expires": "2026-12-27T06:48:50Z",
     "conclusion": "success"
   },
   "report_files": [
@@ -89,7 +89,8 @@
     "INVENTORY_FA.md",
     "BENCHMARK_SQLITE.json",
     "BENCHMARK_SQLITE_REPEAT.json",
-    "BUILD_EVIDENCE.json"
+    "BUILD_EVIDENCE.json",
+    "BENCHMARK_MEDIA.json"
   ],
   "windows_live_sync_tested": false,
   "upgrade_tested": false,

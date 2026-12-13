@@ -165,4 +165,18 @@ class WindowsTransferTest {
         assertEquals(1, paths.count { it.startsWith("/media/") })
         assertTrue(db.syncJournal().stagedPage().isEmpty())
     }
+
+    @Test fun cachedChapterIsNotAcknowledgedAgainstAnOutdatedManifest() = runBlocking {
+        val selection = preview()
+        assertEquals(1, select(selection).downloaded)
+        val reads = paths.count { "/chapter/" in it }
+        manifest.array("chapters")[0].asJsonObject.addProperty("content_hash", fixture.requiredText("alternate_hash"))
+        assertTrue(runCatching { select(selection) }.isFailure)
+        assertEquals(1, db.syncJournal().count())
+        assertEquals(reads, paths.count { "/chapter/" in it })
+        assertEquals(selection.single().contentHash, db.chapterDao().get(id)?.contentHash)
+        sync.forgetSelection()
+        assertEquals(0, db.syncJournal().count())
+        assertEquals("verified", db.contentItemDao().get("a")!!.sourceStatus)
+    }
 }

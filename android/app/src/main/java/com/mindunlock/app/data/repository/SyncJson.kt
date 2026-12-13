@@ -17,17 +17,22 @@ import kotlinx.coroutines.ensureActive
 /** One bounded tree, without an extra full ByteArray or a permissive JSON parse. */
 internal object SyncJson {
     const val MAX_BYTES = 8L * 1024 * 1024
+    const val MAX_MANIFEST_BYTES = 32L * 1024 * 1024
     private const val INVALID = "ساختار پاسخ ویندوز معتبر نیست."
 
-    suspend fun read(input: InputStream, limit: Long = MAX_BYTES): JsonObject {
+    suspend fun read(
+        input: InputStream, limit: Long = MAX_BYTES, mediaPaths: Set<String>? = null
+    ): JsonObject {
+        require(limit in 1..MAX_MANIFEST_BYTES)
         val context = currentCoroutineContext()
         val bounded = object : FilterInputStream(input) {
             var consumed = 0L
+            var ceiling = minOf(limit, MAX_BYTES)
             override fun read(buffer: ByteArray, off: Int, len: Int): Int {
                 context.ensureActive()
-                val n = super.read(buffer, off, minOf(len.toLong(), limit + 1 - consumed).toInt())
+                val n = super.read(buffer, off, minOf(len.toLong(), ceiling + 1 - consumed).toInt())
                 if (n > 0) consumed += n
-                require(consumed <= limit) { "حجم پاسخ ویندوز بیش از حد مجاز است." }
+                require(consumed <= ceiling) { "حجم پاسخ ویندوز بیش از حد مجاز است." }
                 return n
             }
             override fun read(): Int {
@@ -48,7 +53,42 @@ internal object SyncJson {
                         while (reader.hasNext()) {
                             val key = reader.nextName()
                             require(key.length <= 1024 && !has(key)) { "کلید نامعتبر یا تکراری در پاسخ ویندوز." }
-                            add(key, readValue(depth + 1))
+                            if (depth == 0 && key == "media_files" && mediaPaths != null) {
+                                // Only this array may use the additional wire budget. Never keep
+                                // unrequested rows, URLs or arbitrary extension fields.
+                                require(reader.peek() == JsonToken.BEGIN_ARRAY) { INVALID }
+                                val kept = JsonArray()
+                                val seen = hashSetOf<String>()
+                                val start = bounded.consumed
+                                val outerBudget = remaining
+                                var count = 0
+                                reader.beginArray()
+                                while (true) {
+                                    bounded.ceiling = minOf(limit, bounded.consumed + 32 * 1024)
+                                    if (!reader.hasNext()) break
+                                    if (++count % 128 == 0) context.ensureActive()
+                                    require(count <= 120_000) { "تعداد رسانه‌های فهرست بیش از حد مجاز است." }
+                                    remaining = 32
+                                    val row = readValue(2)
+                                    require(row.isJsonObject) { INVALID }
+                                    val obj = row.asJsonObject
+                                    val path = obj.requiredText("path")
+                                    if (path in mediaPaths) {
+                                        require(seen.add(path)) { "مسیر تصویر تکراری است." }
+                                        val sha = obj.requiredText("sha256")
+                                        require(sha.length == 64) { INVALID }
+                                        kept.add(JsonObject().apply {
+                                            addProperty("path", path)
+                                            addProperty("size", obj.integer("size"))
+                                            addProperty("sha256", sha)
+                                        })
+                                    }
+                                }
+                                reader.endArray()
+                                remaining = outerBudget
+                                bounded.ceiling = minOf(limit, MAX_BYTES + bounded.consumed - start)
+                                add(key, kept)
+                            } else add(key, readValue(depth + 1))
                         }
                         reader.endObject()
                     }

@@ -245,10 +245,10 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | LearningEngineScreen.kt | 30710 | 484 |
 | ui/DashboardScreen.kt | 23107 | 347 |
 | MindDumpScreen.kt | 22652 | 425 |
+| data/repository/SyncRepository.kt | 20206 | 420 |
 | QuickReference.kt | 19696 | 72 |
 | UserDataBackupCodec.kt | 19559 | 285 |
 | LaterTopicsScreen.kt | 19330 | 349 |
-| data/repository/SyncRepository.kt | 18721 | 394 |
 | LearningProfileScreen.kt | 18115 | 261 |
 | BackupRestoreScreen.kt | 17192 | 279 |
 | ui/GitHubBrowserScreen.kt | 15550 | 256 |
@@ -264,6 +264,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/local/MindDumpWorkflow.kt | 9085 | 173 |
 | CrashDiagnostics.kt | 8553 | 199 |
 | data/local/Entities.kt | 8517 | 240 |
+| data/repository/SyncJson.kt | 7654 | 141 |
 | data/local/ContentSearch.kt | 7606 | 144 |
 | ui/ContentBrowser.kt | 7132 | 113 |
 | data/repository/ProgressRepository.kt | 7107 | 122 |
@@ -275,7 +276,6 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/RoadmapCatalogScreen.kt | 5658 | 86 |
 | data/local/LegacyDatabaseMigrator.kt | 5619 | 98 |
 | data/repository/WindowsSyncV2.kt | 5163 | 84 |
-| data/repository/SyncJson.kt | 4989 | 101 |
 | UserDataMarkdownExporter.kt | 4985 | 50 |
 | LearningPathPolicy.kt | 4848 | 132 |
 | data/repository/LearningRepository.kt | 4787 | 82 |

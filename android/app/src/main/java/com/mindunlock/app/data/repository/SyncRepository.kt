@@ -139,8 +139,9 @@ class SyncRepository internal constructor(
         return RoadmapCatalog.requireMatches(local, request("$base/api/sync/roadmap/catalog"))
     }
 
-    private suspend fun readManifest(base: String, catalog: Map<String, Int>) =
-        WindowsSyncV2.manifest(request("$base/api/sync/manifest?roadmap_only=true"), catalog)
+    private suspend fun readManifest(
+        base: String, catalog: Map<String, Int>, mediaPaths: Set<String> = emptySet()
+    ) = WindowsSyncV2.manifest(request("$base/api/sync/manifest?roadmap_only=true", mediaPaths = mediaPaths), catalog)
 
     suspend fun fetchManifest(
         host: String, port: Int, username: String, password: String
@@ -239,6 +240,7 @@ class SyncRepository internal constructor(
         val failures = mutableListOf<String>()
         val batch = mutableListOf<Pair<ManifestChapter, DownloadedChapter>>()
         var batchChars = 0
+        val unchanged = mutableListOf<ManifestChapter>()
 
         suspend fun attempt(chapter: ManifestChapter, action: suspend () -> Unit) {
             try {
@@ -247,26 +249,45 @@ class SyncRepository internal constructor(
                 throw cancelled
             } catch (expired: SessionExpired) {
                 throw expired
+            } catch (unavailable: IOException) {
+                // A disconnected computer must not cause thousands of sequential timeouts.
+                throw IOException("ارتباط یا ذخیره‌سازی متوقف شد. می‌توانید دریافت را ادامه دهید.", unavailable)
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
+                if (images) recovery.recover()
                 val reason = if (e is IllegalArgumentException) e.message else null
                 failures += "${chapter.title.take(100)} — ${reason ?: "دریافت یا ذخیرهٔ فصل ناموفق بود."}"
             }
         }
 
         suspend fun commitBatch() {
-            if (batch.isEmpty()) return
+            if (batch.isEmpty() && unchanged.isEmpty()) return
             // Recheck the revision after reading, before any Room change. Amortize the
             // full Windows manifest over a small batch, never queue a whole library.
-            val fresh = readManifest(session.base, session.catalog)
+            val references = if (images) batch.associate { (chapter, data) ->
+                chapter.id to imageReferences(data.items)
+            } else emptyMap()
+            val fresh = readManifest(session.base, session.catalog, references.values.flatten().toSet())
             val byId = fresh.chapters.associateBy { it.id }
-            require(batch.all { (expected, _) -> byId[expected.id] == expected }) {
+            require(unchanged.all { byId[it.id] == it } && batch.all { (expected, _) -> byId[expected.id] == expected }) {
                 "نسخهٔ فصل در ویندوز تغییر کرد. فهرست را دوباره دریافت کنید."
             }
+            for (page in unchanged.chunked(40)) {
+                database.withTransaction {
+                    for (chapter in page) {
+                        check(database.chapterDao().isCurrent(chapter.id, chapter.contentHash, chapter.itemCount)) {
+                            "محتوای محلی تغییر کرده است. دریافت را دوباره ادامه دهید."
+                        }
+                        check(database.syncJournal().finish(chapter.id, chapter.contentHash) == 1)
+                    }
+                }
+                skipped += page.size
+            }
+            unchanged.clear()
             for ((expected, data) in batch) {
                 currentCoroutineContext().ensureActive()
                 attempt(expected) {
-                    val staged = if (images) downloadReferencedMedia(session.base, data.items, fresh.media) else emptyList()
+                    val staged = if (images) downloadReferencedMedia(session.base, references.getValue(expected.id), fresh.media) else emptyList()
                     currentCoroutineContext().ensureActive()
                     database.activateDownloadedChapter(data.chapter, data.items, staged, fromQueue = true)
                     downloaded++
@@ -279,13 +300,8 @@ class SyncRepository internal constructor(
         selected.forEachIndexed { index, chapter ->
             currentCoroutineContext().ensureActive()
             withContext(progressDispatcher) { onProgress(index + 1, selected.size, chapter.title) }
-            val current = !images && database.withTransaction {
-                val matches = database.chapterDao().isCurrent(chapter.id, chapter.contentHash, chapter.itemCount)
-                if (matches) check(database.syncJournal().finish(chapter.id, chapter.contentHash) == 1)
-                matches
-            }
-            if (current) {
-                skipped++
+            if (!images && database.chapterDao().isCurrent(chapter.id, chapter.contentHash, chapter.itemCount)) {
+                unchanged += chapter
             } else {
                 attempt(chapter) {
                     val response = request("${session.base}/api/sync/chapter/${encodePathSegment(chapter.id)}")
@@ -300,16 +316,20 @@ class SyncRepository internal constructor(
         return SyncResult(downloaded, skipped, failures)
     }
 
-    private suspend fun downloadReferencedMedia(
-        base: String, items: List<ContentItemEntity>, files: JsonArray
-    ): List<MediaCacheEntity> {
-        val root = File(appContext.filesDir, "media")
+    private suspend fun imageReferences(items: List<ContentItemEntity>): Set<String> {
         val references = linkedSetOf<String>()
         for (item in items) {
             currentCoroutineContext().ensureActive()
             references.addAll(ReaderMedia.references(item).take(ReaderMedia.MAX_IMAGES))
             require(references.size <= SyncImages.MAX_REFS) { "تعداد تصاویر فصل بیش از حد مجاز است." }
         }
+        return references
+    }
+
+    private suspend fun downloadReferencedMedia(
+        base: String, references: Set<String>, files: JsonArray
+    ): List<MediaCacheEntity> {
+        val root = File(appContext.filesDir, "media")
         val planned = SyncImages.plan(root, references, files)
         for (image in planned) {
             currentCoroutineContext().ensureActive()
@@ -332,7 +352,9 @@ class SyncRepository internal constructor(
         check(response.code == 200) { "درخواست به ویندوز ناموفق بود (HTTP ${response.code})." }
     }
 
-    private suspend fun request(url: String, body: okhttp3.RequestBody? = null): JsonObject {
+    private suspend fun request(
+        url: String, body: okhttp3.RequestBody? = null, mediaPaths: Set<String>? = null
+    ): JsonObject {
         val target = when {
             "/api/auth/" in url -> "auth"
             "/api/sync/chapter/" in url -> "chapter"
@@ -344,9 +366,13 @@ class SyncRepository internal constructor(
             return client.newCall(builder.build()).readCancellable { response ->
                 checkStatus(response)
                 val source = checkNotNull(response.body)
-                val limit = if (target == "auth") 64L * 1024 else SyncJson.MAX_BYTES
+                val limit = when {
+                    target == "auth" -> 64L * 1024
+                    mediaPaths != null -> SyncJson.MAX_MANIFEST_BYTES
+                    else -> SyncJson.MAX_BYTES
+                }
                 require(source.contentLength() <= limit) { "پاسخ ویندوز بیش از حد بزرگ است." }
-                SyncJson.read(source.byteStream(), limit)
+                SyncJson.read(source.byteStream(), limit, mediaPaths)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

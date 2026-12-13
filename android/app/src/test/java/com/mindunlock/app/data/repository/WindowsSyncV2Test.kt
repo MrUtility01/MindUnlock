@@ -154,4 +154,40 @@ class WindowsSyncV2Test {
             assertTrue(closed.get())
         }
     }
+
+    @Test fun streamsOneHundredThousandMediaRowsAndRetainsOnlyRequestedPaths() = runBlocking {
+        val temp = File.createTempFile("windows-media-", ".json")
+        val hash = "3".repeat(64)
+        try {
+            temp.bufferedWriter().use { out ->
+                out.write("""{"media_files":[""")
+                repeat(100_000) { i ->
+                    if (i > 0) out.write(",")
+                    out.write("""{"path":"img/$i.png","size":69,"sha256":"$hash","url":"/media/img/$i.png"}""")
+                }
+                out.write("""],"ok":true}""")
+            }
+            assertTrue(temp.length() > SyncJson.MAX_BYTES)
+            val requested = setOf("img/1.png", "img/99999.png")
+            val result = SyncJson.read(temp.inputStream(), SyncJson.MAX_MANIFEST_BYTES, requested)
+            assertTrue(result.flag("ok"))
+            val files = result.array("media_files")
+            assertEquals(2, files.size())
+            assertEquals(requested, files.map { it.asJsonObject.requiredText("path") }.toSet())
+            assertTrue(files.none { it.asJsonObject.has("url") })
+            assertEquals(2, SyncImages.plan(temp.parentFile!!, requested, files).size)
+        } finally { temp.delete() }
+    }
+
+    @Test fun filteringNeverHidesDuplicateKeysOrOversizedMediaRows() = runBlocking {
+        val valid = root.array("media_files")[0]
+        for (row in listOf("""{"path":"a","path":"b"}""", """{"path":"${"a".repeat(80_000)}"}""",
+            "null", "$valid,$valid")) {
+            val text = """{"media_files":[$row]}"""
+            assertTrue(runCatching { SyncJson.read(text.byteInputStream(), SyncJson.MAX_MANIFEST_BYTES, setOf("a.png")) }.isFailure)
+        }
+        val onlyText = SyncJson.read(root.toString().byteInputStream(), SyncJson.MAX_MANIFEST_BYTES, emptySet())
+        assertEquals(0, onlyText.array("media_files").size())
+        assertEquals(1, WindowsSyncV2.manifest(onlyText, counts).chapters.size)
+    }
 }
