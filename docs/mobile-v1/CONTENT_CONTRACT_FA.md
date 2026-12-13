@@ -32,3 +32,9 @@ Windows static/reference/cards.json آرایه؛ card شامل id,title,group,no
 
 ## قواعد سازگاری
 fixtureهای این شاخه ساختگی و حداقلی‌اند؛ اجرای سازگاری با Windows واقعی مستلزم ZIP مجاز محلی و تست است. فایل private/publication را با Git عمومی همگام نکن. قرارداد جدید باید JSON schema، نمونه‌ها، test vectors و migration داشته باشد. متن قدیمی بدون review علمی معادل محتوای تأییدشده نیست.
+
+## بازبینی ۰٫۲۲٫۳۷ و اندروید ۰٫۶٫۳۸
+
+اثر انگشت پنج تابع API و مقایسهٔ هر دو بخش فهرست با دو بسته در [آزمون قرارداد](../../android/ci/windows_v2_check.py) و [گزارش](A08_SYNC_FA.md) ثبت شده‌اند. وضعیت ورود configured و authenticated بولی و هنگام ورود username لازم است. پاسخ ورود ok و username و تأیید دوبارهٔ وضعیت لازم دارد. endpoint دانشنامه فیلد ok ندارد. پاسخ فهرست و فصل به ok بولی درست و format دقیق نیاز دارد. فصل فقط رکوردهای دارای chapter_id منطبق و source_uid پایدار و source_status برابر verified را می‌پذیرد. شناسهٔ عددی داخلی جایگزین شناسهٔ پایدار نیست. مورد فاقد هویت معتبر نیاز به اصلاح در مبدأ دارد.
+
+نمونهٔ [windows-v2.json](../../android/app/src/test/resources/windows-v2.json) دلیل محدودیت هش را نشان می‌دهد. قالب روی شبکه تغییر نکرده است. سطح‌های ریسک واقعی کارت‌ها read و info و change و remote هستند. فرض دو سطح برای واردسازی بعدی کافی نیست.

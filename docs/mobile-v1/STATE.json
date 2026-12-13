@@ -18,14 +18,14 @@
   "stages": {
     "A00": "source_inventory_runtime_dependencies_and_build_baseline_verified",
     "A01": "lite_debug_apk_verified_device_startup_pending",
-    "A02": "bounded_study_personal_and_backup_queries_verified_device_and_sync_stress_pending",
+    "A02": "bounded_queries_100k_host_media_and_10120_record_robolectric_restore_verified_device_pending",
     "A03": "open",
     "A04": "partial_catalog_hash_reader_fts",
     "A05": "partial_48_native_cards_daily_compact_compare_favorites",
     "A06": "partial_validated_queue_and_transactional_answers",
     "A07": "partial_bounded_lab_steps_and_checkpoints",
-    "A08": "partial_windows_v2_streaming_and_journal_verified_live_zip_and_device_open",
-    "A09": "partial_large_personal_backup_pending_ci",
+    "A08": "partial_windows_v2_contract_selective_media_and_room3_recovery_verified_live_zip_and_device_open",
+    "A09": "partial_paged_personal_backup_and_safety_stream_verified_tls_live_and_upgrade_pending",
     "A10": "open",
     "A11": "open"
   },
@@ -43,11 +43,11 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "A02/A09: verify CI of paged v3 backup, strict byte bounds and 10120-row restore on Robolectric. Inspect the built APK and record evidence, then plan the next unverified mobile gates.",
+  "next_action": "Verify branch HEAD and compare any docs-only run with last_verified_build. Next implement A05 offline Windows reference-card import using synthetic fixtures, preview and explicit selection, scoped IDs, all four risk classes, strict validation, identical reimport and conflict rollback. Keep the 48 built-in cards, existing favorites and v3 backups intact. Use optional private Windows data only outside Git (348 cards in 0.22.35, 414 in 0.22.37). Then design versioned backup-compatible favorites and review. Keep G08 live v2 and ZIP, G02/G10 main-thread and low-RAM device profiling, real process death, stable signing and upgrade open. No release.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
-  "notes": "0.6.38 code 53, arm64-v8a Debug, 48 local reference cards. Favorites are local and excluded from v3 backup. HTTPS by default, legacy HTTP needs explicit private LAN consent. CI has ephemeral signing certificates. No in-place upgrade, private Windows import or physical device test.",
+  "notes": "0.6.38 code 53, arm64-v8a Debug, 48 local reference cards. Favorites are local and excluded from v3 backup. HTTPS by default, legacy HTTP needs explicit private LAN consent. CI has ephemeral signing certificates. Content DB migration 2 to 3, no downgrade support. No in-place upgrade test, live Windows import or physical device test.",
   "source_audit": {
     "head": "6e0164bddcbe8bee303759db78403cf3f23520ff",
     "run": 48962840282,
@@ -63,25 +63,25 @@
     ]
   },
   "last_verified_build": {
-    "sha": "acc6d2ae79538bf35b32cb400197af01a6a75483",
-    "run": 49078646617,
-    "unit_passed": 219,
+    "sha": "bb938a2a455c2ab86cf7dc743df20cd9a9fb0327",
+    "run": 49078911251,
+    "unit_passed": 225,
     "apk_bytes": 11156129,
-    "apk_sha256": "9ae468d537e29a163d2a4537e10f830b44cfaa535918c7f3183cba47e1430a02",
-    "certificate_sha256": "1af6c570ad04de8994c0931f1322d5af3d3aec82b3aa4326320664d8692d0831",
-    "artifact_id": 16660718669,
-    "artifact_expires": "2026-12-27T06:52:13Z",
+    "apk_sha256": "853b5e9898847762c0beb93acef061ab95127d7b7dd3ddb71f4b6cc97c4bac22",
+    "certificate_sha256": "4bcfb51f9b1acb1c4af80bce71433c7e32f8477d15202e67b11d19ec79563109",
+    "artifact_id": 16661686972,
+    "artifact_expires": "2026-12-27T06:55:09Z",
     "conclusion": "success"
   },
   "last_green_source": {
-    "sha": "acc6d2ae79538bf35b32cb400197af01a6a75483",
-    "run": 49078646617,
-    "unit_passed": 219,
+    "sha": "bb938a2a455c2ab86cf7dc743df20cd9a9fb0327",
+    "run": 49078911251,
+    "unit_passed": 225,
     "apk_bytes": 11156129,
-    "apk_sha256": "9ae468d537e29a163d2a4537e10f830b44cfaa535918c7f3183cba47e1430a02",
-    "certificate_sha256": "1af6c570ad04de8994c0931f1322d5af3d3aec82b3aa4326320664d8692d0831",
-    "artifact_id": 16660718669,
-    "artifact_expires": "2026-12-27T06:52:13Z",
+    "apk_sha256": "853b5e9898847762c0beb93acef061ab95127d7b7dd3ddb71f4b6cc97c4bac22",
+    "certificate_sha256": "4bcfb51f9b1acb1c4af80bce71433c7e32f8477d15202e67b11d19ec79563109",
+    "artifact_id": 16661686972,
+    "artifact_expires": "2026-12-27T06:55:09Z",
     "conclusion": "success"
   },
   "report_files": [
@@ -90,7 +90,9 @@
     "BENCHMARK_SQLITE.json",
     "BENCHMARK_SQLITE_REPEAT.json",
     "BUILD_EVIDENCE.json",
-    "BENCHMARK_MEDIA.json"
+    "BENCHMARK_MEDIA.json",
+    "BUILD_0_6_38.json",
+    "A08_SYNC_FA.md"
   ],
   "windows_live_sync_tested": false,
   "upgrade_tested": false,
@@ -99,5 +101,39 @@
     "user": 15,
     "personal_backup": 3,
     "windows_sync": 2
-  }
+  },
+  "windows_source_checks": {
+    "versions": [
+      "0.22.35",
+      "0.22.37"
+    ],
+    "catalog_match": true,
+    "endpoint_fingerprints": 5,
+    "reference_counts": [
+      348,
+      414
+    ],
+    "reference_imported": false
+  },
+  "host_media_benchmark": {
+    "file": "BENCHMARK_MEDIA.json",
+    "synthetic_png_files": 100000,
+    "sha256_verified": 100000,
+    "device": false
+  },
+  "backup_stress": [
+    {
+      "sdk": 26,
+      "rows": 10120,
+      "bytes": 6896866,
+      "max_chunk": 1230
+    },
+    {
+      "sdk": 35,
+      "rows": 10120,
+      "bytes": 6896866,
+      "max_chunk": 1230
+    }
+  ],
+  "backup_stress_environment": "Robolectric native SQLite"
 }
