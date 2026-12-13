@@ -21,3 +21,7 @@ CSV واقعی 5110 ردیف و فایل static/reference/cards.json 348 کار�
 
 ## شکاف‌های فوری
 B01 داشبورد و projectionهای بدون حد؛ B02 Reader/media/bookmark فراگیر؛ B03 page/query + FTS فارسی/انگلیسی؛ B04 collision شناسه sync؛ B05 عملیات import قطع‌شده و rollback؛ B06 cleartext و auth؛ B07 تست migration دستگاه و backup؛ B08 UI و پیش‌نیازها؛ B09 parity quick reference/fieldbook/tips/labs؛ B10 بودجه RAM/APK/battery و benchmark؛ B11 حذف مسیرهای UI و workflow میراثی؛ B12 محتوای جدید فقط با بسته واقعی؛ B13 امضا، applicationId و تست به‌روزرسانی.
+
+## تفاوت با وضعیت فعلی
+
+گزارش بالا تصویر تاریخی مبنا است. داده‌های روزآمد در [گزارش A00 و A02](A00_A02_FA.md)، [فهرست کد](INVENTORY_FA.md) و [وضعیت](STATE.json) ثبت شده‌اند. در این شاخه اکنون نسخهٔ برنامه ۰٫۶٫۳۷ با کد ۵۲ است. مهاجرت محتوای ۱ به ۲ فعال است. نسخهٔ شخصی ۱۵ باقی مانده و شمارهٔ نسخهٔ ZIP ویندوز و هش قرارداد تغییری نکرده‌اند. تعداد کارت‌های بومی ۴۸ است. نمونهٔ خصوصی ویندوز در این نوبت وارد نشده است.
