@@ -74,6 +74,8 @@ class SyncRepository internal constructor(
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("mindunlock_connection", Context.MODE_PRIVATE)
     private val lock = Mutex()
+    private val recovery by lazy { SyncRecovery(database, File(appContext.filesDir, "media")) }
+    val pendingSelection by lazy { database.syncJournal().observeSummary() }
     private var preview: Preview? = null
     private val cookieJar = SessionCookieJar()
     private val client = clientOverride ?: OkHttpClient.Builder()
@@ -183,6 +185,33 @@ class SyncRepository internal constructor(
         return confirmed
     }
 
+    suspend fun recoverInterruptedObjects() = withContext(Dispatchers.IO) {
+        lock.withLock { recovery.recover() }
+    }
+
+    suspend fun forgetSelection() = withContext(Dispatchers.IO) {
+        lock.withLock { database.syncJournal().forget() }
+    }
+
+    private suspend fun activeSession(host: String, port: Int): Preview {
+        val base = SyncEndpointPolicy.baseUrl(host, port)
+        val session = preview?.takeIf { it.base == base } ?: throw SessionExpired()
+        if (authenticatedAs(request("$base/api/auth/status")) != session.username) throw SessionExpired()
+        return session
+    }
+
+    suspend fun resumeSelected(
+        host: String, port: Int, manifest: List<ManifestChapter>,
+        onProgress: (Int, Int, String) -> Unit = { _, _, _ -> }
+    ): SyncResult = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val session = activeSession(host, port)
+            val selection = recovery.restore(SyncRecovery.origin(session.base, session.username), manifest)
+            recovery.recover()
+            transfer(session, selection.chapters, selection.images, onProgress)
+        }
+    }
+
     suspend fun syncSelected(
         host: String,
         port: Int,
@@ -191,12 +220,12 @@ class SyncRepository internal constructor(
         onProgress: (Int, Int, String) -> Unit = { _, _, _ -> }
     ): SyncResult = withContext(Dispatchers.IO) {
         lock.withLock {
-            val base = SyncEndpointPolicy.baseUrl(host, port)
-            val session = preview?.takeIf { it.base == base } ?: throw SessionExpired()
+            val session = activeSession(host, port)
             require(selected.isNotEmpty() && selected.size <= session.catalog.size &&
                 selected.distinctBy { it.id }.size == selected.size &&
                 selected.all { session.catalog[it.id] == it.itemCount }) { "انتخاب فصل‌ها معتبر نیست." }
-            if (authenticatedAs(request("$base/api/auth/status")) != session.username) throw SessionExpired()
+            recovery.recover()
+            recovery.begin(SyncRecovery.origin(session.base, session.username), selected, allMedia)
             transfer(session, selected, allMedia, onProgress)
         }
     }
@@ -239,7 +268,7 @@ class SyncRepository internal constructor(
                 attempt(expected) {
                     val staged = if (images) downloadReferencedMedia(session.base, data.items, fresh.media) else emptyList()
                     currentCoroutineContext().ensureActive()
-                    database.activateDownloadedChapter(data.chapter, data.items, staged)
+                    database.activateDownloadedChapter(data.chapter, data.items, staged, fromQueue = true)
                     downloaded++
                 }
             }
@@ -250,7 +279,12 @@ class SyncRepository internal constructor(
         selected.forEachIndexed { index, chapter ->
             currentCoroutineContext().ensureActive()
             withContext(progressDispatcher) { onProgress(index + 1, selected.size, chapter.title) }
-            if (!images && database.chapterDao().isCurrent(chapter.id, chapter.contentHash, chapter.itemCount)) {
+            val current = !images && database.withTransaction {
+                val matches = database.chapterDao().isCurrent(chapter.id, chapter.contentHash, chapter.itemCount)
+                if (matches) check(database.syncJournal().finish(chapter.id, chapter.contentHash) == 1)
+                matches
+            }
+            if (current) {
                 skipped++
             } else {
                 attempt(chapter) {
@@ -286,7 +320,8 @@ class SyncRepository internal constructor(
                 checkStatus(response)
                 val body = checkNotNull(response.body)
                 require(body.contentLength() == -1L || body.contentLength() == image.size) { "اندازهٔ تصویر هم‌خوانی ندارد." }
-                body.byteStream().use { SyncImages.stage(root, image, it) }
+                val receipt = recovery.reserve(image)
+                body.byteStream().use { SyncImages.stage(root, image, it, receipt) }
             }
         }
         return planned
@@ -335,7 +370,8 @@ data class ConnectionDiagnostics(
 
 
 internal suspend fun AppDatabase.activateDownloadedChapter(
-    chapter: ChapterEntity, items: List<ContentItemEntity>, images: List<MediaCacheEntity>
+    chapter: ChapterEntity, items: List<ContentItemEntity>, images: List<MediaCacheEntity>,
+    fromQueue: Boolean = false
 ) {
     require(items.size == chapter.itemCount && items.all { it.chapterId == chapter.id && it.sourceStatus == "verified" })
     val ids = items.map { it.uid }
@@ -349,6 +385,10 @@ internal suspend fun AppDatabase.activateDownloadedChapter(
         contentItemDao().deleteForChapter(chapter.id)
         if (items.isNotEmpty()) contentItemDao().upsertAll(items)
         images.forEach { mediaCacheDao().upsert(it) }
+        if (fromQueue) {
+            images.map { it.sha256 }.toSet().forEach { syncJournal().release(it) }
+            check(syncJournal().finish(chapter.id, requireNotNull(chapter.contentHash)) == 1)
+        }
         currentCoroutineContext().ensureActive()
     }
 }

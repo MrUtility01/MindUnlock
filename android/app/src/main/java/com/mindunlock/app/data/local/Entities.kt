@@ -118,7 +118,7 @@ data class JournalEntryEntity(
     val sourceMindDumpId: Long? = null
 )
 
-@Entity(tableName = "media_cache")
+@Entity(tableName = "media_cache", indices = [Index("localPath")])
 data class MediaCacheEntity(
     @PrimaryKey val relativePath: String,
     val localPath: String,

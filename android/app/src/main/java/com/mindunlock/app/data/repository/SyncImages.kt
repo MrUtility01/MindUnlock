@@ -3,6 +3,7 @@ package com.mindunlock.app.data.repository
 import com.google.gson.JsonArray
 import com.mindunlock.app.data.local.MediaCacheEntity
 import com.mindunlock.app.data.local.ReaderMedia
+import com.mindunlock.app.data.local.StagedObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -42,7 +43,7 @@ internal object SyncImages {
     }
 
     /** Inactive immutable objects can be reused after a failed transaction. */
-    suspend fun stage(root: File, entry: MediaCacheEntity, input: InputStream) {
+    suspend fun stage(root: File, entry: MediaCacheEntity, input: InputStream, receipt: StagedObject? = null) {
         require(hashFormat.matches(entry.sha256) && entry.size in 1..MAX_FILE)
         require(ReaderMedia.relativePath(entry.relativePath) == entry.relativePath)
         val file = ReaderMedia.objectFile(root,entry.sha256)
@@ -54,7 +55,10 @@ internal object SyncImages {
             require(Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS))
         }
         require(!Files.isSymbolicLink(file.toPath()))
-        val temp = File.createTempFile("sync-", ".part",parent)
+        val temp = if (receipt == null) File.createTempFile("sync-", ".part", parent) else {
+            require(receipt.sha256 == entry.sha256 && receipt.size == entry.size)
+            Files.createFile(SyncRecovery.part(parent, receipt.nonce).toPath()).toFile()
+        }
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(16384)
@@ -74,7 +78,8 @@ internal object SyncImages {
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
             require(actual == entry.sha256) { "هش تصویر تأیید نشد." }
             currentCoroutineContext().ensureActive()
-            Files.move(temp.toPath(),file.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
+            if (receipt != null) require(Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS))
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
             check(ReaderMedia.verifiedFile(root,entry) != null) { "صحت تصویر ذخیره‌شده تأیید نشد." }
         } finally { temp.delete() }
     }

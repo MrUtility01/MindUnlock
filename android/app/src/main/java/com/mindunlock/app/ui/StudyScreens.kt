@@ -2107,14 +2107,14 @@ fun SettingsScreen(
             text = { Text("قالب، اندازه متن، فاصله خطوط، حاشیه مطالعه و روشن‌ماندن صفحه به حالت پیش‌فرض بازمی‌گردند. رمز قفل، یادداشت‌ها، نشانک‌ها، پیشرفت حذف نمی‌شوند.") },
             confirmButton = {
                 Button(onClick = {
-                    onThemeChange("dark")
+                    onThemeChange("light")
                     fontScale = 1f
                     onFontScaleChange(1f)
                     readingLineSpacing = 1.45f
                     readingHorizontalMargin = 16f
                     keepScreenOnWhileReading = false
                     preferences.edit()
-                        .putString("theme", "dark")
+                        .putString("theme", "light")
                         .putFloat("font_scale", 1f)
                         .putFloat("reading_line_spacing", 1.45f)
                         .putFloat("reading_horizontal_margin", 16f)
@@ -2153,7 +2153,69 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
     var progressText by remember { mutableStateOf("") }
     var diagnostic by remember(host,port,username) { mutableStateOf<com.mindunlock.app.data.repository.ConnectionDiagnostics?>(null) }
     var diagnosticBusy by remember { mutableStateOf(false) }
+    val pending by repository.pendingSelection.collectAsStateWithLifecycle(initialValue = null)
+    val remaining = pending?.remaining ?: -1
+    var confirmForget by remember { mutableStateOf(false) }
     val editable = !busy && !diagnosticBusy
+
+    fun startTransfer(resume: Boolean) {
+        busy = true
+        progress = 0f
+        progressText = "در حال بررسی نشست و فهرست…"
+        val ids = selected.toHashSet()
+        val chosen = manifest.filter { it.id in ids }
+        val update: (Int, Int, String) -> Unit = { current, total, title ->
+            progress = (current - 1).toFloat() / total
+            progressText = "$current از $total · $title"
+        }
+        syncJob = scope.launch {
+            try {
+                val result = if (resume) repository.resumeSelected(host, port.toInt(), manifest, update)
+                    else repository.syncSelected(host, port.toInt(), chosen, includeImages, update)
+                progress = 1f
+                progressText = result.failures.take(5).joinToString("\n")
+                selected.clear()
+                message = "دریافت‌شده ${result.downloaded} فصل · بدون تغییر ${result.skipped} فصل · خطا ${result.failures.size}"
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                progress = 0f
+                progressText = ""
+                message = "دریافت متوقف شد. فصل‌های ثبت‌شده محفوظ‌اند."
+                throw cancelled
+            } catch (error: Exception) {
+                progress = 0f
+                message = error.message ?: "دریافت کامل نشد. دوباره به ویندوز وصل شوید."
+            } finally {
+                password = ""
+                busy = false
+                syncJob = null
+            }
+        }
+    }
+
+    if (confirmForget) {
+        AlertDialog(
+            onDismissRequest = { confirmForget = false },
+            title = { Text("کنار گذاشتن صف دریافت") },
+            text = { Text("فقط انتخاب‌های نیمه‌تمام پاک می‌شوند. فصل‌های دریافت‌شده، تصویرها و اطلاعات شخصی محفوظ می‌مانند.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmForget = false
+                    busy = true
+                    scope.launch {
+                        try {
+                            repository.forgetSelection()
+                            selected.clear()
+                            progress = 0f
+                            message = "اکنون می‌توانید فصل‌های دیگری انتخاب کنید."
+                        } catch (_: Exception) {
+                            message = "تغییر صف انجام نشد."
+                        } finally { busy = false }
+                    }
+                }) { Text("کنار گذاشتن صف") }
+            },
+            dismissButton = { TextButton(onClick = { confirmForget = false }) { Text("بازگشت") } }
+        )
+    }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text("اتصال به سرور ویندوز", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth(), enabled = editable, label = { Text("IP یا نام میزبان ویندوز") }, singleLine = true, placeholder = { Text("مثلاً 192.168.1.10") })
@@ -2191,15 +2253,34 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
         }
         Button(enabled = editable && endpointAllowed && host.isNotBlank() && ((port.toIntOrNull() ?: 0) in 1..65535), onClick = {
             busy = true; message = "در حال اتصال و دریافت فهرست فصل‌ها…"; manifest = emptyList(); manifestPage = 0; selected.clear()
-            scope.launch {
+            progress = 0f
+            syncJob = scope.launch {
                 runCatching { repository.fetchManifest(host, port.toIntOrNull() ?: 82, username, password) }
-                    .onSuccess { data -> manifest = data; selected.clear(); message = "${data.size} فصل پیدا شد؛ فصل‌های موردنیاز را تیک بزن و دانلود کن." }
-                    .onFailure { message = it.message ?: "اتصال ناموفق بود." }
+                    .onSuccess { data ->
+                        manifest = data
+                        selected.clear()
+                        message = "${data.size} فصل در دسترس است."
+                    }
+                    .onFailure { message = if (it is kotlinx.coroutines.CancellationException) "بررسی متوقف شد." else it.message ?: "اتصال ناموفق بود." }
+                password = ""
+                syncJob = null
                 busy = false
             }
         }, modifier = Modifier.fillMaxWidth()) { if (busy) CircularProgressIndicator(Modifier.size(18.dp)) else Text("بررسی اتصال و نمایش محتوا") }
         Text(message, style = MaterialTheme.typography.bodyMedium, color = if (message.contains("ناموفق") || message.contains("لازم") || message.contains("رمز")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-        if (manifest.isNotEmpty()) {
+        if (remaining > 0) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("دریافت نیمه‌تمام · $remaining فصل", fontWeight = FontWeight.Bold)
+                    Text(if (pending?.images == true) "متن و تصویرهای مطالعه" else "فقط متن فصل‌ها")
+                    if (manifest.isEmpty()) Text("با همان حساب به همان رایانه متصل شوید و فهرست را بگیرید.")
+                    Button(onClick = { startTransfer(true) }, enabled = editable && endpointAllowed && manifest.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()) { Text("ادامهٔ دریافت فصل‌های باقی‌مانده") }
+                    TextButton(onClick = { confirmForget = true }, enabled = editable) { Text("کنار گذاشتن صف و انتخاب دوباره") }
+                }
+            }
+        }
+        if (manifest.isNotEmpty() && remaining == 0 && syncJob == null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("انتخاب فصل‌ها (${selected.size}/${manifest.size})", fontWeight = FontWeight.Bold)
                 TextButton(enabled = editable, onClick = { if (selected.size == manifest.size) selected.clear() else { selected.clear(); selected.addAll(manifest.map { it.id }) } }) { Text(if (selected.size == manifest.size) "لغو همه" else "انتخاب همه") }
@@ -2226,33 +2307,16 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
                 Checkbox(checked = includeImages, enabled = editable, onCheckedChange = { includeImages = it })
                 Text("تصویرهای مطالعه هم دریافت شوند (تا ۱۲۸ مگابایت برای هر فصل)")
             }
-            Button(enabled = editable && endpointAllowed && selected.isNotEmpty(), onClick = {
-                busy = true; progress = 0f; progressText = "شروع دانلود…"
-                val ids = selected.toHashSet()
-                val chosen = manifest.filter { it.id in ids }
-                syncJob = scope.launch {
-                    val result = runCatching {
-                        repository.syncSelected(host, port.toIntOrNull() ?: 82, chosen, allMedia = includeImages) { current, total, title ->
-                            progress = if (total == 0) 1f else current.toFloat() / total
-                            progressText = "$current از $total · $title"
-                        }
-                    }
-                    result.onSuccess { r ->
-                        message = "دانلود شد: ${r.downloaded} فصل · بدون تغییر: ${r.skipped} فصل · خطا: ${r.failures.size}"
-                        if (r.failures.isNotEmpty()) progressText = r.failures.joinToString("\n")
-                        password = ""
-                    }.onFailure { message = it.message ?: "دانلود ناموفق بود." }
-                    busy = false
-                    syncJob = null
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text("دانلود فصل‌های انتخاب‌شده") }
-            if (busy || progress > 0f) {
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                Text(progressText, style = MaterialTheme.typography.bodySmall)
-            }
-            if (busy && syncJob != null) OutlinedButton(onClick = { syncJob?.cancel(); message = "درخواست لغو همگام‌سازی ارسال شد." }, modifier = Modifier.fillMaxWidth()) { Text("لغو همگام‌سازی") }
-            OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("رفتن به کتابخانهٔ آفلاین") }
+            Button(enabled = editable && endpointAllowed && selected.isNotEmpty(), onClick = { startTransfer(false) },
+                modifier = Modifier.fillMaxWidth()) { Text("دانلود فصل‌های انتخاب‌شده") }
         }
+        if (progress > 0f || (busy && manifest.isNotEmpty())) {
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            if (progressText.isNotBlank()) Text(progressText, style = MaterialTheme.typography.bodySmall)
+        }
+        if (busy && syncJob != null) OutlinedButton(onClick = { syncJob?.cancel() },
+            modifier = Modifier.fillMaxWidth()) { Text("لغو همگام‌سازی") }
+        OutlinedButton(onClick = onDone, enabled = editable, modifier = Modifier.fillMaxWidth()) { Text("رفتن به کتابخانهٔ آفلاین") }
     }
 }
 

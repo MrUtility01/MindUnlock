@@ -140,8 +140,8 @@ interface MediaCacheDao {
 }
 
 @Database(
-    entities = [ChapterEntity::class, ContentItemEntity::class, ServerConfigEntity::class, MediaCacheEntity::class],
-    version = 2,
+    entities = [ChapterEntity::class, ContentItemEntity::class, ServerConfigEntity::class, MediaCacheEntity::class, PendingChapter::class, StagedObject::class],
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -149,6 +149,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun contentItemDao(): ContentItemDao
     abstract fun serverConfigDao(): ServerConfigDao
     abstract fun mediaCacheDao(): MediaCacheDao
+    abstract fun syncJournal(): SyncJournalDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
@@ -159,7 +160,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         internal fun open(context: Context, name: String): AppDatabase {
             return Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
-                .addMigrations(ContentMigration).build()
+                .addMigrations(ContentMigration, SyncJournalMigration).build()
         }
     }
 }

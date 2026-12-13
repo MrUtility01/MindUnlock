@@ -123,17 +123,46 @@ class WindowsTransferTest {
         assertTrue(runCatching { select(selection) }.isFailure)
         assertFalse(paths.any { "/chapter/" in it })
         status = valid
-        for (route in listOf("/api/sync/chapter/$id", "/media/a.png")) {
-            failAt = route
-            assertTrue(runCatching { select(selection, true) }.isFailure)
-            assertEquals("old", db.chapterDao().get(id)?.title)
-        }
+        failAt = "/api/sync/chapter/$id"
+        assertTrue(runCatching { select(selection, true) }.isFailure)
+        assertEquals(1, db.syncJournal().count())
+        failAt = "/media/a.png"
+        assertTrue(runCatching { sync.resumeSelected(host, 443, selection) }.isFailure)
+        assertEquals(failAt, paths.last())
+        assertEquals("old", db.chapterDao().get(id)?.title)
         failAt = ""
         manifest.array("chapters")[0].asJsonObject.addProperty("content_hash", fixture.requiredText("alternate_hash"))
-        assertTrue(runCatching { select(selection, true) }.isFailure)
+        assertTrue(runCatching { sync.resumeSelected(host, 443, selection) }.isFailure)
+        assertEquals(1, db.syncJournal().count())
         assertEquals("old", db.chapterDao().get(id)?.title)
         assertNull(db.contentItemDao().get("a"))
         val log = File(context.filesDir, "logs/downloads.log").readText()
         assertFalse("tester" in log || "fixture-only" in log || host in log || id in log)
+    }
+
+    @Test fun afterCloseAndReopenNoRequestUntilReconnectedAndExplicitlyResumed() = runBlocking {
+        val selection = preview()
+        failAt = "/media/a.png"
+        assertTrue(runCatching { select(selection, true) }.isFailure)
+        db.close()
+        db = AppDatabase.open(context, "windows.db")
+        sync = repository()
+        paths.clear()
+        sync.recoverInterruptedObjects()
+        val pending = sync.pendingSelection.first()
+        assertTrue(pending.images)
+        assertEquals(1, pending.remaining)
+        assertTrue(runCatching { sync.resumeSelected(host, 443, selection) }.isFailure)
+        assertTrue(paths.isEmpty())
+        failAt = ""
+        val fresh = preview()
+        val changed = fresh.map { it.copy(contentHash = "0".repeat(64)) }
+        assertTrue(runCatching { sync.resumeSelected(host, 443, changed) }.isFailure)
+        assertTrue(runCatching { select(fresh, false) }.isFailure)
+        assertFalse(paths.any { it.startsWith("/media/") || "/chapter/" in it })
+        assertEquals(1, sync.resumeSelected(host, 443, fresh).downloaded)
+        assertEquals(0, db.syncJournal().count())
+        assertEquals(1, paths.count { it.startsWith("/media/") })
+        assertTrue(db.syncJournal().stagedPage().isEmpty())
     }
 }

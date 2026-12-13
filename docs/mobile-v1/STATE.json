@@ -24,7 +24,7 @@
     "A05": "partial_48_native_cards_daily_compact_compare_favorites",
     "A06": "partial_validated_queue_and_transactional_answers",
     "A07": "partial_bounded_lab_steps_and_checkpoints",
-    "A08": "partial_windows_v2_contract_pending_ci_and_durable_resume",
+    "A08": "partial_contract_verified_and_recovery_pending_ci",
     "A09": "partial_personal_backup_roundtrip_tls_default",
     "A10": "open",
     "A11": "open"
@@ -43,11 +43,11 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "A08.1: verify CI for strict Windows v2 contract and cancellation. Then A08.2: recover pending selections and staged objects safely across process interruption. Keep device, backup, A05 and signing work open.",
+  "next_action": "A08.2: inspect CI of Room 2->3 queue, failure recovery and simulated restart on SDK 26/35. Validate larger transfers, stale revisions and resource bounds. Keep physical devices, Windows live test, backups, A05 and signing open.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
-  "notes": "0.6.37 code 52, arm64-v8a Debug, 48 local reference cards. Favorites are local and excluded from v3 backup. HTTPS by default, legacy HTTP needs explicit private LAN consent. CI has ephemeral signing certificates. No in-place upgrade, private Windows import or physical device test.",
+  "notes": "0.6.38 code 53, arm64-v8a Debug, 48 local reference cards. Favorites are local and excluded from v3 backup. HTTPS by default, legacy HTTP needs explicit private LAN consent. CI has ephemeral signing certificates. No in-place upgrade, private Windows import or physical device test.",
   "source_audit": {
     "head": "6e0164bddcbe8bee303759db78403cf3f23520ff",
     "run": 48962840282,
@@ -63,25 +63,25 @@
     ]
   },
   "last_verified_build": {
-    "sha": "4b64b01457fd5df2f6642f6a5de828a9162230b2",
-    "run": 48967996678,
-    "unit_passed": 198,
-    "apk_bytes": 11106977,
-    "apk_sha256": "7622aab367a3cf36f33dda9821b9c524da5d2748804abdc3d26975925483c262",
-    "certificate_sha256": "cf6caa42f7e19ee9dc9ce438579f05afbd6a806854876570cd4ce3c1b429a261",
-    "artifact_id": 16614385997,
-    "artifact_expires": "2026-12-26T11:22:08Z",
+    "sha": "ead87510e1924b16e59750d92618b0eda43a3d66",
+    "run": 49077903844,
+    "unit_passed": 207,
+    "apk_bytes": 11123361,
+    "apk_sha256": "37728ce4509bb7530dd255cb83dec2c68f49e8d71dc3c1ed149991680ea44eff",
+    "certificate_sha256": "eec8b9c1817bce6eab2f30f30ad1df268c678840a211b2837833e579a68d1092",
+    "artifact_id": 16660873021,
+    "artifact_expires": "2026-12-27T06:43:52Z",
     "conclusion": "success"
   },
   "last_green_source": {
-    "sha": "4b64b01457fd5df2f6642f6a5de828a9162230b2",
-    "run": 48967996678,
-    "unit_passed": 198,
-    "apk_bytes": 11106977,
-    "apk_sha256": "7622aab367a3cf36f33dda9821b9c524da5d2748804abdc3d26975925483c262",
-    "certificate_sha256": "cf6caa42f7e19ee9dc9ce438579f05afbd6a806854876570cd4ce3c1b429a261",
-    "artifact_id": 16614385997,
-    "artifact_expires": "2026-12-26T11:22:08Z",
+    "sha": "ead87510e1924b16e59750d92618b0eda43a3d66",
+    "run": 49077903844,
+    "unit_passed": 207,
+    "apk_bytes": 11123361,
+    "apk_sha256": "37728ce4509bb7530dd255cb83dec2c68f49e8d71dc3c1ed149991680ea44eff",
+    "certificate_sha256": "eec8b9c1817bce6eab2f30f30ad1df268c678840a211b2837833e579a68d1092",
+    "artifact_id": 16660873021,
+    "artifact_expires": "2026-12-27T06:43:52Z",
     "conclusion": "success"
   },
   "report_files": [
@@ -94,7 +94,7 @@
   "windows_live_sync_tested": false,
   "upgrade_tested": false,
   "app_schema": {
-    "content": 2,
+    "content": 3,
     "user": 15,
     "personal_backup": 3,
     "windows_sync": 2

@@ -136,6 +136,19 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                LaunchedEffect(startupReady) {
+                    if (startupReady) {
+                        try {
+                            repository.recoverInterruptedObjects()
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // Never block offline study. The next explicit transfer retries recovery.
+                            android.util.Log.w("MindUnlockStartup", "Pending media recovery deferred")
+                        }
+                    }
+                }
+
                 MindUnlockTheme(theme) {
                     // This runs only after the first successful composition. If
                     // rendering the dashboard crashes, the next launch enters recovery.

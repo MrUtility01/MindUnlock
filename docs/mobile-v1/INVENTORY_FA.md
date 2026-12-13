@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 80 و در آزمون 36 است. 25 صفحهٔ متصل به ناوبری، 22 رابط DAO و 113 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 82 و در آزمون 37 است. 25 صفحهٔ متصل به ناوبری، 23 رابط DAO و 118 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -156,6 +156,11 @@
 | StudyTaskDao | getById | study_tasks | تکی یا تجمیع | suspend |
 | StudyTaskDao | observeAll | study_tasks | بدون حد SQL | Flow |
 | StudyTaskDao | searchMindMapSources | study_tasks | پارامتر | suspend |
+| SyncJournalDao | count | sync_pending | تکی یا تجمیع | suspend |
+| SyncJournalDao | observeSummary | sync_pending | تکی یا تجمیع | Flow |
+| SyncJournalDao | pendingPage | sync_pending | 40 | suspend |
+| SyncJournalDao | referenced | media_cache | تکی یا تجمیع | suspend |
+| SyncJournalDao | stagedPage | sync_staged | 32 | suspend |
 
 ## سایر متدها، نوشتن و تراکنش‌ها
 
@@ -183,6 +188,7 @@
 | ProgressDao | complete, createIfAbsent, deleteAll, markOpened, markRead, recordAnswer, updateOpened, upsert, upsertAll |
 | ServerConfigDao | upsert |
 | StudyTaskDao | delete, deleteAll, upsert, upsertAll |
+| SyncJournalDao | enqueue, finish, forget, release, reserve |
 
 ## خواندن‌های مشترک دو پایگاه
 
@@ -230,11 +236,11 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 
 | فایل Kotlin برنامه | بایت | خط |
 |---|---:|---:|
-| ui/StudyScreens.kt | 153767 | 2427 |
+| ui/StudyScreens.kt | 156995 | 2491 |
 | GrowthPathScreen.kt | 53635 | 202 |
 | data/remote/GitHubContentSyncRepository.kt | 39483 | 712 |
 | data/local/UserDatabase.kt | 33334 | 544 |
-| MainActivity.kt | 32645 | 541 |
+| MainActivity.kt | 33283 | 554 |
 | MindMapScreen.kt | 32436 | 547 |
 | LearningEngineScreen.kt | 30710 | 484 |
 | ui/DashboardScreen.kt | 23107 | 347 |
@@ -242,9 +248,9 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | QuickReference.kt | 19696 | 72 |
 | UserDataBackupCodec.kt | 19559 | 285 |
 | LaterTopicsScreen.kt | 19330 | 349 |
+| data/repository/SyncRepository.kt | 18721 | 394 |
 | LearningProfileScreen.kt | 18115 | 261 |
 | BackupRestoreScreen.kt | 17192 | 279 |
-| data/repository/SyncRepository.kt | 16932 | 354 |
 | ui/GitHubBrowserScreen.kt | 15550 | 256 |
 | JournalScreen.kt | 15474 | 257 |
 | ui/GitHubAuthCard.kt | 14689 | 241 |
@@ -257,13 +263,14 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | UserDataBackupManager.kt | 9098 | 170 |
 | data/local/MindDumpWorkflow.kt | 9085 | 173 |
 | CrashDiagnostics.kt | 8553 | 199 |
-| data/local/Entities.kt | 8485 | 240 |
+| data/local/Entities.kt | 8517 | 240 |
 | data/local/ContentSearch.kt | 7606 | 144 |
 | ui/ContentBrowser.kt | 7132 | 113 |
 | data/repository/ProgressRepository.kt | 7107 | 122 |
 | PersianDate.kt | 6627 | 161 |
+| data/local/AppDatabase.kt | 6622 | 166 |
 | StartupRecoveryActivity.kt | 6536 | 149 |
-| data/local/AppDatabase.kt | 6509 | 165 |
+| data/repository/SyncRecovery.kt | 6418 | 127 |
 | data/local/PersonalPagesDao.kt | 6114 | 127 |
 | ui/RoadmapCatalogScreen.kt | 5658 | 86 |
 | data/local/LegacyDatabaseMigrator.kt | 5619 | 98 |
@@ -273,8 +280,8 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | LearningPathPolicy.kt | 4848 | 132 |
 | data/repository/LearningRepository.kt | 4787 | 82 |
 | data/repository/StudyPagesRepository.kt | 4723 | 75 |
+| data/repository/SyncImages.kt | 4689 | 86 |
 | data/local/DashboardDao.kt | 4614 | 95 |
-| data/repository/SyncImages.kt | 4332 | 81 |
 | RoadmapCatalog.kt | 4184 | 68 |
 | data/repository/StudyQueueRepository.kt | 4025 | 85 |
 | ui/ReaderGallery.kt | 3812 | 78 |
@@ -294,6 +301,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/local/LabPagesDao.kt | 2697 | 64 |
 | LearningStagePolicy.kt | 2552 | 39 |
 | MobileIcons.kt | 2541 | 84 |
+| data/local/SyncJournalDao.kt | 2426 | 69 |
 | data/local/ContentMigration.kt | 2280 | 44 |
 | data/repository/SyncEndpointPolicy.kt | 1892 | 43 |
 | ReviewPolicy.kt | 1833 | 41 |
