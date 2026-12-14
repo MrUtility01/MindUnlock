@@ -1,0 +1,135 @@
+{
+  "regression": {
+    "media": {
+      "absent_after": {
+        "p50_ms": 0.0,
+        "p95_ms": 0.01,
+        "rows": 0
+      },
+      "absent_before": {
+        "p50_ms": 7.97,
+        "p95_ms": 10.29,
+        "rows": 0
+      },
+      "added_db_bytes": 8232960,
+      "files": 100000,
+      "format": "synthetic 1x1 RGB PNG",
+      "media_array_bytes": 13977781,
+      "migration_s": 0.056,
+      "plan_after": [
+        "SCAN CONSTANT ROW",
+        "SCALAR SUBQUERY 1",
+        "SEARCH media_cache USING COVERING INDEX index_media_cache_localPath (localPath=?)"
+      ],
+      "plan_before": [
+        "SCAN CONSTANT ROW",
+        "SCALAR SUBQUERY 1",
+        "SCAN media_cache"
+      ],
+      "platform": "x86_64",
+      "python": "3.12.16",
+      "repetitions": 10,
+      "seed_s": 3.836,
+      "sha256_verified": 100000,
+      "sqlite": "3.55.0",
+      "total_bytes": 6900000,
+      "verify_s": 0.987
+    },
+    "study": {
+      "baseline": {
+        "p50_ms": 225.54,
+        "p95_ms": 237.62,
+        "rows": 157755
+      },
+      "content": 100000,
+      "dashboard": {
+        "p50_ms": 71.22,
+        "p95_ms": 78.56,
+        "rows": 17
+      },
+      "frequent": {
+        "p50_ms": 74.28,
+        "p95_ms": 86.92,
+        "rows": 31
+      },
+      "platform": "x86_64",
+      "python": "3.12.16",
+      "rare": {
+        "p50_ms": 1.83,
+        "p95_ms": 2.37,
+        "rows": 31
+      },
+      "repetitions": 6,
+      "sqlite": "3.55.0"
+    }
+  },
+  "scope": "host Python validation and in-memory SQLite using Room migration SQL, no Android execution",
+  "sqlite": "3.55.0",
+  "synthetic": {
+    "added": 1,
+    "cards": 1,
+    "categories": 1,
+    "commands": 1,
+    "conflict_rollback": true,
+    "identical": 0,
+    "plan": [
+      "SEARCH reference_cards USING INDEX index_reference_cards_risk_id (risk=? AND id>?)"
+    ],
+    "reimport_added": 0,
+    "risks": {
+      "read": 1
+    },
+    "sha256": "9b87eb17fb7a3871758f72fcc927e66f73071785750b95ca02bf53e1791d2b11",
+    "topics": 1,
+    "total": 1,
+    "without_commands": 0
+  },
+  "windows": [
+    {
+      "added": 348,
+      "cards": 348,
+      "categories": 34,
+      "commands": 297,
+      "conflict_rollback": true,
+      "identical": 0,
+      "plan": [
+        "SEARCH reference_cards USING INDEX index_reference_cards_risk_id (risk=? AND id>?)"
+      ],
+      "reimport_added": 0,
+      "risks": {
+        "change": 17,
+        "info": 70,
+        "read": 257,
+        "remote": 4
+      },
+      "sha256": "e453eb78802a992f0dd79c967459362565168aa3eb6d0c59e8ef1d3f7d65056b",
+      "topics": 50,
+      "total": 348,
+      "version": "0.22.35",
+      "without_commands": 70
+    },
+    {
+      "added": 222,
+      "cards": 570,
+      "categories": 55,
+      "commands": 560,
+      "conflict_rollback": true,
+      "identical": 348,
+      "plan": [
+        "SEARCH reference_cards USING INDEX index_reference_cards_risk_id (risk=? AND id>?)"
+      ],
+      "reimport_added": 0,
+      "risks": {
+        "change": 22,
+        "info": 133,
+        "read": 404,
+        "remote": 11
+      },
+      "sha256": "5dcae45ef1d86ab284656b279d349207e98ae8307a5475c45ff12f96ffc37046",
+      "topics": 232,
+      "total": 570,
+      "version": "0.22.52",
+      "without_commands": 70
+    }
+  ]
+}

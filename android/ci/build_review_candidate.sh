@@ -10,6 +10,7 @@ if grep -qi 'sherpa-onnx' app/build.gradle.kts; then echo 'Audio runtime still p
 # Build tracked source only.
 python3 -B ci/mobile_inventory.py --check
 python3 -B ci/windows_v2_check.py
+python3 -B ci/reference_check.py
 python3 -B ci/fts_check.py
 python3 -B ci/study_benchmark.py --rows 5000 --repeat 2
 python3 -B ci/media_benchmark.py --files 1000 --repeat 3

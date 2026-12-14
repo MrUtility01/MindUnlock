@@ -1,0 +1,110 @@
+package com.mindunlock.app.reference
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.unit.LayoutDirection
+import com.mindunlock.app.QuickReference
+import com.mindunlock.app.data.local.AppDatabase
+import com.mindunlock.app.ui.theme.MindUnlockTheme
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.SQLiteMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w360dp-h800dp")
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
+class ReferenceScreenTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val app = RuntimeEnvironment.getApplication()
+    private val db = AppDatabase.open(app, "reference-screen.db")
+    private val prefs = app.getSharedPreferences("reference-screen-test", 0)
+    private var activity: ActivityController<ComponentActivity>? = null
+
+    private fun show(node: String = "") {
+        compose.runOnUiThread {
+            val host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            activity = host
+            host.get().setContent {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    MindUnlockTheme {
+                        ReferenceScreen(prefs, db, node) { fail("Unexpected chapter launch") }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun awaitLabel(label: String) {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @After fun close() {
+        compose.runOnUiThread { activity?.pause()?.stop()?.destroy() }
+        db.close()
+        app.deleteDatabase("reference-screen.db")
+        prefs.edit().clear().commit()
+    }
+
+    @Test fun legacyFavoriteAnswerIsHiddenUntilRevealAndGradePersists() {
+        prefs.edit().putStringSet(QuickReference.FAVORITES_KEY, setOf("dns")).commit()
+        show()
+        compose.onNodeWithText("مرور و پشتیبان").performClick()
+        awaitLabel("نمایش پاسخ")
+        val answer = QuickReference.cards.first { it.id == "dns" }.command
+        compose.onNodeWithText(answer).assertDoesNotExist()
+        compose.onNodeWithText("نمایش پاسخ").performClick()
+        compose.onNodeWithText(answer).assertExists()
+        compose.onNodeWithText("خوب").performScrollTo().performClick()
+        awaitLabel("اکنون کارتی برای مرور ندارید.")
+        val state = runBlocking { ReferenceLearning(prefs).snapshot() }
+        assertEquals(1, state.reviews.getValue("dns").days)
+        compose.onNodeWithText("پشتیبان و بازیابی").performClick()
+        compose.onNodeWithText("ذخیرهٔ پشتیبان رمزگذاری‌شده").assertIsNotEnabled()
+    }
+
+    @Test fun nodeOpensImportedCardAndRiskyCopyRequiresConfirmation() {
+        val store = ReferenceStore(app, db)
+        val raw = File("../../docs/mobile-v1/fixtures/reference.example.json").readText()
+            .replace("\"risk\": \"read\"", "\"risk\": \"change\"")
+        val id = runBlocking {
+            val preview = store.preview { raw.byteInputStream() }
+            val uid = preview.rows.single().identity.id
+            store.importSelected(preview, setOf(uid)) { raw.byteInputStream() }
+            db.references().detail(uid)!!.nodeId
+        }
+        show(id)
+        awaitLabel("مشاهده")
+        compose.onNodeWithText("مشاهده").performClick()
+        awaitLabel("هشدار منبع")
+        compose.onNodeWithText("کپی دستور").performScrollTo().performClick()
+        compose.onNodeWithText("کپی متن").assertExists()
+        compose.onNodeWithText("لغو").performClick()
+        compose.onNodeWithText("متن کپی شد.").assertDoesNotExist()
+        compose.onNodeWithText("ذخیره").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            "win:fixture-network-read" in prefs.getStringSet(QuickReference.FAVORITES_KEY, emptySet()).orEmpty()
+        }
+        compose.onNodeWithText("مرور و پشتیبان").performClick()
+        awaitLabel("نمایش پاسخ")
+        compose.onNodeWithText("هشدار منبع").assertDoesNotExist()
+        compose.onNodeWithText("نمایش پاسخ").performClick()
+        awaitLabel("هشدار منبع")
+    }
+}

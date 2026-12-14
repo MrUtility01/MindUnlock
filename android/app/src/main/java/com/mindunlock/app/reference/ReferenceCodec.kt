@@ -149,11 +149,11 @@ internal object ReferenceCodec {
         require(caseFields.containsAll(record.keySet()) && idPattern.matches(caseKey) &&
             record.text("node_id", 40) == node && record.text("kind", 32) in kinds &&
             record.text("level", 20) in setOf("basic","intermediate","advanced")) { INVALID }
-        record.text("title", 250)
-        record.text("symptom", 6000)
-        record.text("diagnosis", 12000)
-        record.text("solution", 12000)
-        record.text("verification", 8000)
+        require(record.text("title", 250).trim().length >= 3) { INVALID }
+        require(record.text("symptom", 6000).trim().length >= 5) { INVALID }
+        require(record.text("diagnosis", 12000).trim().length >= 5) { INVALID }
+        require(record.text("solution", 12000).trim().length >= 5) { INVALID }
+        require(record.text("verification", 8000).trim().length >= 5) { INVALID }
         for (key in listOf("environment","cause","prevention","rollback","reference","tags")) {
             record.text(key, when (key) {
                 "environment" -> 2000

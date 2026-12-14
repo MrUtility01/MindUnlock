@@ -57,6 +57,8 @@ class ReferenceCodecTest {
         val invalid = listOf(
             record("a/b"), record("x", "unknown"), record("x").apply { addProperty("node_id","other") },
             record("x").apply { getAsJsonObject("case").addProperty("node_id","other") },
+            record("x").apply { getAsJsonObject("case").addProperty("symptom","  1  ") },
+            record("x").apply { getAsJsonObject("case").addProperty("title","1") },
             record("x").apply { addProperty("node_title","نام اشتباه") },
             record("x").apply { addProperty("review","2026-02-31") },
             record("x").apply { add("references", JsonArray().apply { add("file:///data/example") }) },

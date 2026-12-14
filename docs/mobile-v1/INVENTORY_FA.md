@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 91 و در آزمون 40 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 125 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 91 و در آزمون 41 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 125 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -271,7 +271,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/remote/GitHubWriteRepository.kt | 11601 | 215 |
 | ui/GitHubContentSyncCard.kt | 11146 | 197 |
 | data/remote/GitHubPublicRepository.kt | 10964 | 216 |
-| reference/ReferenceCodec.kt | 10586 | 209 |
+| reference/ReferenceCodec.kt | 10786 | 209 |
 | LearningAnalytics.kt | 10234 | 232 |
 | UserDataBackupManager.kt | 9869 | 191 |
 | reference/ReferenceImportScreen.kt | 9846 | 166 |
@@ -364,6 +364,8 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 - `implementation("com.squareup.retrofit2:converter-gson:2.11.0")`
 - `implementation("com.google.code.gson:gson:2.11.0")`
 - `implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")`
+- `testImplementation(composeBom)`
+- `testImplementation("androidx.compose.ui:ui-test-junit4")`
 - `testImplementation("junit:junit:4.13.2")`
 - `testImplementation("org.robolectric:robolectric:4.14.1")`
 
