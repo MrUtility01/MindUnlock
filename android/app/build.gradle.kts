@@ -14,8 +14,8 @@ android {
         applicationId = "com.mindunlock.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
-        versionName = "0.6.38"
+        versionCode = 54
+        versionName = "0.6.39"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // GitHub App Client ID is a public identifier, not a credential or secret.
         buildConfigField("String", "GITHUB_APP_CLIENT_ID", "\"Iv23li8i213BD0rRdrpI\"")

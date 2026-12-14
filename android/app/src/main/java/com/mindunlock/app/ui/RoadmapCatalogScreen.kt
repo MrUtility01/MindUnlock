@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 private fun normalizeSearch(s: String) = s.lowercase(java.util.Locale.ROOT).replace('ي','ی').replace('ك','ک').replace('\u200c',' ').trim()
 
 @Composable
-internal fun RoadmapCatalogScreen(db: AppDatabase, onOpenChapter: (String) -> Unit, onSync: () -> Unit) {
+internal fun RoadmapCatalogScreen(db: AppDatabase, onOpenChapter: (String) -> Unit, onSync: () -> Unit, onReferences: (String) -> Unit) {
     val context = LocalContext.current
     val result by produceState<Result<List<RoadmapNode>>?>(null, context) {
         value = withContext(Dispatchers.IO) { runCatching { RoadmapCatalog.load(context) } }
@@ -51,6 +51,10 @@ internal fun RoadmapCatalogScreen(db: AppDatabase, onOpenChapter: (String) -> Un
         }
         val visible = remember(filtered, page) { filtered.drop(page*50).take(50) }
         val visibleIds = remember(visible) { visible.map { it.chapterId } }
+        val counts by remember(db, visible) {
+            db.references().counts(visible.map { it.id })
+        }.collectAsStateWithLifecycle(initialValue = emptyList())
+        val byNode = remember(counts) { counts.associate { it.nodeId to it.total } }
         val available by remember(db, visibleIds) {
             db.chapterDao().observeAvailableRoadmapIds(visibleIds)
         }.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -68,6 +72,11 @@ internal fun RoadmapCatalogScreen(db: AppDatabase, onOpenChapter: (String) -> Un
                     Column(Modifier.padding(12.dp)) {
                         Text(n.title, style=MaterialTheme.typography.titleMedium)
                         Text(if(children>0) PersianDate.toPersianDigits("$children زیرفصل") else "عنوان آموزشی", style=MaterialTheme.typography.bodySmall)
+                        byNode[n.id]?.let { count ->
+                            TextButton(onClick = { onReferences(n.id) }) {
+                                Text(PersianDate.toPersianDigits("$count کارت مرجع ویندوز"))
+                            }
+                        }
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             if(children>0) TextButton(onClick={parent=n.id; query=""; page=0}) {Text("زیرفصل‌ها")}
                             if(n.chapterId in availableSet) TextButton(onClick={onOpenChapter(n.chapterId)}) {Text("مطالعه")}

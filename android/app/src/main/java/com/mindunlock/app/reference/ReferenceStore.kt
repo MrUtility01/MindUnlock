@@ -20,7 +20,8 @@ internal enum class CardState { NEW, IDENTICAL, CONFLICT }
 
 internal data class ImportRow(
     val identity: ReferenceIdentity, val title: String, val category: String, val risk: String,
-    val reviewed: String, val state: CardState = CardState.NEW
+    val reviewed: String, val state: CardState = CardState.NEW,
+    val searchName: String = QuickReference.normalize("$title $category")
 )
 
 internal data class ReferencePreview(val sourceDigest: String, val rows: List<ImportRow>)

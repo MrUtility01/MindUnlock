@@ -131,7 +131,7 @@ fun QuickReferenceScreen(preferences: SharedPreferences) {
 }
 
 @Composable
-private fun ReferenceCode(command: String) {
+internal fun ReferenceCode(command: String) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
             Text(command, modifier = Modifier.padding(10.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)

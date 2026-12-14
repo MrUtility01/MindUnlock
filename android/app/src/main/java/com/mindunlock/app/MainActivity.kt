@@ -78,6 +78,7 @@ import androidx.compose.ui.Alignment
 import kotlinx.coroutines.withContext
 import com.mindunlock.app.ui.theme.MindUnlockTheme
 import com.mindunlock.app.ui.GitHubBrowserScreen
+import com.mindunlock.app.reference.ReferenceScreen
 import com.mindunlock.app.ui.RoadmapCatalogScreen
 
 class MainActivity : ComponentActivity() {
@@ -275,6 +276,7 @@ private fun MindUnlockRoot(
 ) {
     var screen by rememberSaveable { mutableStateOf("home") }
     var previousScreen by rememberSaveable { mutableStateOf("home") }
+    var referenceNode by rememberSaveable { mutableStateOf("") }
     var selectedChapter by rememberSaveable { mutableStateOf("") }
     var selectedItem by rememberSaveable { mutableStateOf("") }
     var showTopMenu by rememberSaveable { mutableStateOf(false) }
@@ -285,7 +287,7 @@ private fun MindUnlockRoot(
         "reader" -> "مطالعه"
         "courses" -> "مسیر پیشرفت فناوری اطلاعات"
         "archive" -> "آرشیو دانش"
-        "reference" -> "مرجع سریع آفلاین"
+        "reference", "topicReferences" -> "مرجع سریع آفلاین"
         "mindmap" -> "نقشه ذهنی و گراف دانش"
         "flashcards" -> "فلش‌کارت و مرور فاصله‌دار"
         "notes" -> "دفتر یادداشت"
@@ -313,7 +315,7 @@ private fun MindUnlockRoot(
     fun back() {
         screen = when (screen) {
             "reader" -> previousScreen
-            "chapter" -> "courses"
+            "chapter", "topicReferences" -> "courses"
             "subject" -> "courses"
             "sync", "github", "settings", "profile", "learning", "growth", "mindmap", "more", "quiz", "exam", "review", "labs", "planner", "progress", "bookmarks", "inbox", "journal", "later", "backup", "archive", "about" -> "home"
             else -> "home"
@@ -396,7 +398,7 @@ private fun MindUnlockRoot(
                 NavigationBarItem(selected = screen == "home", onClick = { screen = "home" }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("خانه") })
                 NavigationBarItem(selected = screen in listOf("courses", "subject", "chapter", "reader"), onClick = { screen = "courses" }, icon = { Icon(MobileIcons.Book, null) }, label = { Text("مطالعه") })
                 NavigationBarItem(selected = screen in listOf("flashcards", "review"), onClick = { screen = "flashcards" }, icon = { Icon(MobileIcons.Bookmark, null) }, label = { Text("مرور") })
-                NavigationBarItem(selected = screen == "reference", onClick = { screen = "reference" }, icon = { Icon(MobileIcons.Notes, null) }, label = { Text("مرجع") })
+                NavigationBarItem(selected = screen == "reference" || screen == "topicReferences", onClick = { screen = "reference" }, icon = { Icon(MobileIcons.Notes, null) }, label = { Text("مرجع") })
                 NavigationBarItem(selected = screen == "more", onClick = { screen = "more" }, icon = { Icon(MobileIcons.MoreHoriz, null) }, label = { Text("بیشتر") })
             }
         }
@@ -425,9 +427,14 @@ private fun MindUnlockRoot(
                         }
                     }
                 })
-                "courses", "growth", "subject" -> RoadmapCatalogScreen(repository.database, onOpenChapter = { id -> selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" })
+                "courses", "growth", "subject" -> RoadmapCatalogScreen(repository.database,
+                    onOpenChapter = { id -> selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" },
+                    onReferences = { node -> referenceNode = node; screen = "topicReferences" })
                 "chapter" -> ChapterContentScreen(repository.database, selectedChapter, onItemClick = { uid -> selectedItem = uid; previousScreen = "chapter"; screen = "reader" })
-                "reference" -> QuickReferenceScreen(preferences)
+                "reference", "topicReferences" -> ReferenceScreen(
+                    preferences, repository.database, if (screen == "topicReferences") referenceNode else "",
+                    onChapter = { id -> selectedChapter = id; screen = "chapter" }
+                )
                 "archive" -> KnowledgeArchiveScreen(repository.database, onOpenItem = { uid -> selectedItem = uid; previousScreen = "archive"; screen = "reader" })
                 "mindmap" -> MindMapScreen(userDatabase)
                 "reader" -> ReaderScreen(repository.database, userDatabase, selectedItem, preferences)
