@@ -46,6 +46,9 @@ interface ReferenceDao {
     @Query("SELECT id FROM reference_cards WHERE id IN (:ids) LIMIT 100")
     suspend fun present(ids: List<String>): List<String>
 
+    @Query("SELECT title FROM reference_cards WHERE id = :id LIMIT 1")
+    suspend fun title(id: String): String?
+
     @Query("SELECT COUNT(*) FROM reference_cards")
     fun observeCount(): Flow<Int>
 

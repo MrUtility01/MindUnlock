@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 89 و در آزمون 40 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 124 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 91 و در آزمون 40 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 125 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -34,6 +34,7 @@
 | QuizScreen | exam, quiz | ui/StudyScreens.kt |
 | ReaderScreen | reader | ui/StudyScreens.kt |
 | ReferenceImportScreen | بدون مسیر مستقیم | reference/ReferenceImportScreen.kt |
+| ReferencePracticeScreen | بدون مسیر مستقیم | reference/ReferencePracticeScreen.kt |
 | ReferenceScreen | reference, topicReferences | reference/ReferenceScreen.kt |
 | RoadmapCatalogScreen | courses, growth, subject | ui/RoadmapCatalogScreen.kt |
 | SettingsScreen | settings | ui/StudyScreens.kt |
@@ -158,6 +159,7 @@
 | ReferenceDao | observeCount | reference_cards | تکی یا تجمیع | Flow |
 | ReferenceDao | present | reference_cards | 100 | suspend |
 | ReferenceDao | referencePage | reference_cards | ۳۱، RawQuery | suspend |
+| ReferenceDao | title | reference_cards | تکی یا تجمیع | suspend |
 | ServerConfigDao | get | server_config | تکی یا تجمیع | suspend |
 | StudyTaskDao | findBySourceMindDumpId | study_tasks | تکی یا تجمیع | suspend |
 | StudyTaskDao | getAll | study_tasks | بدون حد SQL | suspend |
@@ -259,20 +261,21 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | UserDataBackupCodec.kt | 19657 | 285 |
 | LaterTopicsScreen.kt | 19330 | 349 |
 | LearningProfileScreen.kt | 18115 | 261 |
-| BackupRestoreScreen.kt | 16405 | 268 |
+| BackupRestoreScreen.kt | 16729 | 269 |
+| reference/ReferenceScreen.kt | 15918 | 282 |
 | ui/GitHubBrowserScreen.kt | 15550 | 256 |
 | JournalScreen.kt | 15474 | 257 |
-| reference/ReferenceScreen.kt | 14834 | 257 |
 | ui/GitHubAuthCard.kt | 14689 | 241 |
 | data/remote/GitHubDeviceAuth.kt | 13461 | 287 |
+| reference/ReferencePracticeScreen.kt | 12125 | 220 |
 | data/remote/GitHubWriteRepository.kt | 11601 | 215 |
 | ui/GitHubContentSyncCard.kt | 11146 | 197 |
 | data/remote/GitHubPublicRepository.kt | 10964 | 216 |
 | reference/ReferenceCodec.kt | 10586 | 209 |
 | LearningAnalytics.kt | 10234 | 232 |
-| QuickReferenceScreen.kt | 9944 | 140 |
 | UserDataBackupManager.kt | 9869 | 191 |
 | reference/ReferenceImportScreen.kt | 9846 | 166 |
+| QuickReferenceScreen.kt | 9370 | 132 |
 | data/local/MindDumpWorkflow.kt | 9085 | 173 |
 | CrashDiagnostics.kt | 8553 | 199 |
 | data/local/Entities.kt | 8517 | 240 |
@@ -308,9 +311,10 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/local/ReaderMedia.kt | 3599 | 70 |
 | data/remote/GitHubRepositorySettings.kt | 3465 | 68 |
 | ui/GitHubRepositorySettingsCard.kt | 3428 | 54 |
+| reference/CommandActions.kt | 3113 | 66 |
 | StartupTemporaryCleanup.kt | 2991 | 75 |
+| data/local/ReferenceDao.kt | 2976 | 73 |
 | ui/theme/Theme.kt | 2875 | 76 |
-| data/local/ReferenceDao.kt | 2861 | 70 |
 | data/remote/LocalFingerprint.kt | 2764 | 63 |
 | PlannerPolicy.kt | 2731 | 69 |
 | data/local/LabPagesDao.kt | 2697 | 64 |

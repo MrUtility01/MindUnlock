@@ -21,7 +21,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mindunlock.app.PersianDate
-import com.mindunlock.app.QuickReference
 import com.mindunlock.app.QuickReferenceScreen
 import com.mindunlock.app.ReferenceCode
 import com.mindunlock.app.data.local.AppDatabase
@@ -29,6 +28,7 @@ import com.mindunlock.app.data.local.ReferenceEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 
@@ -49,13 +49,33 @@ internal fun ReferenceScreen(
     val context = LocalContext.current
     val store = remember(db) { ReferenceStore(context, db) }
     val count by remember(db) { db.references().observeCount() }.collectAsStateWithLifecycle(initialValue = 0)
-    var windows by rememberSaveable(initialNode) { mutableStateOf(initialNode.isNotEmpty()) }
+    var bank by rememberSaveable(initialNode) { mutableIntStateOf(if (initialNode.isBlank()) 0 else 1) }
+    val learning = remember(preferences) { ReferenceLearning(preferences) }
+    val scope = rememberCoroutineScope()
+    var progress by remember(learning) { mutableStateOf<ReferenceState?>(null) }
+    var warning by remember { mutableStateOf("") }
+    LaunchedEffect(learning, bank) {
+        try {
+            progress = learning.snapshot()
+            warning = ""
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { warning = "خواندن منتخب‌ها ناموفق بود. اطلاعات قبلی محفوظ است." }
+    }
+    fun toggle(id: String) {
+        scope.launch {
+            try {
+                progress = learning.toggle(id)
+                warning = ""
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { warning = "ذخیرهٔ منتخب انجام نشد. ظرفیت و فضای آزاد را بررسی کنید." }
+        }
+    }
     var importing by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     if (importing) {
         ReferenceImportScreen(store, onClose = { importing = false }) {
             importing = false
-            windows = true
+            bank = 1
             notice = "${fa(it.added)} کارت اضافه شد. ${fa(it.unchanged)} کارت از قبل موجود بود."
         }
         return
@@ -63,30 +83,35 @@ internal fun ReferenceScreen(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(!windows, { windows = false }, label = { Text("همراه برنامه · ۴۸") })
-            FilterChip(windows, { windows = true }, label = { Text("ویندوز · ${fa(count)}") })
-            TextButton(onClick = { importing = true }) { Text("ورود فایل") }
+            FilterChip(bank == 0, { bank = 0 }, label = { Text("همراه · ۴۸") })
+            FilterChip(bank == 1, { bank = 1 }, label = { Text("ویندوز · ${fa(count)}") })
+            FilterChip(bank == 2, { bank = 2 }, label = { Text("مرور و پشتیبان") })
         }
+        if (warning.isNotEmpty()) Text(warning, color = MaterialTheme.colorScheme.error)
+        val current = progress
         Box(Modifier.weight(1f)) {
-            if (windows) WindowsCards(preferences, db, store, initialNode, count, notice, onChapter) {
-                importing = true
-            } else QuickReferenceScreen(preferences)
+            when (bank) {
+                1 -> WindowsCards(current?.favorites.orEmpty(), ::toggle, db, store, initialNode, count, notice, onChapter) {
+                    importing = true
+                }
+                2 -> if (current != null) {
+                    ReferencePracticeScreen(current, learning, db) { progress = it }
+                } else if (warning.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else -> QuickReferenceScreen(current?.favorites.orEmpty(), ::toggle)
+            }
         }
     }
 }
 
 @Composable
 private fun WindowsCards(
-    preferences: SharedPreferences, db: AppDatabase, store: ReferenceStore, initialNode: String,
+    favorites: Set<String>, toggle: (String) -> Unit, db: AppDatabase, store: ReferenceStore, initialNode: String,
     count: Int, notice: String, onChapter: (String) -> Unit, onImport: () -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var risk by rememberSaveable { mutableStateOf("") }
     var node by rememberSaveable(initialNode) { mutableStateOf(initialNode) }
     var savedOnly by rememberSaveable { mutableStateOf(false) }
-    var favorites by remember(preferences) {
-        mutableStateOf(preferences.getStringSet(QuickReference.FAVORITES_KEY, emptySet()).orEmpty().toSet())
-    }
     var expanded by rememberSaveable { mutableStateOf("") }
     var comparison by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var comparing by remember { mutableStateOf(false) }
@@ -127,6 +152,7 @@ private fun WindowsCards(
         RiskChips(risk) { risk = it }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onImport) { Text("ورود فایل") }
             FilterChip(savedOnly, { savedOnly = !savedOnly }, label = { Text("منتخب‌ها") })
             if (node.isNotEmpty()) FilterChip(true, { node = "" }, label = { Text("این سرفصل ×") })
             if (comparison.isNotEmpty()) {
@@ -154,11 +180,7 @@ private fun WindowsCards(
                                 TextButton(onClick = { expanded = if (expanded == row.id) "" else row.id }) {
                                     Text(if (expanded == row.id) "بستن" else "مشاهده")
                                 }
-                                TextButton(onClick = {
-                                    val next = if (row.id in favorites) favorites - row.id else favorites + row.id
-                                    preferences.edit().putStringSet(QuickReference.FAVORITES_KEY, next).apply()
-                                    favorites = next
-                                }) { Text(if (row.id in favorites) "حذف منتخب" else "ذخیره") }
+                                TextButton(onClick = { toggle(row.id) }) { Text(if (row.id in favorites) "حذف منتخب" else "ذخیره") }
                                 FilterChip(selected = row.id in comparison,
                                     enabled = row.id in comparison || comparison.size < 4,
                                     onClick = {
@@ -188,7 +210,9 @@ private fun RiskLabel(group: String, risk: String) {
 private data class Detail(val entry: ReferenceEntity, val json: JsonObject)
 
 @Composable
-internal fun WindowsDetail(db: AppDatabase, id: String, onChapter: ((String) -> Unit)?) {
+internal fun WindowsDetail(
+    db: AppDatabase, id: String, onChapter: ((String) -> Unit)?, after: (@Composable () -> Unit)? = null
+) {
     val clipboard = LocalClipboardManager.current
     val data by produceState<Result<Detail>?>(null, id) {
         value = withContext(Dispatchers.IO) {
@@ -219,7 +243,7 @@ internal fun WindowsDetail(db: AppDatabase, id: String, onChapter: ((String) -> 
             val code = cmd["text"].asString
             Text(cmd["shell"].asString, fontWeight = FontWeight.SemiBold)
             ReferenceCode(code)
-            TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { Text("کپی دستور") }
+            CommandActions(code, card.risk, root["warning"].asString)
         }
         Text("روش بررسی", fontWeight = FontWeight.SemiBold)
         Text(root["verification"].asString)
@@ -253,5 +277,6 @@ internal fun WindowsDetail(db: AppDatabase, id: String, onChapter: ((String) -> 
         root.getAsJsonArray("references").forEach { ref ->
             TextButton(onClick = { clipboard.setText(AnnotatedString(ref.asString)) }) { Text("کپی نشانی ${ref.asString}") }
         }
+        after?.invoke()
     }
 }

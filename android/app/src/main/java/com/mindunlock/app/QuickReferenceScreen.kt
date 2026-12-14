@@ -1,6 +1,6 @@
 package com.mindunlock.app
-import android.content.SharedPreferences
 import androidx.compose.foundation.layout.*
+import com.mindunlock.app.reference.CommandActions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -21,7 +21,7 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 @Composable
-fun QuickReferenceScreen(preferences: SharedPreferences) {
+internal fun QuickReferenceScreen(favorites: Set<String>, toggleFavorite: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf("") }
     var onlySaved by rememberSaveable { mutableStateOf(false) }
@@ -30,7 +30,6 @@ fun QuickReferenceScreen(preferences: SharedPreferences) {
     var openId by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var compare by rememberSaveable { mutableStateOf(false) }
-    var favorites by remember(preferences) { mutableStateOf(preferences.getStringSet(QuickReference.FAVORITES_KEY, emptySet()).orEmpty().toSet()) }
     val clipboard = LocalClipboardManager.current
     val daily = remember { QuickReference.daily(LocalDate.now().toEpochDay()) }
     var results by remember { mutableStateOf<List<ReferenceCard>>(emptyList()) }
@@ -42,11 +41,6 @@ fun QuickReferenceScreen(preferences: SharedPreferences) {
         results = withContext(Dispatchers.Default) { QuickReference.search(query, group, if (onlySaved) favorites else null) }
         listState.scrollToItem(0)
         loading = false
-    }
-    fun toggleFavorite(id: String) {
-        val next = if (id in favorites) favorites - id else favorites + id
-        preferences.edit().putStringSet(QuickReference.FAVORITES_KEY, next).apply()
-        favorites = next
     }
     if (compare) {
         AlertDialog(onDismissRequest = { compare = false }, title = { Text("مقایسه مرجع‌ها") }, text = {
@@ -94,7 +88,7 @@ fun QuickReferenceScreen(preferences: SharedPreferences) {
                         ReferenceCode(daily.command)
                         Text(daily.verification, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Text(daily.caution, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(daily.command)) }) { Text("کپی دستور") }
+                        CommandActions(daily.command)
                     }
                 }
             }
@@ -112,11 +106,9 @@ fun QuickReferenceScreen(preferences: SharedPreferences) {
                             Text("مستندات پیشنهادی؛ اجرا روی تجهیزات تأیید نشده است.", style = MaterialTheme.typography.labelSmall)
                             TextButton(onClick = { clipboard.setText(AnnotatedString(card.source)) }) { Text("کپی نشانی مستندات") }
                         }
+                        CommandActions(card.command)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(onClick = { clipboard.setText(AnnotatedString(card.command)) }) { Text("کپی") }
                             TextButton(onClick = { toggleFavorite(card.id) }) { Text(if (card.id in favorites) "حذف منتخب" else "ذخیره") }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (compact) TextButton(onClick = { openId = if (expanded) "" else card.id }) { Text(if (expanded) "بستن" else "جزئیات") }
                             FilterChip(selected = card.id in selected, enabled = card.id in selected || selected.size < 4, onClick = {
                                 selected = ArrayList(if (card.id in selected) selected - card.id else selected + card.id)
@@ -125,7 +117,7 @@ fun QuickReferenceScreen(preferences: SharedPreferences) {
                     }
                 }
             }
-            item { Text("منتخب‌ها محلی‌اند و هنوز در فایل پشتیبان JSON وارد نمی‌شوند. هیچ دستور یا فیلتر به‌طور خودکار اجرا نمی‌شود.", style = MaterialTheme.typography.bodySmall) }
+            item { Text("برای انتقال منتخب‌ها و زمان‌بندی آن‌ها از بخش «مرور» همین صفحه پشتیبان بگیرید. هیچ دستوری خودکار اجرا نمی‌شود.", style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
