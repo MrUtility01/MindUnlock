@@ -107,10 +107,11 @@ class ReferenceScreenTest {
         compose.onNodeWithText("کپی متن").assertExists()
         compose.onNodeWithText("لغو").performClick()
         compose.onNodeWithText("متن کپی شد.").assertDoesNotExist()
-        compose.onNodeWithText("ذخیره").performScrollTo().performClick()
-        compose.waitUntil(10_000) {
-            "win:fixture-network-read" in prefs.getStringSet(QuickReference.FAVORITES_KEY, emptySet()).orEmpty()
-        }
+        compose.onNodeWithText("کپی متن").assertDoesNotExist()
+        compose.onNodeWithText("ذخیره").performScrollTo().assertIsDisplayed().performClick()
+        // Observe the recomposition on the test clock before reading persisted data.
+        awaitLabel("حذف منتخب")
+        assertEquals(setOf("win:fixture-network-read"), prefs.getStringSet(QuickReference.FAVORITES_KEY, null))
         compose.onNodeWithText("مرور و پشتیبان").performClick()
         awaitLabel("نمایش پاسخ")
         compose.onNodeWithText("هشدار منبع").assertDoesNotExist()

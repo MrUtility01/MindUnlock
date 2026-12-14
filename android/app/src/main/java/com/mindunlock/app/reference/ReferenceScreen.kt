@@ -174,7 +174,6 @@ private fun WindowsCards(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             RiskLabel(row.category, row.risk)
                             Text(row.title, fontWeight = FontWeight.SemiBold)
-                            if (expanded == row.id) WindowsDetail(db, row.id, onChapter)
                             Row(Modifier.horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { expanded = if (expanded == row.id) "" else row.id }) {
@@ -187,6 +186,7 @@ private fun WindowsCards(
                                         comparison = ArrayList(if (row.id in comparison) comparison - row.id else comparison + row.id)
                                     }, label = { Text("مقایسه") })
                             }
+                            if (expanded == row.id) WindowsDetail(db, row.id, onChapter)
                         }
                     }
                 }
