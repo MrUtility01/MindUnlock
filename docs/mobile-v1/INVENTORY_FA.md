@@ -157,7 +157,7 @@
 | ReferenceDao | detail | reference_cards | تکی یا تجمیع | suspend |
 | ReferenceDao | identities | reference_cards | 40 | suspend |
 | ReferenceDao | observeCount | reference_cards | تکی یا تجمیع | Flow |
-| ReferenceDao | present | reference_cards | 100 | suspend |
+| ReferenceDao | present | reference_cards | 50 | suspend |
 | ReferenceDao | referencePage | reference_cards | ۳۱، RawQuery | suspend |
 | ReferenceDao | title | reference_cards | تکی یا تجمیع | suspend |
 | ServerConfigDao | get | server_config | تکی یا تجمیع | suspend |
@@ -267,7 +267,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | JournalScreen.kt | 15474 | 257 |
 | ui/GitHubAuthCard.kt | 14689 | 241 |
 | data/remote/GitHubDeviceAuth.kt | 13461 | 287 |
-| reference/ReferencePracticeScreen.kt | 12125 | 220 |
+| reference/ReferencePracticeScreen.kt | 12474 | 227 |
 | data/remote/GitHubWriteRepository.kt | 11601 | 215 |
 | ui/GitHubContentSyncCard.kt | 11146 | 197 |
 | data/remote/GitHubPublicRepository.kt | 10964 | 216 |
@@ -279,12 +279,12 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/local/MindDumpWorkflow.kt | 9085 | 173 |
 | CrashDiagnostics.kt | 8553 | 199 |
 | data/local/Entities.kt | 8517 | 240 |
-| reference/ReferenceLearning.kt | 8032 | 169 |
+| reference/ReferenceLearning.kt | 8214 | 175 |
 | data/local/ContentSearch.kt | 7606 | 144 |
+| reference/ReferenceStore.kt | 7238 | 140 |
 | ui/ContentBrowser.kt | 7132 | 113 |
 | data/repository/ProgressRepository.kt | 7107 | 122 |
 | data/repository/SyncJson.kt | 7105 | 128 |
-| reference/ReferenceStore.kt | 6776 | 131 |
 | data/local/AppDatabase.kt | 6710 | 167 |
 | PersianDate.kt | 6627 | 161 |
 | StartupRecoveryActivity.kt | 6536 | 149 |
@@ -313,7 +313,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/GitHubRepositorySettingsCard.kt | 3428 | 54 |
 | reference/CommandActions.kt | 3113 | 66 |
 | StartupTemporaryCleanup.kt | 2991 | 75 |
-| data/local/ReferenceDao.kt | 2976 | 73 |
+| data/local/ReferenceDao.kt | 2975 | 73 |
 | ui/theme/Theme.kt | 2875 | 76 |
 | data/remote/LocalFingerprint.kt | 2764 | 63 |
 | PlannerPolicy.kt | 2731 | 69 |

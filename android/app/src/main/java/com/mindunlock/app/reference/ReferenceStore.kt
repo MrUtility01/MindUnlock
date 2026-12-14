@@ -112,20 +112,29 @@ internal class ReferenceStore(context: Context, private val db: AppDatabase) {
         val params = mutableListOf<Any>(after)
         if (risk.isNotEmpty()) { filters += "risk = ?"; params += risk }
         if (nodeId.isNotEmpty()) { filters += "nodeId = ?"; params += nodeId }
-        if (selected != null) {
-            val keys = selected.filter { it.startsWith("win:") }
-            if (keys.isEmpty()) return@withContext ReferencePage(emptyList(), false)
-            // Comma cannot occur within a validated ID. Avoid the SQLite variable limit.
-            filters += "instr(?, ',' || id || ',') > 0"
-            params += keys.joinToString(",", ",", ",")
-        }
         QuickReference.normalize(query.take(160)).split(' ').filter(String::isNotEmpty).take(12).forEach {
             filters += "instr(searchText, ?) > 0"
             params += it
         }
-        val sql = "SELECT id,nodeId,title,category,risk,reviewed FROM reference_cards WHERE " +
-            filters.joinToString(" AND ") + " ORDER BY id LIMIT 31"
-        val rows = dao.referencePage(SimpleSQLiteQuery(sql, params.toTypedArray()))
+        val prefix = "SELECT id,nodeId,title,category,risk,reviewed FROM reference_cards WHERE " +
+            filters.joinToString(" AND ")
+        val sort = " ORDER BY id LIMIT 31"
+        val rows = if (selected == null) {
+            dao.referencePage(SimpleSQLiteQuery(prefix + sort, params.toTypedArray()))
+        } else {
+            // Ordered disjoint sets keep pagination stable and allow primary-key lookup
+            // instead of a linear membership test for every row in the entire bank.
+            val result = ArrayList<ReferenceSummary>(31)
+            val keys = selected.filter { it.startsWith("win:") && it > after }.sorted()
+            for (batch in keys.chunked(50)) {
+                currentCoroutineContext().ensureActive()
+                val clause = batch.joinToString(",", " AND id IN (", ")") { "?" }
+                val next = dao.referencePage(SimpleSQLiteQuery(prefix + clause + sort, (params + batch).toTypedArray()))
+                result.addAll(next.take(31 - result.size))
+                if (result.size == 31) break
+            }
+            result
+        }
         ReferencePage(rows.take(30), rows.size > 30)
     }
 }

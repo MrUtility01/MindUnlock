@@ -28,13 +28,20 @@ internal fun ReferencePracticeScreen(
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     var refresh by remember { mutableIntStateOf(0) }
+    var available by remember(db, state.favorites, refresh) { mutableStateOf<Set<String>?>(null) }
     var queue by remember(refresh, state) { mutableStateOf<ReferenceQueue?>(null) }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var transfer by remember { mutableStateOf(false) }
     LaunchedEffect(state, refresh) {
         try {
-            queue = withContext(Dispatchers.IO) { state.queue(db.references(), System.currentTimeMillis()) }
+            val cached = available
+            val (present, schedule) = withContext(Dispatchers.IO) {
+                val keys = cached ?: state.available(db.references())
+                keys to state.queue(keys, System.currentTimeMillis())
+            }
+            available = present
+            queue = schedule
             list.scrollToItem(0)
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { message = "بررسی کارت‌های سررسیده ناموفق بود. دوباره تلاش کنید." }
@@ -159,7 +166,7 @@ private fun ReferenceTransfer(
     }
     fun transferFile(uri: android.net.Uri?, writing: Boolean) {
         if (uri == null) { password = ""; return }
-        if (password.length < 8) { status = "رمز را دوباره وارد کنید."; return }
+        if (password.length !in 8..128) { status = "رمز را دوباره وارد کنید."; return }
         perform {
             val secret = password.toCharArray()
             password = ""
@@ -203,16 +210,16 @@ private fun ReferenceTransfer(
         Text("این فایل جدا از پشتیبان شخصی است و فقط شناسه‌ها و زمان مرور را دارد. خود فایل کارت‌های ویندوز را هم نگه دارید.")
         Text("رمز را در جای امن نگه دارید. بدون آن بازیابی ممکن نیست.", color = MaterialTheme.colorScheme.error)
         Text("${fa(state.favorites.size)} منتخب و ${fa(state.reviews.size)} سابقهٔ مرور")
-        OutlinedTextField(password, { password = it.take(128) }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("گذرواژهٔ فایل · حداقل ۸ نویسه") }, singleLine = true,
+        OutlinedTextField(password, { password = it }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("گذرواژهٔ فایل · ۸ تا ۱۲۸ نویسه") }, isError = password.length > 128, singleLine = true,
             enabled = !busy, visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status)
-        Button(enabled = !busy && password.length >= 8, modifier = Modifier.fillMaxWidth(),
+        Button(enabled = !busy && password.length in 8..128, modifier = Modifier.fillMaxWidth(),
             onClick = { save.launch("MindUnlock-Reference-v1.json") }) { Text("ذخیرهٔ پشتیبان رمزگذاری‌شده") }
-        OutlinedButton(enabled = !busy && password.length >= 8, modifier = Modifier.fillMaxWidth(),
+        OutlinedButton(enabled = !busy && password.length in 8..128, modifier = Modifier.fillMaxWidth(),
             onClick = { open.launch(arrayOf("application/json","application/octet-stream","text/plain")) }) {
             Text("انتخاب فایل و پیش‌نمایش بازیابی")
         }

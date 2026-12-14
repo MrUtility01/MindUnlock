@@ -211,5 +211,17 @@ class ReferenceImportTest {
         } while (page.hasNext)
         assertEquals(ids, seen)
         assertEquals(30, store.page(risk = "change").rows.size)
+        val favorites = ids + setOf("dns","win:absent")
+        val schedule = ReferenceState(favorites).queue(db.references(), 1700000000000L)
+        assertEquals(571, schedule.due.size)
+        assertEquals(1, schedule.missing)
+        val expected = plan.rows.filter { it.risk == "change" }.map { it.identity.id }.sorted()
+        val actual = mutableListOf<String>()
+        do {
+            val page = store.page(risk = "change", selected = favorites, after = actual.lastOrNull().orEmpty())
+            actual.addAll(page.rows.map { it.id })
+        } while (page.hasNext)
+        assertEquals(expected, actual)
+        assertTrue(store.page(selected = setOf("win:' OR 1=1 --")).rows.isEmpty())
     }
 }

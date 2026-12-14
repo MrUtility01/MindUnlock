@@ -48,12 +48,18 @@ internal data class ReferenceState(
         return copy(reviews = reviews + (id to stamp))
     }
 
-    suspend fun queue(dao: ReferenceDao, now: Long): ReferenceQueue {
+    suspend fun available(dao: ReferenceDao): Set<String> {
         val present = favorites.filterTo(mutableSetOf()) { it in builtIn }
-        favorites.filter { it.startsWith("win:") }.chunked(100).forEach {
+        favorites.filter { it.startsWith("win:") }.chunked(50).forEach {
             currentCoroutineContext().ensureActive()
             present.addAll(dao.present(it))
         }
+        return present
+    }
+
+    suspend fun queue(dao: ReferenceDao, now: Long): ReferenceQueue = queue(available(dao), now)
+
+    fun queue(present: Set<String>, now: Long): ReferenceQueue {
         // Already-due reviews first, then unstudied cards. Missing content never blocks the queue.
         val due = present.filter { (reviews[it]?.dueAt ?: 0) <= now }
             .sortedWith(compareBy<String> { reviews[it]?.dueAt ?: Long.MAX_VALUE }.thenBy { it })

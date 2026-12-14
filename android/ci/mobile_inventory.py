@@ -74,6 +74,8 @@ def inventory():
             if "referencePage" in methods:
                 methods.remove("referencePage")
                 assert "ORDER BY id LIMIT 31" in sources["reference/ReferenceStore.kt"]
+                assert "WHERE id IN (:ids) LIMIT 50" in sources["data/local/ReferenceDao.kt"]
+                assert "chunked(50)" in sources["reference/ReferenceLearning.kt"]
                 dao_rows.append((dao, "referencePage", "reference_cards", "۳۱، RawQuery", "suspend"))
             writes.append((dao,", ".join(sorted(methods)) or "—"))
     digest = catalog()
