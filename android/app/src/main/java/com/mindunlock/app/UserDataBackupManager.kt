@@ -1,6 +1,7 @@
 package com.mindunlock.app
 
 import android.content.Context
+import com.mindunlock.app.reference.ReferenceLearning
 import com.mindunlock.app.data.local.UserDatabase
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
@@ -54,8 +55,8 @@ object UserDataBackupManager {
             userDb.mindMapDao().deleteAllNodes()
         }
 
-        if (!context.getSharedPreferences("mindunlock_preferences", Context.MODE_PRIVATE).edit().remove(QuickReference.FAVORITES_KEY).commit()) {
-            throw IOException("حذف منتخب‌های مرجع کامل نشد.")
+        if (!ReferenceLearning(context.getSharedPreferences("mindunlock_preferences", Context.MODE_PRIVATE)).clear()) {
+            throw IOException("حذف منتخب‌ها و مرور مرجع کامل نشد.")
         }
         listOf(
             File(context.filesDir, "backup-safety"),

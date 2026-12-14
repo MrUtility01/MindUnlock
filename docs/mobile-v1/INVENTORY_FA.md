@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 88 و در آزمون 39 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 123 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 89 و در آزمون 40 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 124 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -156,6 +156,7 @@
 | ReferenceDao | detail | reference_cards | تکی یا تجمیع | suspend |
 | ReferenceDao | identities | reference_cards | 40 | suspend |
 | ReferenceDao | observeCount | reference_cards | تکی یا تجمیع | Flow |
+| ReferenceDao | present | reference_cards | 100 | suspend |
 | ReferenceDao | referencePage | reference_cards | ۳۱، RawQuery | suspend |
 | ServerConfigDao | get | server_config | تکی یا تجمیع | suspend |
 | StudyTaskDao | findBySourceMindDumpId | study_tasks | تکی یا تجمیع | suspend |
@@ -270,11 +271,12 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | reference/ReferenceCodec.kt | 10586 | 209 |
 | LearningAnalytics.kt | 10234 | 232 |
 | QuickReferenceScreen.kt | 9944 | 140 |
+| UserDataBackupManager.kt | 9869 | 191 |
 | reference/ReferenceImportScreen.kt | 9846 | 166 |
-| UserDataBackupManager.kt | 9831 | 190 |
 | data/local/MindDumpWorkflow.kt | 9085 | 173 |
 | CrashDiagnostics.kt | 8553 | 199 |
 | data/local/Entities.kt | 8517 | 240 |
+| reference/ReferenceLearning.kt | 8032 | 169 |
 | data/local/ContentSearch.kt | 7606 | 144 |
 | ui/ContentBrowser.kt | 7132 | 113 |
 | data/repository/ProgressRepository.kt | 7107 | 122 |
@@ -308,9 +310,9 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/GitHubRepositorySettingsCard.kt | 3428 | 54 |
 | StartupTemporaryCleanup.kt | 2991 | 75 |
 | ui/theme/Theme.kt | 2875 | 76 |
+| data/local/ReferenceDao.kt | 2861 | 70 |
 | data/remote/LocalFingerprint.kt | 2764 | 63 |
 | PlannerPolicy.kt | 2731 | 69 |
-| data/local/ReferenceDao.kt | 2729 | 67 |
 | data/local/LabPagesDao.kt | 2697 | 64 |
 | LearningStagePolicy.kt | 2552 | 39 |
 | MobileIcons.kt | 2541 | 84 |

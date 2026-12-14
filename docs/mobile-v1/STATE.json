@@ -21,7 +21,7 @@
     "A02": "bounded_queries_100k_host_media_and_10120_record_robolectric_restore_verified_device_pending",
     "A03": "open",
     "A04": "partial_catalog_hash_reader_fts",
-    "A05": "partial_engine_verified_ui_pending_ci_and_review",
+    "A05": "partial_ui_and_import_verified_companion_pending_ci",
     "A06": "partial_validated_queue_and_transactional_answers",
     "A07": "partial_bounded_lab_steps_and_checkpoints",
     "A08": "partial_windows_v2_contract_selective_media_and_room3_recovery_verified_live_zip_and_device_open",
@@ -43,11 +43,11 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Verify A05.2 SAF and browser CI. Next implement a separate versioned export/merge for favorites and spaced review without changing the existing v3 backup. Add fixtures and check real Windows cards privately. Keep hardware, live v2 and ZIP, signing, upgrades and release open.",
+  "next_action": "Verify A05.3 companion backup and progress CI. Wire the explicit encrypted export/merge, favorites and due-only review for both banks. Run private host compatibility checks and document remaining device gates.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
-  "notes": "0.6.39 code 54 UI pending CI. Content database 4. Built-in 48 cards preserved. Local favorites excluded from backup v3. No live Windows sync, device, same-certificate upgrade, downgrade or release. HTTPS default, HTTP private LAN opt-in.",
+  "notes": "0.6.39 code 54 Debug. 48 bundled references, explicit Windows JSON selection. Companion state has a separate encrypted format v1. Hardware, upgrade, live sync and release pending.",
   "source_audit": {
     "head": "6e0164bddcbe8bee303759db78403cf3f23520ff",
     "run": 48962840282,
@@ -63,25 +63,25 @@
     ]
   },
   "last_verified_build": {
-    "sha": "3078c59549e60579c31335ef98a7209d78cc1a9b",
-    "run": 49376305442,
+    "sha": "a1fe1504033dad07c9bfa4319d2c3ee8e4a956c9",
+    "run": 49377373030,
     "unit_passed": 238,
-    "apk_bytes": 11188897,
-    "apk_sha256": "aa6106c2aff231dfbb572335ec929cd14dcfaf2c1fef1c59f289c81f57356de6",
-    "certificate_sha256": "e6c24aac118c791fef97ffcae2a56eabde4f47721f3ea1755141ba39b4102a83",
-    "artifact_id": 16801848229,
-    "artifact_expires": "2026-12-28T19:47:07Z",
+    "apk_bytes": 11270817,
+    "apk_sha256": "17afaa95bd6bb5d395ffa3af0442b9b5c6ac9f5cb15def0e00437e52d59e68b7",
+    "certificate_sha256": "610ac5691990ea694b78ea4815c6da69af0c34fda8e3f7c927968efafad41342",
+    "artifact_id": 16801268877,
+    "artifact_expires": "2026-12-28T19:52:33Z",
     "conclusion": "success"
   },
   "last_green_source": {
-    "sha": "3078c59549e60579c31335ef98a7209d78cc1a9b",
-    "run": 49376305442,
+    "sha": "a1fe1504033dad07c9bfa4319d2c3ee8e4a956c9",
+    "run": 49377373030,
     "unit_passed": 238,
-    "apk_bytes": 11188897,
-    "apk_sha256": "aa6106c2aff231dfbb572335ec929cd14dcfaf2c1fef1c59f289c81f57356de6",
-    "certificate_sha256": "e6c24aac118c791fef97ffcae2a56eabde4f47721f3ea1755141ba39b4102a83",
-    "artifact_id": 16801848229,
-    "artifact_expires": "2026-12-28T19:47:07Z",
+    "apk_bytes": 11270817,
+    "apk_sha256": "17afaa95bd6bb5d395ffa3af0442b9b5c6ac9f5cb15def0e00437e52d59e68b7",
+    "certificate_sha256": "610ac5691990ea694b78ea4815c6da69af0c34fda8e3f7c927968efafad41342",
+    "artifact_id": 16801268877,
+    "artifact_expires": "2026-12-28T19:52:33Z",
     "conclusion": "success"
   },
   "report_files": [
@@ -100,7 +100,8 @@
     "content": 4,
     "user": 15,
     "personal_backup": 3,
-    "windows_sync": 2
+    "windows_sync": 2,
+    "reference_state": 1
   },
   "windows_source_checks": {
     "versions": [
