@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 83 و در آزمون 38 است. 25 صفحهٔ متصل به ناوبری، 23 رابط DAO و 118 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 86 و در آزمون 39 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 123 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -150,6 +150,11 @@
 | ProgressDao | getAll | progress | بدون حد SQL | suspend |
 | ProgressDao | observeAll | progress | بدون حد SQL | Flow |
 | ProgressDao | observeItem | progress | تکی یا تجمیع | Flow |
+| ReferenceDao | counts | reference_cards | 50 | Flow |
+| ReferenceDao | detail | reference_cards | تکی یا تجمیع | suspend |
+| ReferenceDao | identities | reference_cards | 40 | suspend |
+| ReferenceDao | observeCount | reference_cards | تکی یا تجمیع | Flow |
+| ReferenceDao | referencePage | reference_cards | ۳۱، RawQuery | suspend |
 | ServerConfigDao | get | server_config | تکی یا تجمیع | suspend |
 | StudyTaskDao | findBySourceMindDumpId | study_tasks | تکی یا تجمیع | suspend |
 | StudyTaskDao | getAll | study_tasks | بدون حد SQL | suspend |
@@ -186,6 +191,7 @@
 | NoteDao | delete, deleteAll, insertFromMindDump, upsert, upsertAll |
 | PersonalPagesDao | editNode, editNote |
 | ProgressDao | complete, createIfAbsent, deleteAll, markOpened, markRead, recordAnswer, updateOpened, upsert, upsertAll |
+| ReferenceDao | insert |
 | ServerConfigDao | upsert |
 | StudyTaskDao | delete, deleteAll, upsert, upsertAll |
 | SyncJournalDao | enqueue, finish, forget, release, reserve |
@@ -258,6 +264,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/remote/GitHubWriteRepository.kt | 11601 | 215 |
 | ui/GitHubContentSyncCard.kt | 11146 | 197 |
 | data/remote/GitHubPublicRepository.kt | 10964 | 216 |
+| reference/ReferenceCodec.kt | 10586 | 209 |
 | LearningAnalytics.kt | 10234 | 232 |
 | QuickReferenceScreen.kt | 9943 | 140 |
 | UserDataBackupManager.kt | 9831 | 190 |
@@ -268,8 +275,9 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/ContentBrowser.kt | 7132 | 113 |
 | data/repository/ProgressRepository.kt | 7107 | 122 |
 | data/repository/SyncJson.kt | 7105 | 128 |
+| data/local/AppDatabase.kt | 6710 | 167 |
+| reference/ReferenceStore.kt | 6701 | 130 |
 | PersianDate.kt | 6627 | 161 |
-| data/local/AppDatabase.kt | 6622 | 166 |
 | StartupRecoveryActivity.kt | 6536 | 149 |
 | data/repository/SyncRecovery.kt | 6418 | 127 |
 | data/local/PersonalPagesDao.kt | 6114 | 127 |
@@ -298,6 +306,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/theme/Theme.kt | 2875 | 76 |
 | data/remote/LocalFingerprint.kt | 2764 | 63 |
 | PlannerPolicy.kt | 2731 | 69 |
+| data/local/ReferenceDao.kt | 2729 | 67 |
 | data/local/LabPagesDao.kt | 2697 | 64 |
 | LearningStagePolicy.kt | 2552 | 39 |
 | MobileIcons.kt | 2541 | 84 |

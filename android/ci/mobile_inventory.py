@@ -71,6 +71,10 @@ def inventory():
             if "observeSearchPage" in methods:
                 methods.remove("observeSearchPage")
                 dao_rows.append((dao,"observeSearchPage","content_items","۳۱، RawQuery","Flow"))
+            if "referencePage" in methods:
+                methods.remove("referencePage")
+                assert "ORDER BY id LIMIT 31" in sources["reference/ReferenceStore.kt"]
+                dao_rows.append((dao, "referencePage", "reference_cards", "۳۱، RawQuery", "suspend"))
             writes.append((dao,", ".join(sorted(methods)) or "—"))
     digest = catalog()
     lines = ["# موجودی کد و مسیرهای خواندن اندروید", "",

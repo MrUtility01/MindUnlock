@@ -65,7 +65,7 @@ class SyncRecoveryTest {
             sql.version = 2
         }
         assertEquals(0, journal.count())
-        assertEquals(3, db.openHelper.readableDatabase.version)
+        assertEquals(4, db.openHelper.readableDatabase.version)
         assertEquals("محفوظ", db.chapterDao().get("c")!!.title)
         assertEquals("legacy", db.contentItemDao().get("u")!!.rawJson)
         assertEquals(1, db.contentItemDao().get("u")!!.reviewKind)

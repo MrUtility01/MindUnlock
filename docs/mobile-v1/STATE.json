@@ -2,7 +2,7 @@
   "schema_version": 1,
   "project": "MindUnlock Mobile 1.0",
   "branch": "refactor/android-v1-lite",
-  "date": "2026-12-13",
+  "date": "2026-12-14",
   "baseline": {
     "android_version": "0.6.35",
     "android_commit": "1b0c30b139045074200a480649f674903459afef",
@@ -21,7 +21,7 @@
     "A02": "bounded_queries_100k_host_media_and_10120_record_robolectric_restore_verified_device_pending",
     "A03": "open",
     "A04": "partial_catalog_hash_reader_fts",
-    "A05": "partial_48_native_cards_daily_compact_compare_favorites",
+    "A05": "partial_reference_import_engine_pending_ci_ui_and_review",
     "A06": "partial_validated_queue_and_transactional_answers",
     "A07": "partial_bounded_lab_steps_and_checkpoints",
     "A08": "partial_windows_v2_contract_selective_media_and_room3_recovery_verified_live_zip_and_device_open",
@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Verify branch HEAD and compare any docs-only run with last_verified_build. Next implement A05 offline Windows reference-card import using synthetic fixtures, preview and explicit selection, scoped IDs, all four risk classes, strict validation, identical reimport and conflict rollback. Keep the 48 built-in cards, existing favorites and v3 backups intact. Use optional private Windows data only outside Git (348 cards in 0.22.35, 414 in 0.22.37). Then design versioned backup-compatible favorites and review. Keep G08 live v2 and ZIP, G02/G10 main-thread and low-RAM device profiling, real process death, stable signing and upgrade open. No release.",
+  "next_action": "A05.1: verify Room 3->4 and synthetic reference import in CI, then connect SAF preview, explicit selection and offline browsing with risk, status, sources, chapter links and local favorites. Preserve v3 personal backups and native 48 cards.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -97,7 +97,7 @@
   "windows_live_sync_tested": false,
   "upgrade_tested": false,
   "app_schema": {
-    "content": 3,
+    "content": 4,
     "user": 15,
     "personal_backup": 3,
     "windows_sync": 2
