@@ -156,7 +156,7 @@ fun BackupRestoreScreen(userDb: UserDatabase) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("پشتیبان‌گیری و بازیابی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("برای منتخب‌ها و زمان مرور کارت‌های مرجع، از صفحهٔ مرجع و بخش مرور، پشتیبان جداگانه بگیرید. فایل اصلی کارت‌های ویندوز را هم نگه دارید.", style = MaterialTheme.typography.bodyMedium)
+        Text("برای منتخب‌ها و زمان مرور کارت‌های مرجع، از صفحهٔ مرجع و بخش «مرور و پشتیبان»، پشتیبان جداگانه بگیرید. فایل اصلی کارت‌های ویندوز را هم نگه دارید.", style = MaterialTheme.typography.bodyMedium)
         Text("اطلاعات شخصی روی دستگاه نگهداری می‌شوند. برای انتقال به گوشی دیگر یا جلوگیری از ازدست‌رفتن اطلاعات، یک فایل پشتیبان JSON بساز.", style = MaterialTheme.typography.bodyMedium)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

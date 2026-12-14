@@ -117,7 +117,7 @@ internal fun QuickReferenceScreen(favorites: Set<String>, toggleFavorite: (Strin
                     }
                 }
             }
-            item { Text("برای انتقال منتخب‌ها و زمان‌بندی آن‌ها از بخش «مرور» همین صفحه پشتیبان بگیرید. هیچ دستوری خودکار اجرا نمی‌شود.", style = MaterialTheme.typography.bodySmall) }
+            item { Text("برای انتقال منتخب‌ها و زمان‌بندی آن‌ها از بخش «مرور و پشتیبان» همین صفحه پشتیبان بگیرید. هیچ دستوری خودکار اجرا نمی‌شود.", style = MaterialTheme.typography.bodySmall) }
         }
     }
 }

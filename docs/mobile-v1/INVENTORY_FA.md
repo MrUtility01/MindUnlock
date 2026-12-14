@@ -261,8 +261,8 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | UserDataBackupCodec.kt | 19657 | 285 |
 | LaterTopicsScreen.kt | 19330 | 349 |
 | LearningProfileScreen.kt | 18115 | 261 |
-| BackupRestoreScreen.kt | 16729 | 269 |
-| reference/ReferenceScreen.kt | 15918 | 282 |
+| BackupRestoreScreen.kt | 16751 | 269 |
+| reference/ReferenceScreen.kt | 15938 | 282 |
 | ui/GitHubBrowserScreen.kt | 15550 | 256 |
 | JournalScreen.kt | 15474 | 257 |
 | ui/GitHubAuthCard.kt | 14689 | 241 |
@@ -275,7 +275,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | LearningAnalytics.kt | 10234 | 232 |
 | UserDataBackupManager.kt | 9869 | 191 |
 | reference/ReferenceImportScreen.kt | 9846 | 166 |
-| QuickReferenceScreen.kt | 9370 | 132 |
+| QuickReferenceScreen.kt | 9388 | 132 |
 | data/local/MindDumpWorkflow.kt | 9085 | 173 |
 | CrashDiagnostics.kt | 8553 | 199 |
 | data/local/Entities.kt | 8517 | 240 |

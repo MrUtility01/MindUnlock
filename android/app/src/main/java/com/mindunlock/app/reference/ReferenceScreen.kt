@@ -178,7 +178,7 @@ private fun WindowsCards(
                             Row(Modifier.horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { expanded = if (expanded == row.id) "" else row.id }) {
-                                    Text(if (expanded == row.id) "بستن" else "مشاهده")
+                                    Text(if (expanded == row.id) "بستن کارت" else "مشاهدهٔ کارت")
                                 }
                                 TextButton(onClick = { toggle(row.id) }) { Text(if (row.id in favorites) "حذف منتخب" else "ذخیره") }
                                 FilterChip(selected = row.id in comparison,

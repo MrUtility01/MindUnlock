@@ -79,6 +79,16 @@ class ReferenceScreenTest {
         compose.onNodeWithText("ذخیرهٔ پشتیبان رمزگذاری‌شده").assertIsNotEnabled()
     }
 
+    @Test fun openingAndLeavingImportKeepsTheBankAndPreferencesEmpty() {
+        show()
+        compose.onNodeWithText("ویندوز · ۰").performClick()
+        compose.onNodeWithText("انتخاب فایل کارت‌ها").performClick()
+        compose.onNodeWithText("انتخاب فایل و پیش‌نمایش").assertIsEnabled()
+        compose.onNodeWithText("بازگشت").performClick()
+        compose.onNodeWithText("بانک ویندوز خالی است.").assertExists()
+        assertTrue(prefs.all.isEmpty())
+    }
+
     @Test fun nodeOpensImportedCardAndRiskyCopyRequiresConfirmation() {
         val store = ReferenceStore(app, db)
         val raw = File("../../docs/mobile-v1/fixtures/reference.example.json").readText()
@@ -90,8 +100,8 @@ class ReferenceScreenTest {
             db.references().detail(uid)!!.nodeId
         }
         show(id)
-        awaitLabel("مشاهده")
-        compose.onNodeWithText("مشاهده").performClick()
+        awaitLabel("مشاهدهٔ کارت")
+        compose.onNodeWithText("مشاهدهٔ کارت").performClick()
         awaitLabel("هشدار منبع")
         compose.onNodeWithText("کپی دستور").performScrollTo().performClick()
         compose.onNodeWithText("کپی متن").assertExists()
