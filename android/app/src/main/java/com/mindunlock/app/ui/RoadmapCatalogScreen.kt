@@ -152,7 +152,7 @@ internal fun RoadmapCatalogScreen(db: AppDatabase, onOpenChapter: (String) -> Un
                                 Text(it.title, style = MaterialTheme.typography.labelSmall)
                             }
                             Text(node.title, style = MaterialTheme.typography.titleMedium)
-                            if (children > 0) OutlinedButton(onClick = { descend(node.id) }) {
+                            if (children > 0) OutlinedButton(onClick = { descend(node.id) }, modifier = Modifier.testTag("descend-${node.id}")) {
                                 Text("${digits(children)} زیرفصل")
                             }
                             if (node.chapterId in available) Button(onClick = { onOpenChapter(node.chapterId) }) { Text("مطالعه") }

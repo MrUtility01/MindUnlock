@@ -36,15 +36,15 @@ class ReadingOffsetTest {
 
 class ReadingTestActivity : ComponentActivity() {
     var uid by mutableStateOf("first")
-    var visible by mutableStateOf(true)
+    var showReader by mutableStateOf(true)
     var scroll: ScrollState? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val height = if (savedInstanceState == null) 1600 else 2400
         setContent {
-            RetainedStudyRoute(if (visible) "reader" else "home", "chapter", uid, "") {
-                if (visible) {
+            RetainedStudyRoute(if (showReader) "reader" else "home", "chapter", uid, "") {
+                if (showReader) {
                     val position = rememberReadingScroll(uid)
                     SideEffect { scroll = position }
                     Box(Modifier.fillMaxSize().verticalScroll(position)) {
@@ -72,8 +72,8 @@ class ReadingPositionTest {
             compose.runOnIdle { old.dispatchRawDelta((extent / 2).toFloat()) }
             val saved = old.value
             assertTrue(saved > 0)
-            compose.runOnIdle { host.get().visible = false }
-            compose.runOnIdle { host.get().visible = true }
+            compose.runOnIdle { host.get().showReader = false }
+            compose.runOnIdle { host.get().showReader = true }
             compose.waitForIdle()
             assertEquals(saved, host.get().scroll!!.value)
             compose.runOnUiThread { host.recreate() }

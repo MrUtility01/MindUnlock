@@ -101,6 +101,15 @@ class AdaptiveStudyTest {
     @Test fun medium600() = matrix(600)
     @Test fun wide840() = matrix(840)
 
+    @Test fun returningFromBranchRestoresScrolledRoot() {
+        val root = RoadmapCatalog.load(app).filter { it.parentId == null }[9]
+        compose.onNodeWithTag("catalog-grid-1").performScrollToIndex(10)
+        compose.onNodeWithTag("descend-${root.id}").assertIsDisplayed().performClick()
+        compose.onNodeWithText("بازگشت").performClick()
+        compose.onNodeWithTag("topic-${root.id}").assertIsDisplayed()
+        compose.onNodeWithText("دریافت مطالب از ویندوز").assertDoesNotExist()
+    }
+
     @Test fun referenceUsesSideNavigationOnWideDisplaysAndRestoresBank() {
         compose.runOnIdle { width = 412; route = "reference" }
         compose.onNodeWithTag("reference-top").assertIsDisplayed()
