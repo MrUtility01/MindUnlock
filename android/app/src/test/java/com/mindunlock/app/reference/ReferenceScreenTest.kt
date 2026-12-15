@@ -14,6 +14,8 @@ import com.mindunlock.app.data.local.AppDatabase
 import com.mindunlock.app.ui.theme.MindUnlockTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -38,7 +40,7 @@ class ReferenceScreenTest {
 
     private fun show(node: String = "") {
         compose.runOnUiThread {
-            val host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            val host = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible().windowFocusChanged(true)
             activity = host
             host.get().setContent {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -110,7 +112,9 @@ class ReferenceScreenTest {
             store.importSelected(preview, setOf(uid)) { raw.byteInputStream() }
             db.references().detail(uid)!!.nodeId
         }
+        assertEquals(1, runBlocking { withTimeout(5000L) { db.references().observeCount().first() } })
         show(id)
+        awaitLabel("ویندوز · ۱")
         awaitLabel("مشاهدهٔ کارت")
         compose.onNodeWithText("مشاهدهٔ کارت").performClick()
         awaitLabel("هشدار منبع")
