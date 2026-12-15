@@ -130,6 +130,29 @@
       "total": 570,
       "version": "0.22.52",
       "without_commands": 70
+    },
+    {
+      "added": 63,
+      "cards": 633,
+      "categories": 59,
+      "commands": 623,
+      "conflict_rollback": true,
+      "identical": 570,
+      "plan": [
+        "SEARCH reference_cards USING INDEX index_reference_cards_risk_id (risk=? AND id>?)"
+      ],
+      "reimport_added": 0,
+      "risks": {
+        "change": 22,
+        "info": 133,
+        "read": 467,
+        "remote": 11
+      },
+      "sha256": "3955b36e2127c2de255e28bc4a7d40a732aa0532b0346a61ad5d92c877b14f14",
+      "topics": 278,
+      "total": 633,
+      "version": "0.22.56",
+      "without_commands": 70
     }
   ]
 }

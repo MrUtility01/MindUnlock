@@ -271,7 +271,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | data/remote/GitHubWriteRepository.kt | 11601 | 215 |
 | ui/GitHubContentSyncCard.kt | 11146 | 197 |
 | data/remote/GitHubPublicRepository.kt | 10964 | 216 |
-| reference/ReferenceCodec.kt | 10786 | 209 |
+| reference/ReferenceCodec.kt | 10890 | 210 |
 | LearningAnalytics.kt | 10234 | 232 |
 | UserDataBackupManager.kt | 9869 | 191 |
 | reference/ReferenceImportScreen.kt | 9846 | 166 |

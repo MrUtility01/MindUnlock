@@ -27,6 +27,7 @@ internal val riskNames = linkedMapOf(
 internal fun sourceVersion(hash: String): String = when (hash) {
     "e453eb78802a992f0dd79c967459362565168aa3eb6d0c59e8ef1d3f7d65056b" -> "ویندوز ۰٫۲۲٫۳۵"
     "5dcae45ef1d86ab284656b279d349207e98ae8307a5475c45ff12f96ffc37046" -> "ویندوز ۰٫۲۲٫۵۲"
+    "3955b36e2127c2de255e28bc4a7d40a732aa0532b0346a61ad5d92c877b14f14" -> "ویندوز ۰٫۲۲٫۵۶"
     else -> "نسخهٔ فایل نامشخص"
 }
 

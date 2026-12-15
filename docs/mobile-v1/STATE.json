@@ -2,7 +2,7 @@
   "schema_version": 1,
   "project": "MindUnlock Mobile 1.0",
   "branch": "refactor/android-v1-lite",
-  "date": "2026-12-14",
+  "date": "2026-12-15",
   "baseline": {
     "android_version": "0.6.35",
     "android_commit": "1b0c30b139045074200a480649f674903459afef",
@@ -19,9 +19,9 @@
     "A00": "source_inventory_runtime_dependencies_and_build_baseline_verified",
     "A01": "lite_debug_apk_verified_device_startup_pending",
     "A02": "bounded_queries_100k_host_media_and_10120_record_robolectric_restore_verified_device_pending",
-    "A03": "open",
+    "A03": "partial_compose_reference_360dp_rtl_sdk35",
     "A04": "partial_catalog_hash_reader_fts",
-    "A05": "partial_ui_favorite_order_and_observation_retest_pending",
+    "A05": "partial_635e351_verified_latest_633_synthetic_retest_pending",
     "A06": "partial_validated_queue_and_transactional_answers",
     "A07": "partial_bounded_lab_steps_and_checkpoints",
     "A08": "partial_windows_v2_contract_selective_media_and_room3_recovery_verified_live_zip_and_device_open",
@@ -33,9 +33,9 @@
     "G00": "passed_source_audit_and_ci_baseline",
     "G01": "partial",
     "G02": "partial",
-    "G03": "open",
+    "G03": "partial_reference_compose_360dp_rtl_sdk35",
     "G04": "partial",
-    "G05": "partial_host_570_and_synthetic_room_verified_device_pending",
+    "G05": "partial_host_633_synthetic_room_and_compose_verified_device_pending",
     "G06": "partial",
     "G07": "partial",
     "G08": "partial",
@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Check A05 Compose CI and fix any failures before certifying APK. Preserve 48 embedded cards, user v3 backups, 5110 catalog and encrypted companion. Continue with hardware SAF, G08 Windows v2 and ZIP, signing and upgrade. No release.",
+  "next_action": "Verify the Windows 0.22.56 label and synthetic 570 to 633 Room replay CI before APK handoff. Then A03 adaptive UI tests and SAF restoration. Hardware, upgrade, G08 ZIP and live v2 and G10 profiling open. No release.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -63,25 +63,25 @@
     ]
   },
   "last_verified_build": {
-    "sha": "312a3b357687882aa46232435f9993a41e0f42b6",
-    "run": 49378678446,
-    "unit_passed": 245,
+    "sha": "635e3518c681fe7bf88efd144f475950614e7b37",
+    "run": 49381140386,
+    "unit_passed": 248,
     "apk_bytes": 11336353,
-    "apk_sha256": "4bf970a6ebbe42aa6db5f94446da141d60e10296004374dde0fb81e501e13cba",
-    "certificate_sha256": "60ad284eae365cc30ee48d49edaf09c568a326d857bd9cc9cc44fb6e1d5abd41",
-    "artifact_id": 16804445311,
-    "artifact_expires": "2026-12-28T19:59:18Z",
+    "apk_sha256": "8af112fc4e8ad9db01b7e6f74c351726ed2d9bf813ce78628d196597875eff8a",
+    "certificate_sha256": "e6c9f432956575a41e44b7e81357c74e756b7f52a4c5099e7534ac21e9fb1740",
+    "artifact_id": 16804017042,
+    "artifact_expires": "2026-12-28T20:11:40Z",
     "conclusion": "success"
   },
   "last_green_source": {
-    "sha": "312a3b357687882aa46232435f9993a41e0f42b6",
-    "run": 49378678446,
-    "unit_passed": 245,
+    "sha": "635e3518c681fe7bf88efd144f475950614e7b37",
+    "run": 49381140386,
+    "unit_passed": 248,
     "apk_bytes": 11336353,
-    "apk_sha256": "4bf970a6ebbe42aa6db5f94446da141d60e10296004374dde0fb81e501e13cba",
-    "certificate_sha256": "60ad284eae365cc30ee48d49edaf09c568a326d857bd9cc9cc44fb6e1d5abd41",
-    "artifact_id": 16804445311,
-    "artifact_expires": "2026-12-28T19:59:18Z",
+    "apk_sha256": "8af112fc4e8ad9db01b7e6f74c351726ed2d9bf813ce78628d196597875eff8a",
+    "certificate_sha256": "e6c9f432956575a41e44b7e81357c74e756b7f52a4c5099e7534ac21e9fb1740",
+    "artifact_id": 16804017042,
+    "artifact_expires": "2026-12-28T20:11:40Z",
     "conclusion": "success"
   },
   "report_files": [
@@ -109,19 +109,22 @@
     "versions": [
       "0.22.35",
       "0.22.37",
-      "0.22.52"
+      "0.22.52",
+      "0.22.56"
     ],
     "catalog_match": true,
     "endpoint_fingerprints": 5,
     "reference_counts": [
       348,
       414,
-      570
+      570,
+      633
     ],
     "reference_imported": false,
     "host_reference_import_versions": [
       "0.22.35",
-      "0.22.52"
+      "0.22.52",
+      "0.22.56"
     ],
     "reference_imported_on_android_private_data": false
   },

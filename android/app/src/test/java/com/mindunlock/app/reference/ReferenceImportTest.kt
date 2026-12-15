@@ -38,6 +38,13 @@ class ReferenceCodecTest {
         return result
     }
 
+    @Test fun sourceLabelUsesExactFileDigestAndDoesNotGuessFromCount() {
+        val hash = "3955b36e2127c2de255e28bc4a7d40a732aa0532b0346a61ad5d92c877b14f14"
+        assertEquals("ویندوز ۰٫۲۲٫۵۶", sourceVersion(hash))
+        assertEquals("نسخهٔ فایل نامشخص", sourceVersion(hash.dropLast(1) + "0"))
+        assertEquals("نسخهٔ فایل نامشخص", sourceVersion(""))
+    }
+
     @Test fun allRiskClassesMultiCommandAndPermutedKeysRetainStableSemantics() = runBlocking {
         val rows = riskNames.keys.map { record(it, it) }
         rows.last().getAsJsonArray("commands").add(rows.last().getAsJsonArray("commands")[0].deepCopy())
@@ -197,10 +204,18 @@ class ReferenceImportTest {
     }
 
     @Test fun pagedSyntheticBankDoesNotSkipOrDuplicateAtBoundaries() = runBlocking {
-        val json = (0 until 570).joinToString(",", "[", "]") { record("card-$it",riskNames.keys.elementAt(it%4)).toString() }
+        val cards = (0 until 633).map { record("card-$it",riskNames.keys.elementAt(it%4)).toString() }
+        val original = cards.take(570).joinToString(",", "[", "]")
+        val first = store.preview { original.byteInputStream() }
+        assertEquals(570,store.importSelected(first, first.rows.map { it.identity.id }.toSet()) { original.byteInputStream() }.added)
+        val json = cards.joinToString(",", "[", "]")
         val plan = store.preview { json.byteInputStream() }
         val ids = plan.rows.map { it.identity.id }.toSet()
-        assertEquals(570,store.importSelected(plan, ids) { json.byteInputStream() }.added)
+        assertEquals(570,plan.rows.count { it.state == CardState.IDENTICAL })
+        assertEquals(63,plan.rows.count { it.state == CardState.NEW })
+        assertEquals(ImportResult(63,570), store.importSelected(plan, ids) { json.byteInputStream() })
+        reopen()
+        assertEquals(ImportResult(0,633), store.importSelected(plan, ids) { json.byteInputStream() })
         val seen = linkedSetOf<String>()
         var cursor = ""
         do {
@@ -213,7 +228,7 @@ class ReferenceImportTest {
         assertEquals(30, store.page(risk = "change").rows.size)
         val favorites = ids + setOf("dns","win:absent")
         val schedule = ReferenceState(favorites).queue(db.references(), 1700000000000L)
-        assertEquals(571, schedule.due.size)
+        assertEquals(634, schedule.due.size)
         assertEquals(1, schedule.missing)
         val expected = plan.rows.filter { it.risk == "change" }.map { it.identity.id }.sorted()
         val actual = mutableListOf<String>()
