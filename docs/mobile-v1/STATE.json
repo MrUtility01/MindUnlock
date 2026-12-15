@@ -19,7 +19,7 @@
     "A00": "source_inventory_runtime_dependencies_and_build_baseline_verified",
     "A01": "lite_debug_apk_verified_device_startup_pending",
     "A02": "bounded_queries_100k_host_media_and_10120_record_robolectric_restore_verified_device_pending",
-    "A03": "partial_native_reference_pending_ci",
+    "A03": "partial_adaptive_catalog_16_cases_reference_resize_reader_recreation_synthetic_saf_sdk35",
     "A04": "partial_catalog_hash_reader_fts",
     "A05": "partial_room4_selective_import_encrypted_merge_and_review_verified_device_pending",
     "A06": "partial_validated_queue_and_transactional_answers",
@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Verify native graphics on SDK 34 and 35 for reference count. Continue A03 rotation, full reference matrix and paragraph anchors. Real SAF, process death, low RAM, Windows live, ZIP and upgrade open. No release.",
+  "next_action": "Compare HEAD docs run with dbbf5db (262 tests). Recheck imported count on API 34/35, then A03/G03 and A04 actual rotation, IME, reference matrix and stable paragraph anchors after delayed media. Physical SAF, real process death, low-RAM profiling, Windows live v2 and ZIP, signing and upgrade open. No release.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -74,14 +74,14 @@
     "conclusion": "success"
   },
   "last_green_source": {
-    "sha": "69815ecfc03491c9dd72e5e7911509881d2b3178",
-    "run": 49521309238,
-    "unit_passed": 261,
+    "sha": "dbbf5db12521df0c20f6c50e1915d92b15e12e4e",
+    "run": 49526907350,
+    "unit_passed": 262,
     "apk_bytes": 11352737,
-    "apk_sha256": "b9c8c56a5e69c4ea096372073522eebcb70772034f59962f64dec1e0ecc66eb8",
-    "certificate_sha256": "155ba04d3f4775452a1069291b7bc0cdd85f8cd79eab8de25d8cff8505bd0a38",
-    "artifact_id": 16868584331,
-    "artifact_expires": "2026-12-29T10:44:27Z",
+    "apk_sha256": "509191b962ee8c2969a01d5de8b2f9ee85382593fceb22a8c0170b62f0fa31f6",
+    "certificate_sha256": "f8b7fb358a0f032bb8a5483090040f260410d4c7d473bb21342b786bb9e4dce7",
+    "artifact_id": 16872511067,
+    "artifact_expires": "2026-12-29T11:15:56Z",
     "conclusion": "success"
   },
   "report_files": [
