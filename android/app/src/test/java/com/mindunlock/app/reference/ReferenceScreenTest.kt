@@ -102,6 +102,7 @@ class ReferenceScreenTest {
         assertTrue(prefs.all.isEmpty())
     }
 
+    @Config(sdk = [34, 35], qualifiers = "w360dp-h800dp")
     @Test fun nodeOpensImportedCardAndRiskyCopyRequiresConfirmation() {
         val store = ReferenceStore(app, db)
         val raw = File("../../docs/mobile-v1/fixtures/reference.example.json").readText()

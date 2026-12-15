@@ -19,7 +19,7 @@
     "A00": "source_inventory_runtime_dependencies_and_build_baseline_verified",
     "A01": "lite_debug_apk_verified_device_startup_pending",
     "A02": "bounded_queries_100k_host_media_and_10120_record_robolectric_restore_verified_device_pending",
-    "A03": "partial_reference_count_pending_ci",
+    "A03": "partial_sdk_comparison_pending_ci",
     "A04": "partial_catalog_hash_reader_fts",
     "A05": "partial_room4_selective_import_encrypted_merge_and_review_verified_device_pending",
     "A06": "partial_validated_queue_and_transactional_answers",
@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Verify HEAD and compare the docs-only run with last_verified_build. Continue A03/G03 and A04 reader with actual configuration rotation, short landscape, IME and full reference matrix. Restore by stable paragraph after font change and delayed media, never transfer offset to a different item. Test progress and process recreation. Physical SAF G05, live Windows v2 and ZIP G08, low-RAM profiling and actual process death G02/G10, signing and upgrade remain open. No release.",
+  "next_action": "Check SDK 34 and 35 results and diagnose count delivery in reference UI. Continue A03 rotation, full reference matrix and paragraph anchors. Real SAF, process death, low RAM, Windows live, ZIP and upgrade open. No release.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
