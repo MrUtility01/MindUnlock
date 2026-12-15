@@ -261,7 +261,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | UserDataBackupCodec.kt | 19657 | 285 |
 | LaterTopicsScreen.kt | 19330 | 349 |
 | LearningProfileScreen.kt | 18115 | 261 |
-| reference/ReferenceScreen.kt | 17226 | 305 |
+| reference/ReferenceScreen.kt | 17272 | 306 |
 | BackupRestoreScreen.kt | 16751 | 269 |
 | ui/GitHubBrowserScreen.kt | 15550 | 256 |
 | JournalScreen.kt | 15474 | 257 |

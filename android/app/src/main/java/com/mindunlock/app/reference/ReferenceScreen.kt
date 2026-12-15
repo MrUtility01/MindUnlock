@@ -144,6 +144,7 @@ private fun WindowsCards(
     var page by remember(query, risk, node, saved, cursor, count) { mutableStateOf<ReferencePage?>(null) }
     var failure by remember { mutableStateOf(false) }
     LaunchedEffect(query, risk, node, saved, cursor, count) {
+        if (count == 0) return@LaunchedEffect
         failure = false
         if (query.isNotBlank()) delay(180)
         try {

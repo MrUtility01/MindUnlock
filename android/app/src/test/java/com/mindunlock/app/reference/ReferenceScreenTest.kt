@@ -53,6 +53,7 @@ class ReferenceScreenTest {
 
     private fun awaitLabel(label: String) {
         compose.waitUntil(10_000) {
+            compose.drawFrames()
             compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
         }
     }
