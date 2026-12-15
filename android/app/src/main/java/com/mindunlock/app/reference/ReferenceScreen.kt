@@ -10,6 +10,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -70,7 +72,8 @@ internal fun ReferenceScreen(
             catch (_: Exception) { warning = "ذخیرهٔ منتخب انجام نشد. ظرفیت و فضای آزاد را بررسی کنید." }
         }
     }
-    var importing by remember { mutableStateOf(false) }
+    val tabs = rememberSaveableStateHolder()
+    var importing by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     if (importing) {
         ReferenceImportScreen(store, onClose = { importing = false }) {
@@ -90,6 +93,7 @@ internal fun ReferenceScreen(
         if (warning.isNotEmpty()) Text(warning, color = MaterialTheme.colorScheme.error)
         val current = progress
         Box(Modifier.weight(1f)) {
+            tabs.SaveableStateProvider(bank) {
             when (bank) {
                 1 -> WindowsCards(current?.favorites.orEmpty(), ::toggle, db, store, initialNode, count, notice, onChapter) {
                     importing = true
@@ -98,6 +102,7 @@ internal fun ReferenceScreen(
                     ReferencePracticeScreen(current, learning, db) { progress = it }
                 } else if (warning.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
                 else -> QuickReferenceScreen(current?.favorites.orEmpty(), ::toggle)
+            }
             }
         }
     }
@@ -116,9 +121,9 @@ private fun WindowsCards(
     var comparison by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var comparing by remember { mutableStateOf(false) }
     val saved = if (savedOnly) favorites else null
-    val history = remember(query, risk, node, saved, count) { mutableStateListOf("") }
+    var history by rememberSaveable(query, risk, node, savedOnly) { mutableStateOf(arrayListOf("")) }
     val cursor = history.last()
-    val list = rememberLazyListState()
+    val list = key(query, risk, node, savedOnly, cursor) { rememberLazyListState() }
     var page by remember(query, risk, node, saved, cursor, count) { mutableStateOf<ReferencePage?>(null) }
     var failure by remember { mutableStateOf(false) }
     LaunchedEffect(query, risk, node, saved, cursor, count) {
@@ -126,7 +131,6 @@ private fun WindowsCards(
         if (query.isNotBlank()) delay(180)
         try {
             page = store.page(query, risk, node, saved, cursor)
-            list.scrollToItem(0)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) { failure = true }
@@ -140,10 +144,12 @@ private fun WindowsCards(
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (count == 0) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Text("بانک ویندوز خالی است.", style = MaterialTheme.typography.titleMedium)
             Text("فایل کارت‌های مرجع را از رایانه به گوشی منتقل کنید. پس از پیش‌نمایش، کارت‌هایی را که برای مطالعهٔ آفلاین می‌خواهید انتخاب کنید.")
             ReferenceCode("static/reference/cards.json")
             Button(onClick = onImport) { Text("انتخاب فایل کارت‌ها") }
+            }
             return@Column
         }
         OutlinedTextField(query, { query = it.take(160) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -193,9 +199,9 @@ private fun WindowsCards(
             }
             if (history.size > 1 || visible.hasNext) Row(Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(enabled = history.size > 1, onClick = { if (history.size > 1) history.removeAt(history.lastIndex) }) { Text("قبلی") }
+                TextButton(enabled = history.size > 1, onClick = { if (history.size > 1) history = ArrayList(history.dropLast(1)) }) { Text("قبلی") }
                 Text("صفحهٔ ${fa(history.size)}")
-                TextButton(enabled = visible.hasNext, onClick = { history.add(visible.rows.last().id) }) { Text("بعدی") }
+                TextButton(enabled = visible.hasNext, onClick = { history = ArrayList(history + visible.rows.last().id) }) { Text("بعدی") }
             }
         }
     }

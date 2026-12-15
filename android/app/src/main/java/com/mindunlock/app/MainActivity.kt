@@ -61,6 +61,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -279,6 +281,7 @@ private fun MindUnlockRoot(
     var referenceNode by rememberSaveable { mutableStateOf("") }
     var selectedChapter by rememberSaveable { mutableStateOf("") }
     var selectedItem by rememberSaveable { mutableStateOf("") }
+    var chapterOrigin by rememberSaveable { mutableStateOf("courses") }
     var showTopMenu by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val title = when (screen) {
@@ -315,7 +318,8 @@ private fun MindUnlockRoot(
     fun back() {
         screen = when (screen) {
             "reader" -> previousScreen
-            "chapter", "topicReferences" -> "courses"
+            "chapter" -> chapterOrigin
+            "topicReferences" -> "courses"
             "subject" -> "courses"
             "sync", "github", "settings", "profile", "learning", "growth", "mindmap", "more", "quiz", "exam", "review", "labs", "planner", "progress", "bookmarks", "inbox", "journal", "later", "backup", "archive", "about" -> "home"
             else -> "home"
@@ -326,7 +330,7 @@ private fun MindUnlockRoot(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+                title = { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 navigationIcon = {
                     if (screen !in listOf("home", "courses", "flashcards", "notes")) {
                         IconButton(onClick = { back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت") }
@@ -405,8 +409,10 @@ private fun MindUnlockRoot(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             androidx.compose.runtime.SideEffect { CrashDiagnostics.setCurrentScreen("screen=" + screen + "; item=" + selectedItem) }
+        RetainedStudyRoute(screen, selectedChapter, selectedItem, referenceNode) {
         when (screen) {
                 "home" -> DashboardScreen(repository.database, userDatabase, onNavigate = { screen = it }, onContinue = { target ->
+                    chapterOrigin = "courses"
                     when {
                         target.startsWith("item:") -> {
                             val itemUid = target.removePrefix("item:")
@@ -428,12 +434,12 @@ private fun MindUnlockRoot(
                     }
                 })
                 "courses", "growth", "subject" -> RoadmapCatalogScreen(repository.database,
-                    onOpenChapter = { id -> selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" },
+                    onOpenChapter = { id -> chapterOrigin = "courses"; selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" },
                     onReferences = { node -> referenceNode = node; screen = "topicReferences" })
                 "chapter" -> ChapterContentScreen(repository.database, selectedChapter, onItemClick = { uid -> selectedItem = uid; previousScreen = "chapter"; screen = "reader" })
                 "reference", "topicReferences" -> ReferenceScreen(
                     preferences, repository.database, if (screen == "topicReferences") referenceNode else "",
-                    onChapter = { id -> selectedChapter = id; screen = "chapter" }
+                    onChapter = { id -> chapterOrigin = screen; selectedChapter = id; screen = "chapter" }
                 )
                 "archive" -> KnowledgeArchiveScreen(repository.database, onOpenItem = { uid -> selectedItem = uid; previousScreen = "archive"; screen = "reader" })
                 "mindmap" -> MindMapScreen(userDatabase)
@@ -454,12 +460,32 @@ private fun MindUnlockRoot(
                 "settings" -> SettingsScreen(userDatabase, preferences, initialTheme, onThemeChange, onFontScaleChange, onLockApp, { screen = "sync" })
                 "about" -> AboutScreen()
                 "profile" -> LearningProfileScreen(preferences, userDatabase)
-                "learning" -> LearningEngineScreen(repository.database, userDatabase, preferences, onOpenChapter = { id -> selectedChapter = id; screen = "chapter" }, onNavigate = { screen = it })
+                "learning" -> LearningEngineScreen(repository.database, userDatabase, preferences, onOpenChapter = { id -> chapterOrigin = "courses"; selectedChapter = id; screen = "chapter" }, onNavigate = { screen = it })
                 "sync" -> SyncScreen(repository, onDone = { screen = "courses" })
                 "github" -> GitHubBrowserScreen()
                 else -> MoreScreen(onNavigate = { screen = it })
             }
+            }
         }
+    }
+}
+
+// Keep at most one chapter, one reader and one topic bank. Never retain all visited IDs.
+@Composable
+internal fun RetainedStudyRoute(
+    route: String, chapter: String, item: String, topic: String, content: @Composable () -> Unit
+) {
+    val common = rememberSaveableStateHolder()
+    val chapterSlot = key(chapter) { rememberSaveableStateHolder() }
+    val readerSlot = key(item) { rememberSaveableStateHolder() }
+    val topicSlot = key(topic) { rememberSaveableStateHolder() }
+    when (route) {
+        "chapter" -> chapterSlot.SaveableStateProvider("chapter", content)
+        "reader" -> readerSlot.SaveableStateProvider("reader", content)
+        "topicReferences" -> topicSlot.SaveableStateProvider("topic", content)
+        "courses", "subject", "growth" -> common.SaveableStateProvider("catalog", content)
+        "reference", "archive" -> common.SaveableStateProvider(route, content)
+        else -> content()
     }
 }
 

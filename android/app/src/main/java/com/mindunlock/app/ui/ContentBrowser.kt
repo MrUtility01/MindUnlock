@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,8 +44,14 @@ private fun ContentBrowser(db: AppDatabase, chapterId: String?, onOpen: (String)
     }
     var query by rememberSaveable(chapterId) { mutableStateOf("") }
     var kind by rememberSaveable(chapterId) { mutableStateOf(filters.first()) }
-    var cursor by remember(query, kind, chapterId) { mutableStateOf<SearchCursor?>(null) }
-    var number by remember(query, kind, chapterId) { mutableIntStateOf(1) }
+    val cursorSaver = remember {
+        listSaver<SearchCursor?, Any>(
+            save = { if (it == null) emptyList() else listOf(it.chapter, it.order, it.uid, it.backwards) },
+            restore = { SearchCursor(it[0] as String, it[1] as Int, it[2] as String, it[3] as Boolean) }
+        )
+    }
+    var cursor by rememberSaveable(query, kind, chapterId, stateSaver = cursorSaver) { mutableStateOf<SearchCursor?>(null) }
+    var number by rememberSaveable(query, kind, chapterId) { mutableIntStateOf(1) }
     var retry by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (chapterId == null) "آرشیو دانش" else chapter?.title ?: "فصل",
@@ -58,6 +65,7 @@ private fun ContentBrowser(db: AppDatabase, chapterId: String?, onOpen: (String)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             filters.forEach { option -> FilterChip(selected = kind == option, onClick = { kind = option }, label = { Text(option) }) }
         }
+        val position = key(chapterId, query, kind, number) { androidx.compose.foundation.lazy.rememberLazyListState() }
         key(db, chapterId, query, kind, cursor, retry) {
             // Capture immutable inputs. Changing a filter cancels the previous collector and its build.
             val results = remember {
@@ -85,7 +93,7 @@ private fun ContentBrowser(db: AppDatabase, chapterId: String?, onOpen: (String)
                     if (cursor != null) TextButton(onClick = { cursor = null; number = 1 }) { Text("صفحهٔ نخست") }
                 }
                 else -> {
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(Modifier.weight(1f), state = position, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(page.entries, key = { it.uid }) { item ->
                             Card(onClick = { onOpen(item.uid) }, modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

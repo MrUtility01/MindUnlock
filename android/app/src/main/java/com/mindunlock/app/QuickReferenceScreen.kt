@@ -1,5 +1,7 @@
 package com.mindunlock.app
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.mindunlock.app.reference.CommandActions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,12 +36,11 @@ internal fun QuickReferenceScreen(favorites: Set<String>, toggleFavorite: (Strin
     val daily = remember { QuickReference.daily(LocalDate.now().toEpochDay()) }
     var results by remember { mutableStateOf<List<ReferenceCard>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
-    val listState = rememberLazyListState()
+    val listState = key(query, group, onlySaved) { rememberLazyListState() }
     LaunchedEffect(query, group, onlySaved, favorites) {
         loading = true
         if (query.isNotBlank()) delay(120)
         results = withContext(Dispatchers.Default) { QuickReference.search(query, group, if (onlySaved) favorites else null) }
-        listState.scrollToItem(0)
         loading = false
     }
     if (compare) {
@@ -79,7 +80,7 @@ internal fun QuickReferenceScreen(favorites: Set<String>, toggleFavorite: (Strin
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         else Text(PersianDate.toPersianDigits(results.size.toString()) + " کارت · آفلاین · بدون اجرای دستور", style = MaterialTheme.typography.labelMedium)
-        LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!loading) LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (query.isBlank() && group.isBlank() && !onlySaved) item(key = "daily-header") {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -107,7 +108,7 @@ internal fun QuickReferenceScreen(favorites: Set<String>, toggleFavorite: (Strin
                             TextButton(onClick = { clipboard.setText(AnnotatedString(card.source)) }) { Text("کپی نشانی مستندات") }
                         }
                         CommandActions(card.command)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(onClick = { toggleFavorite(card.id) }) { Text(if (card.id in favorites) "حذف منتخب" else "ذخیره") }
                             if (compact) TextButton(onClick = { openId = if (expanded) "" else card.id }) { Text(if (expanded) "بستن" else "جزئیات") }
                             FilterChip(selected = card.id in selected, enabled = card.id in selected || selected.size < 4, onClick = {

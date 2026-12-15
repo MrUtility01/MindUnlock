@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 91 و در آزمون 41 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 125 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 91 و در آزمون 42 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 125 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -250,7 +250,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/StudyScreens.kt | 156995 | 2491 |
 | GrowthPathScreen.kt | 53635 | 202 |
 | data/remote/GitHubContentSyncRepository.kt | 39483 | 712 |
-| MainActivity.kt | 33799 | 561 |
+| MainActivity.kt | 35236 | 587 |
 | data/local/UserDatabase.kt | 33334 | 544 |
 | MindMapScreen.kt | 32436 | 547 |
 | LearningEngineScreen.kt | 30710 | 484 |
@@ -262,7 +262,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | LaterTopicsScreen.kt | 19330 | 349 |
 | LearningProfileScreen.kt | 18115 | 261 |
 | BackupRestoreScreen.kt | 16751 | 269 |
-| reference/ReferenceScreen.kt | 15938 | 282 |
+| reference/ReferenceScreen.kt | 16319 | 288 |
 | ui/GitHubBrowserScreen.kt | 15550 | 256 |
 | JournalScreen.kt | 15474 | 257 |
 | ui/GitHubAuthCard.kt | 14689 | 241 |
@@ -275,21 +275,21 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | LearningAnalytics.kt | 10234 | 232 |
 | UserDataBackupManager.kt | 9869 | 191 |
 | reference/ReferenceImportScreen.kt | 9846 | 166 |
-| QuickReferenceScreen.kt | 9388 | 132 |
+| ui/RoadmapCatalogScreen.kt | 9631 | 176 |
+| QuickReferenceScreen.kt | 9558 | 133 |
 | data/local/MindDumpWorkflow.kt | 9085 | 173 |
 | CrashDiagnostics.kt | 8553 | 199 |
 | data/local/Entities.kt | 8517 | 240 |
 | reference/ReferenceLearning.kt | 8214 | 175 |
+| ui/ContentBrowser.kt | 7664 | 121 |
 | data/local/ContentSearch.kt | 7606 | 144 |
 | reference/ReferenceStore.kt | 7238 | 140 |
-| ui/ContentBrowser.kt | 7132 | 113 |
 | data/repository/ProgressRepository.kt | 7107 | 122 |
 | data/repository/SyncJson.kt | 7105 | 128 |
 | data/local/AppDatabase.kt | 6710 | 167 |
 | PersianDate.kt | 6627 | 161 |
 | StartupRecoveryActivity.kt | 6536 | 149 |
 | data/repository/SyncRecovery.kt | 6418 | 127 |
-| ui/RoadmapCatalogScreen.kt | 6236 | 95 |
 | data/local/PersonalPagesDao.kt | 6114 | 127 |
 | data/local/LegacyDatabaseMigrator.kt | 5619 | 98 |
 | data/repository/WindowsSyncV2.kt | 5163 | 84 |
