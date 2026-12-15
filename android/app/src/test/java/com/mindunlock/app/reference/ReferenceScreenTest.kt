@@ -102,6 +102,7 @@ class ReferenceScreenTest {
         assertTrue(prefs.all.isEmpty())
     }
 
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Config(sdk = [34, 35], qualifiers = "w360dp-h800dp")
     @Test fun nodeOpensImportedCardAndRiskyCopyRequiresConfirmation() {
         val store = ReferenceStore(app, db)
