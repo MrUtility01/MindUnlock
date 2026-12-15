@@ -438,8 +438,8 @@ private fun LibraryPractice(uid: String,index: Int,question: JsonObject,userDb: 
     val correct = question.integer("correct_index")
     val token = libraryHash(question.toString().toByteArray()) + ":"
     val scope = rememberCoroutineScope()
-    val saved by remember(uid,userDb) { userDb.labQuestionResponseDao().observeByItem(uid) }.collectAsStateWithLifecycle(initialValue=emptyList())
-    val stored = saved.firstOrNull { it.questionIndex == index }?.answer?.takeIf { it.startsWith(token) }?.removePrefix(token)?.toIntOrNull()?.takeIf { it in options.indices }
+    val saved by remember(uid,index,userDb) { userDb.labQuestionResponseDao().observeLibraryAnswer(uid,index) }.collectAsStateWithLifecycle(initialValue=null)
+    val stored = saved?.answer?.takeIf { it.startsWith(token) }?.removePrefix(token)?.toIntOrNull()?.takeIf { it in options.indices }
     var chosen by rememberSaveable(token,index) { mutableIntStateOf(-1) }
     var checked by rememberSaveable(token,index) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }

@@ -288,3 +288,6 @@
 
 ## ۲۰۲۶-۱۲-۱۵ · A04/A07/A08، دانشنامه خصوصی 0.6.41
 - مبنا 09145f73fe2e63f20c06c6bb1f14ca4d6f8b4216؛ خروجی خصوصی 0.22.69 روی میزبان 16157 رکورد، بدون ورود محتوای خصوصی به Git. Native immutable snapshot + SAF + optional local asset، search/tree, tips/cases/cards, question/scenario، notes/paragraph highlights, download attachments، main navigation. قرارداد و محدودیت‌ها در MOBILE_LIBRARY_V1_FA.md. آزمون‌های synthetic افزوده شدند؛ CI و دستگاه هنوز تأیید نشده‌اند. نسخه‌های پایگاه Room، قرارداد Windows v2 و تاریخچه حفظ شدند. Gate جدید بسته نشد.
+
+## ۲۰۲۶-۱۲-۱۵ · A04، اصلاح دروازهٔ کارایی
+- اجرای 49629437437 پیش از کامپایل به‌علت observeByItem نامحدود رد شد. DAO پاسخ هر سؤال با LIMIT 1 اضافه شد؛ دروازهٔ قبلی بدون تغییر باقی ماند. اجرای مجدد لازم است.

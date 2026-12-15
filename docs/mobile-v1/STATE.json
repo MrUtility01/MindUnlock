@@ -208,5 +208,11 @@
     "private_payload_in_git": false,
     "android_actual_payload_tested": false,
     "ci": "pending_at_commit"
+  },
+  "private_library_ci": {
+    "initial_commit": "0ba3ac4e5737203b1f780b043ae4a923d06111ec",
+    "initial_run": 49629437437,
+    "initial_conclusion": "failure",
+    "reason": "Inventory gate rejected unbounded observeByItem in new library; repaired with per-question bounded query; fresh CI pending."
   }
 }

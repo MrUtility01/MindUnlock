@@ -189,6 +189,8 @@ interface LabStepProgressDao {
 
 @Dao
 interface LabQuestionResponseDao {
+    @Query("SELECT * FROM lab_question_responses WHERE itemUid=:uid AND questionIndex=:index LIMIT 1")
+    fun observeLibraryAnswer(uid: String, index: Int): Flow<LabQuestionResponseEntity?>
     @Query("SELECT * FROM lab_question_responses WHERE itemUid = :uid ORDER BY questionIndex ASC") fun observeByItem(uid: String): Flow<List<LabQuestionResponseEntity>>
     @Query("SELECT * FROM lab_question_responses") suspend fun getAll(): List<LabQuestionResponseEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(response: LabQuestionResponseEntity)
