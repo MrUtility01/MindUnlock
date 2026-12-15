@@ -10,11 +10,14 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        // Only the two test artifacts affected by repeated Central 429s.
+        // Only test artifacts affected by repeated Central 429s.
         // Keep plugin resolution and production dependencies on the original repositories.
         maven("https://maven-central.storage-download.googleapis.com/maven2/") {
-            name = "GoogleCentralCoroutinesTest"
+            name = "GoogleCentralTests"
             content {
+                includeGroup("org.hamcrest")
+                includeGroup("org.robolectric")
+                includeGroup("junit")
                 includeVersion("org.jetbrains.kotlinx", "kotlinx-coroutines-test", "1.9.0")
                 includeVersion("org.jetbrains.kotlinx", "kotlinx-coroutines-test-jvm", "1.9.0")
             }
