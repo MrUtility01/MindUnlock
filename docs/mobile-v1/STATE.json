@@ -19,7 +19,7 @@
     "A00": "source_inventory_runtime_dependencies_and_build_baseline_verified",
     "A01": "lite_debug_apk_verified_device_startup_pending",
     "A02": "bounded_queries_100k_host_media_and_10120_record_robolectric_restore_verified_device_pending",
-    "A03": "partial_isolated_ci_pending",
+    "A03": "partial_adaptive_catalog_16_cases_reference_resize_reader_recreation_synthetic_saf_sdk35",
     "A04": "partial_catalog_hash_reader_fts",
     "A05": "partial_room4_selective_import_encrypted_merge_and_review_verified_device_pending",
     "A06": "partial_validated_queue_and_transactional_answers",
@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Check isolated SDK tests, then A03 rotation, keyboard and paragraph anchors. Physical SAF, Windows live v2 and ZIP, profiling, process death, signing and upgrade open. No release.",
+  "next_action": "Compare HEAD docs run with isolated 4d9504d (262 tests). Continue A03/G03 and A04 configuration rotation, short landscape, IME, reference matrix and stable paragraph anchors after delayed media. Verify reference count on device. Physical SAF, real process death, low-RAM profiling, Windows live v2 and ZIP, signing and upgrade open. No release.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -74,14 +74,14 @@
     "conclusion": "success"
   },
   "last_green_source": {
-    "sha": "dbbf5db12521df0c20f6c50e1915d92b15e12e4e",
-    "run": 49526907350,
+    "sha": "4d9504dccf0b762decafb47ce79fcf433180441f",
+    "run": 49533143612,
     "unit_passed": 262,
     "apk_bytes": 11352737,
-    "apk_sha256": "509191b962ee8c2969a01d5de8b2f9ee85382593fceb22a8c0170b62f0fa31f6",
-    "certificate_sha256": "f8b7fb358a0f032bb8a5483090040f260410d4c7d473bb21342b786bb9e4dce7",
-    "artifact_id": 16872511067,
-    "artifact_expires": "2026-12-29T11:15:56Z",
+    "apk_sha256": "55d257ebde6a68448eb421b019387f88cb7a59a33f40cc7e96762a2719b67f7b",
+    "certificate_sha256": "81aebf4e6a39ac1805c7cecee777ee4b14aeec57e901a42f559e335ab01059c5",
+    "artifact_id": 16877886886,
+    "artifact_expires": "2026-12-29T11:55:22Z",
     "conclusion": "success"
   },
   "report_files": [
