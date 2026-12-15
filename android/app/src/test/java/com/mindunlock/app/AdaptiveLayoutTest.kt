@@ -36,6 +36,15 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [35], qualifiers = "w900dp-h950dp")
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class AdaptiveLayoutTest {
+    @get:Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+
+    private fun advance() {
+        repeat(5) {
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            compose.mainClock.advanceTimeBy(64)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(64))
+        }
+    }
     private val app = RuntimeEnvironment.getApplication()
     private val db = AppDatabase.open(app, "layout-test.db")
     private lateinit var host: ActivityController<ComponentActivity>
@@ -82,16 +91,18 @@ class AdaptiveLayoutTest {
 
     private fun visible(key: String): SemanticsNode {
         val view = host.get().window.decorView
-        val deadline = System.nanoTime() + 10_000_000_000L
+        val deadline = System.nanoTime() + 5_000_000_000L
+        var detail = "no Compose root"
         do {
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(120))
+            advance()
             val root = view.allViews.filterIsInstance<RootForTest>().firstOrNull()
                 ?.semanticsOwner?.unmergedRootSemanticsNode
             val node = root?.let { find(it, key) }
+            if (root != null) detail = "root=${root.boundsInRoot}, child=${node?.boundsInRoot}, children=${root.children.size}, view=${view.width}x${view.height}"
             if (root != null && node != null && !node.boundsInRoot.isEmpty && node.boundsInRoot.overlaps(root.boundsInRoot)) return node
             Thread.sleep(10)
         } while (System.nanoTime() < deadline)
-        error("Missing or clipped control $key at $width dp / $scale / dark=$dark")
+        error("Missing or clipped control $key at $width dp / $scale / dark=$dark $detail")
     }
 
     private fun matrix(dp: Int) {

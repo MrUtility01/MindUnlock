@@ -62,7 +62,16 @@ class ReadingTestActivity : ComponentActivity() {
 @Config(sdk = [35], qualifiers = "w360dp-h720dp")
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class ReadingPositionTest {
-    private fun frames() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(350))
+    @get:Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+
+    private fun advance() {
+        repeat(5) {
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            compose.mainClock.advanceTimeBy(64)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(64))
+        }
+    }
+    private fun frames() = advance()
 
     @Test fun leaveReturnRecreateAndSwitchItem() {
         val host = Robolectric.buildActivity(ReadingTestActivity::class.java).setup()
@@ -80,6 +89,7 @@ class ReadingPositionTest {
             frames()
             run { host.get().showReader = true }
             frames()
+            assertNotSame(old, host.get().scroll)
             assertEquals(saved, host.get().scroll!!.value)
             run { host.recreate() }
             frames()
