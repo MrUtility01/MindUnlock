@@ -53,14 +53,11 @@ class FixtureDocumentProvider : ContentProvider() {
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = error("No writes")
 }
 
-@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h900dp")
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class ReferenceDocumentTest {
-    @get:Rule val compose = createEmptyComposeRule(
-        effectContext = kotlinx.coroutines.test.StandardTestDispatcher()
-    )
+    @get:Rule val compose = createEmptyComposeRule()
     private val app = RuntimeEnvironment.getApplication()
     private val db = AppDatabase.open(app, "document-test.db")
     private val file = File(app.cacheDir, "synthetic-cards.json")

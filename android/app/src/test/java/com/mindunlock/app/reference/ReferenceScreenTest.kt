@@ -24,14 +24,11 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.SQLiteMode
 
-@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class ReferenceScreenTest {
-    @get:Rule val compose = createEmptyComposeRule(
-        effectContext = kotlinx.coroutines.test.StandardTestDispatcher()
-    )
+    @get:Rule val compose = createEmptyComposeRule()
     private val app = RuntimeEnvironment.getApplication()
     private val db = AppDatabase.open(app, "reference-screen.db")
     private val prefs = app.getSharedPreferences("reference-screen-test", 0)

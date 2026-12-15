@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 92 و در آزمون 44 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 125 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 92 و در آزمون 45 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 125 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -366,7 +366,6 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 - `implementation("com.google.code.gson:gson:2.11.0")`
 - `implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")`
 - `testImplementation(composeBom)`
-- `testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")`
 - `testImplementation("androidx.compose.ui:ui-test-junit4")`
 - `testImplementation("junit:junit:4.13.2")`
 - `testImplementation("org.robolectric:robolectric:4.14.1")`

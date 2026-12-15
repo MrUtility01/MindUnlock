@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import android.os.Looper
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 import androidx.compose.ui.unit.dp
 import com.mindunlock.app.data.local.ProgressEntity
 import com.mindunlock.app.data.local.UserDatabase
@@ -56,38 +58,39 @@ class ReadingTestActivity : ComponentActivity() {
     }
 }
 
-@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h720dp")
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class ReadingPositionTest {
-    @get:Rule val compose = createEmptyComposeRule(
-        effectContext = kotlinx.coroutines.test.StandardTestDispatcher()
-    )
+    private fun frames() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(350))
 
     @Test fun leaveReturnRecreateAndSwitchItem() {
         val host = Robolectric.buildActivity(ReadingTestActivity::class.java).setup()
         try {
-            compose.waitForIdle()
+            frames()
             val old = checkNotNull(host.get().scroll)
             val extent = old.maxValue
             assertTrue(extent in 1 until Int.MAX_VALUE)
-            compose.runOnIdle { old.dispatchRawDelta((extent / 2).toFloat()) }
+            frames()
+            run { old.dispatchRawDelta((extent / 2).toFloat()) }
             val saved = old.value
             assertTrue(saved > 0)
-            compose.runOnIdle { host.get().showReader = false }
-            compose.runOnIdle { host.get().showReader = true }
-            compose.waitForIdle()
+            frames()
+            run { host.get().showReader = false }
+            frames()
+            run { host.get().showReader = true }
+            frames()
             assertEquals(saved, host.get().scroll!!.value)
-            compose.runOnUiThread { host.recreate() }
-            compose.waitForIdle()
+            run { host.recreate() }
+            frames()
             val restored = checkNotNull(host.get().scroll)
             assertNotEquals(extent, restored.maxValue)
             assertEquals(readingOffset(saved, extent, restored.maxValue), restored.value)
-            compose.runOnIdle { host.get().uid = "second" }
-            compose.waitForIdle()
+            frames()
+            run { host.get().uid = "second" }
+            frames()
             assertEquals(0, host.get().scroll!!.value)
-        } finally { compose.runOnUiThread { host.pause().stop().destroy() } }
+        } finally { run { host.pause().stop().destroy() } }
     }
 
     @Test fun repeatedOpensPreserveCompletionAndReview() = runBlocking {

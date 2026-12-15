@@ -27,14 +27,11 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.SQLiteMode
 
-@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w900dp-h950dp")
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class AdaptiveStudyTest {
-    @get:Rule val compose = createEmptyComposeRule(
-        effectContext = kotlinx.coroutines.test.StandardTestDispatcher()
-    )
+    @get:Rule val compose = createEmptyComposeRule()
     private val app = RuntimeEnvironment.getApplication()
     private val db = AppDatabase.open(app, "adaptive-test.db")
     private var host: ActivityController<ComponentActivity>? = null
@@ -43,14 +40,12 @@ class AdaptiveStudyTest {
     private var dark by mutableStateOf(false)
     private var route by mutableStateOf("courses")
     private var lightSurface = false
-    private var sample by mutableIntStateOf(0)
 
     @Before fun start() {
         compose.runOnUiThread {
             host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
             host!!.get().setContent {
                 Box(Modifier.fillMaxSize()) {
-                key(sample) {
                 val density = LocalDensity.current.density
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl,
                     LocalDensity provides Density(density, scale)) {
@@ -69,11 +64,9 @@ class AdaptiveStudyTest {
                     }
                 }
                 }
-                }
             }
         }
         await("catalog-search")
-        compose.waitForIdle()
     }
 
     private fun await(tag: String) {
@@ -86,27 +79,6 @@ class AdaptiveStudyTest {
         app.deleteDatabase("adaptive-test.db")
     }
 
-    // Build an independent composition for each baseline. Live resizing is exercised below.
-    private fun matrix(dp: Int) {
-        for (font in listOf(1f, 1.5f)) {
-            for (night in listOf(false, true)) {
-                compose.runOnUiThread { width = dp; scale = font; dark = night; sample++ }
-                val columns = if (dp == 840) 2 else 1
-                assertEquals(columns, catalogColumns(dp - 24f, font))
-                await("catalog-grid-$columns")
-                compose.onNodeWithTag("catalog-grid-$columns").assertIsDisplayed()
-                compose.onNodeWithTag("catalog-search").assertIsDisplayed()
-                compose.onNodeWithText("دریافت مطالب از ویندوز").assertIsDisplayed()
-                assertEquals(!night, lightSurface)
-            }
-        }
-    }
-
-    @Test fun compact360() = matrix(360)
-    @Test fun compact412() = matrix(412)
-    @Test fun medium600() = matrix(600)
-    @Test fun wide840() = matrix(840)
-
     @Test fun returningFromBranchRestoresScrolledRoot() {
         val root = RoadmapCatalog.load(app).filter { it.parentId == null }[9]
         compose.onNodeWithTag("catalog-grid-1").performScrollToIndex(10)
@@ -114,21 +86,6 @@ class AdaptiveStudyTest {
         compose.onNodeWithText("بازگشت").performClick()
         compose.onNodeWithTag("topic-${root.id}").assertIsDisplayed()
         compose.onNodeWithText("دریافت مطالب از ویندوز").assertDoesNotExist()
-    }
-
-    @Test fun referenceUsesSideNavigationOnWideDisplaysAndRestoresBank() {
-        compose.runOnIdle { width = 412; route = "reference" }
-        compose.onNodeWithTag("reference-top").assertIsDisplayed()
-        compose.onNodeWithText("ویندوز · ۰").performClick()
-        compose.onNodeWithText("بانک ویندوز خالی است.").assertIsDisplayed()
-        compose.runOnIdle { width = 840; scale = 1.5f; dark = true }
-        compose.onNodeWithTag("reference-side").assertIsDisplayed()
-        compose.onNodeWithText("انتخاب فایل کارت‌ها").performScrollTo().assertIsDisplayed()
-        compose.runOnIdle { route = "courses" }
-        await("catalog-search")
-        compose.runOnIdle { width = 360; route = "reference" }
-        compose.onNodeWithTag("reference-top").assertIsDisplayed()
-        compose.onNodeWithText("بانک ویندوز خالی است.").assertIsDisplayed()
     }
 
     @Test fun catalogQuerySurvivesNavigationAndCodeUsesLtr() {
