@@ -809,6 +809,13 @@ fun NotesScreen(userDb: UserDatabase) {
         }
         PageButtons(page, (rows?.size ?: 0) > 10) { page = it }
         if (rows == null) return@Column
+        val tags = remember(rows) { rows.flatMap { note -> Regex("#[\\p{L}\\p{N}_\\u200c-]{1,60}").findAll(note.title + " " + note.body).map { it.value }.toList() }.distinct().take(24) }
+        if(tags.isNotEmpty()) {
+            Text("برچسب‌های این صفحه", style=MaterialTheme.typography.labelSmall)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                tags.forEach { tag -> FilterChip(selected=query == tag,onClick={ query=if(query == tag) "" else tag },label={ Text(tag) }) }
+            }
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
             if (rows.isEmpty()) {
                 item { EmptyMessage(if (count == 0) "هنوز یادداشتی ذخیره نشده است." else "یادداشتی در این صفحه پیدا نشد.") }
@@ -1690,10 +1697,10 @@ fun BookmarksScreen(db: AppDatabase, userDb: UserDatabase, onOpenItem: (String) 
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(
-                            Modifier.weight(1f).clickable(enabled = item.available) { onOpenItem(item.uid) },
+                            Modifier.weight(1f).clickable(enabled = item.available || item.uid.startsWith(com.mindunlock.app.library.LIBRARY_UID_PREFIX)) { onOpenItem(item.uid) },
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(if (item.available) item.title ?: "بدون عنوان" else "مطلب این نشانک روی دستگاه موجود نیست", fontWeight = FontWeight.SemiBold)
+                            Text(if (item.available) item.title ?: "بدون عنوان" else if(item.uid.startsWith(com.mindunlock.app.library.LIBRARY_UID_PREFIX)) "باز کردن نشانک دانشنامه کامل" else "مطلب این نشانک روی دستگاه موجود نیست", fontWeight = FontWeight.SemiBold)
                             Text(kindLabel(item.type), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             if (!item.summary.isNullOrBlank()) {
                                 Text(cleanHtml(item.summary), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)

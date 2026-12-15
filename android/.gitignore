@@ -5,3 +5,6 @@ local.properties
 *.iml
 .idea/
 .DS_Store
+
+# Local-only content. Never commit the owner's library to public Git.
+/app/src/main/assets/private-mobile-library.zip

@@ -285,3 +285,6 @@
 ## ۲۰۲۶-۱۲-۱۵ — A03.22 · شواهد آزمون جداگانه
 
 - [49533143612](https://github.com/MrUtility01/MindUnlock/actions/runs/49533143612) روی `4d9504d` هر ۲۶۲ آزمون را بدون پرش گذراند. زمان Gradle برابر ۵ دقیقه و ۱۶ ثانیه بود. تنظیم اجرای مستقل تنها به آزمون مربوط است. تحویل همچنان APK بازرسی‌شدهٔ `c5defaf` است. پیش از پذیرش نهایی، آزمون همان مسیر با سند واقعی و دستگاه لازم است.
+
+## ۲۰۲۶-۱۲-۱۵ · A04/A07/A08، دانشنامه خصوصی 0.6.41
+- مبنا 09145f73fe2e63f20c06c6bb1f14ca4d6f8b4216؛ خروجی خصوصی 0.22.69 روی میزبان 16157 رکورد، بدون ورود محتوای خصوصی به Git. Native immutable snapshot + SAF + optional local asset، search/tree, tips/cases/cards, question/scenario، notes/paragraph highlights, download attachments، main navigation. قرارداد و محدودیت‌ها در MOBILE_LIBRARY_V1_FA.md. آزمون‌های synthetic افزوده شدند؛ CI و دستگاه هنوز تأیید نشده‌اند. نسخه‌های پایگاه Room، قرارداد Windows v2 و تاریخچه حفظ شدند. Gate جدید بسته نشد.

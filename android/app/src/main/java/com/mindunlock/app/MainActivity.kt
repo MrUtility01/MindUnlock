@@ -81,6 +81,8 @@ import kotlinx.coroutines.withContext
 import com.mindunlock.app.ui.theme.MindUnlockTheme
 import com.mindunlock.app.ui.GitHubBrowserScreen
 import com.mindunlock.app.reference.ReferenceScreen
+import com.mindunlock.app.library.MobileLibraryScreen
+import com.mindunlock.app.library.LIBRARY_UID_PREFIX
 import com.mindunlock.app.ui.RoadmapCatalogScreen
 
 class MainActivity : ComponentActivity() {
@@ -279,6 +281,7 @@ private fun MindUnlockRoot(
     var screen by rememberSaveable { mutableStateOf("home") }
     var previousScreen by rememberSaveable { mutableStateOf("home") }
     var referenceNode by rememberSaveable { mutableStateOf("") }
+    var libraryRecord by rememberSaveable { mutableStateOf("") }
     var selectedChapter by rememberSaveable { mutableStateOf("") }
     var selectedItem by rememberSaveable { mutableStateOf("") }
     var chapterOrigin by rememberSaveable { mutableStateOf("courses") }
@@ -290,6 +293,7 @@ private fun MindUnlockRoot(
         "reader" -> "مطالعه"
         "courses" -> "مسیر پیشرفت فناوری اطلاعات"
         "archive" -> "آرشیو دانش"
+        "library" -> "دانشنامه آفلاین یکپارچه"
         "reference", "topicReferences" -> "مرجع سریع آفلاین"
         "mindmap" -> "نقشه ذهنی و گراف دانش"
         "flashcards" -> "فلش‌کارت و مرور فاصله‌دار"
@@ -400,7 +404,7 @@ private fun MindUnlockRoot(
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selected = screen == "home", onClick = { screen = "home" }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("خانه") })
-                NavigationBarItem(selected = screen in listOf("courses", "subject", "chapter", "reader"), onClick = { screen = "courses" }, icon = { Icon(MobileIcons.Book, null) }, label = { Text("مطالعه") })
+                NavigationBarItem(selected = screen in listOf("library", "courses", "subject", "chapter", "reader"), onClick = { libraryRecord = ""; screen = "library" }, icon = { Icon(MobileIcons.Book, null) }, label = { Text("مطالعه") })
                 NavigationBarItem(selected = screen in listOf("flashcards", "review"), onClick = { screen = "flashcards" }, icon = { Icon(MobileIcons.Bookmark, null) }, label = { Text("مرور") })
                 NavigationBarItem(selected = screen == "reference" || screen == "topicReferences", onClick = { screen = "reference" }, icon = { Icon(MobileIcons.Notes, null) }, label = { Text("مرجع") })
                 NavigationBarItem(selected = screen == "more", onClick = { screen = "more" }, icon = { Icon(MobileIcons.MoreHoriz, null) }, label = { Text("بیشتر") })
@@ -411,7 +415,7 @@ private fun MindUnlockRoot(
             androidx.compose.runtime.SideEffect { CrashDiagnostics.setCurrentScreen("screen=" + screen + "; item=" + selectedItem) }
         RetainedStudyRoute(screen, selectedChapter, selectedItem, referenceNode) {
         when (screen) {
-                "home" -> DashboardScreen(repository.database, userDatabase, onNavigate = { screen = it }, onContinue = { target ->
+                "home" -> DashboardScreen(repository.database, userDatabase, onNavigate = { if (it == "library") libraryRecord = ""; screen = it }, onContinue = { target ->
                     chapterOrigin = "courses"
                     when {
                         target.startsWith("item:") -> {
@@ -433,6 +437,7 @@ private fun MindUnlockRoot(
                         }
                     }
                 })
+                "library" -> MobileLibraryScreen(userDatabase, libraryRecord, onExisting = { screen = "courses" })
                 "courses", "growth", "subject" -> RoadmapCatalogScreen(repository.database,
                     onOpenChapter = { id -> chapterOrigin = "courses"; selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" },
                     onReferences = { node -> referenceNode = node; screen = "topicReferences" })
@@ -456,14 +461,17 @@ private fun MindUnlockRoot(
                 "planner" -> PlannerScreen(userDatabase)
                 "progress" -> ProgressScreen(repository.database, userDatabase)
                 "backup" -> BackupRestoreScreen(userDatabase)
-                "bookmarks" -> BookmarksScreen(repository.database, userDatabase, onOpenItem = { uid -> selectedItem = uid; previousScreen = "bookmarks"; screen = "reader" })
+                "bookmarks" -> BookmarksScreen(repository.database, userDatabase, onOpenItem = { uid ->
+                    if (uid.startsWith(LIBRARY_UID_PREFIX)) { libraryRecord = uid.removePrefix(LIBRARY_UID_PREFIX); screen = "library" }
+                    else { selectedItem = uid; previousScreen = "bookmarks"; screen = "reader" }
+                })
                 "settings" -> SettingsScreen(userDatabase, preferences, initialTheme, onThemeChange, onFontScaleChange, onLockApp, { screen = "sync" })
                 "about" -> AboutScreen()
                 "profile" -> LearningProfileScreen(preferences, userDatabase)
                 "learning" -> LearningEngineScreen(repository.database, userDatabase, preferences, onOpenChapter = { id -> chapterOrigin = "courses"; selectedChapter = id; screen = "chapter" }, onNavigate = { screen = it })
                 "sync" -> SyncScreen(repository, onDone = { screen = "courses" })
                 "github" -> GitHubBrowserScreen()
-                else -> MoreScreen(onNavigate = { screen = it })
+                else -> MoreScreen(onNavigate = { if (it == "library") libraryRecord = ""; screen = it })
             }
             }
         }
@@ -498,6 +506,7 @@ private fun MoreScreen(onNavigate: (String) -> Unit) {
         Text("فضای کار MindUnlock", style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Text("ابزارها در چند گروه مشخص چیده شده‌اند تا مسیرهای روزمره سریع‌تر پیدا شوند. داده‌های شخصی روی همین دستگاه نگهداری می‌شوند.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("یادگیری و تمرین", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        ActionTile("دانشنامه کامل ویندوز", "library", onNavigate, Modifier.fillMaxWidth())
         ActionTile("مسیر رشد تخصصی IT", "growth", onNavigate, Modifier.fillMaxWidth())
         ActionTile("مرجع سریع آفلاین IT", "reference", onNavigate, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

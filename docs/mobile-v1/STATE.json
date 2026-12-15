@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Compare HEAD docs run with isolated 4d9504d (262 tests). Continue A03/G03 and A04 configuration rotation, short landscape, IME, reference matrix and stable paragraph anchors after delayed media. Verify reference count on device. Physical SAF, real process death, low-RAM profiling, Windows live v2 and ZIP, signing and upgrade open. No release.",
+  "next_action": "Read CI on 0.6.41 private library commit; fix any compile/test failures first. Test import of actual 0.22.69 private snapshot locally on device (never commit payload). Extend shared verified reader/SRS/official exam mappings, unified personal search, accurate library progress, full lab isolation, live Windows v2, private build/upgrade, low-RAM profiling and all remaining gates. No release.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -196,5 +196,17 @@
     "synthetic_provider": true,
     "activity_recreated": true,
     "physical_rotation": false
+  },
+  "mobile_private_library": {
+    "contract": "MOBILE_LIBRARY_V1_FA.md",
+    "candidate": "0.6.41",
+    "source_windows": "0.22.69",
+    "source_head": "09145f73fe2e63f20c06c6bb1f14ca4d6f8b4216",
+    "records": 16157,
+    "archive_sha256": "c8e331c1ae9ffd978708384e9e04d81d817bd5c1d5df6a7f5ee0b75dbf221c8e",
+    "host_export_verified": true,
+    "private_payload_in_git": false,
+    "android_actual_payload_tested": false,
+    "ci": "pending_at_commit"
   }
 }

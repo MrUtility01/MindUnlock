@@ -209,6 +209,7 @@ private fun DashboardContent(
             Text("موضوع فعالی برای پیگیری انتخاب نشده است.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("شروع یادگیری", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        ActionTile("دانشنامه کامل و جست‌وجوی یکپارچه", "library", onNavigate, Modifier.fillMaxWidth())
         ActionTile("مرجع سریع آفلاین IT", "reference", onNavigate, Modifier.fillMaxWidth())
         ActionTile("نقشه ذهنی و گراف دانش", "mindmap", onNavigate, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {

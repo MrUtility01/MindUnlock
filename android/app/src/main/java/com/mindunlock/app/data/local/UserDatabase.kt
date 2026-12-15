@@ -199,6 +199,8 @@ interface LabQuestionResponseDao {
 
 @Dao
 interface NoteDao {
+    @Query("SELECT * FROM notes WHERE itemUid=:uid ORDER BY updatedAt DESC,id DESC LIMIT 100")
+    fun observeLibraryNotes(uid: String): Flow<List<NoteEntity>>
     @Query("SELECT * FROM notes ORDER BY updatedAt DESC") fun observeAll(): Flow<List<NoteEntity>>
     @Query("SELECT * FROM notes") suspend fun getAll(): List<NoteEntity>
     @Query("SELECT * FROM notes WHERE id = :id LIMIT 1") suspend fun getById(id: Long): NoteEntity?

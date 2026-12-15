@@ -1,0 +1,92 @@
+package com.mindunlock.app.library
+
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.mindunlock.app.RoadmapCatalog
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.SQLiteMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35])
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
+class MobileLibraryStoreTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val gson = Gson()
+    private val attachment = "synthetic attachment; do not execute".toByteArray()
+
+    private fun fixture(wrongHash: Boolean = false, extraPath: Boolean = false, brokenLink: Boolean = false, version: String = "0.22.69"): ByteArray {
+        val catalog = RoadmapCatalog.load(context)
+        val rows = mutableListOf<Map<String,Any>>()
+        fun add(id: String,kind: String,title: String,node: String,status: String,body: String,data: Map<String,Any> = emptyMap(),parent: String = "") {
+            rows += mapOf("id" to id,"node" to node,"kind" to kind,"title" to title,"status" to status,"body" to body,"data" to data,"parent" to parent)
+        }
+        catalog.forEach { n -> add("node:" + n.id,"node",n.title,n.id,"catalog",n.title,mapOf("depth" to n.depth),n.parentId.orEmpty()) }
+        val node = catalog.first().id
+        add("lesson:fixture","lesson","بررسی شبکه",node,"review_required","متن آزمایشی DNS")
+        add("tip:fixture","tip","نکته",node,"reference","نکته آزمایشی",mapOf("lesson_id" to if (brokenLink) "missing" else "lesson:fixture"))
+        val question = mapOf("question" to "کدام پاسخ آزمایشی است؟","options" to listOf("یک","دو"),"correct_index" to 0,"explanation" to "پاسخ آموزشی")
+        add("question:fixture","question","سؤال",node,"review_required","",question)
+        add("scenario:fixture","scenario","سناریو",node,"review_required","",mapOf("questions" to listOf(question)))
+        add("card:fixture","reference","دستور",node,"reference","",mapOf("risk" to "read","commands" to listOf(mapOf("shell" to "test","text" to "synthetic command"))))
+        val digest = libraryHash(attachment)
+        add("asset:fixture","asset","پیوست","","reference","",mapOf("name" to "fixture.txt","sha256" to digest,"bytes" to attachment.size))
+        val bytes = rows.joinToString("\n",postfix="\n") { gson.toJson(it) }.toByteArray()
+        val manifest = mapOf("format" to "mindunlock-mobile-library-v1","windows_version" to version,"catalog_sha256" to RoadmapCatalog.HASH,
+            "records_bytes" to bytes.size,"records_sha256" to if(wrongHash) "0".repeat(64) else libraryHash(bytes),
+            "record_count" to rows.size,"counts" to rows.groupingBy { it.getValue("kind") }.eachCount(),
+            "blobs" to listOf(mapOf("sha256" to digest,"bytes" to attachment.size)))
+        return ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { zip ->
+                fun write(name: String,contents: ByteArray) { zip.putNextEntry(ZipEntry(name)); zip.write(contents); zip.closeEntry() }
+                write("manifest.json",gson.toJson(manifest).toByteArray())
+                write("records.jsonl",bytes)
+                write("blobs/" + digest,attachment)
+                if(extraPath) write("../unsafe.txt",attachment)
+            }
+        }.toByteArray()
+    }
+    @Test fun installationSearchExportAndRepeatedPackageAreBounded() = runBlocking {
+        val store = MobileLibraryStore(context,File(temp.root,"library"))
+        assertNull(store.current())
+        val bytes = fixture()
+        val first = store.install { bytes.inputStream() }
+        assertEquals(5110,first.counts["node"])
+        assertEquals(1,first.counts["lesson"])
+        assertEquals(first,store.current())
+        assertEquals(first,store.install { bytes.inputStream() })
+        val found = store.page(first,"DNS","","lesson",0)
+        assertEquals("lesson:fixture",found.single().id)
+        assertEquals("review_required",store.detail(first,"question:fixture")?.row?.status)
+        val node = RoadmapCatalog.load(context).first().id
+        assertTrue(store.page(first,"",node,"tip",0).any { it.id=="tip:fixture" })
+        val out = ByteArrayOutputStream()
+        store.exportAsset(first,"asset:fixture") { out }
+        assertArrayEquals(attachment,out.toByteArray())
+    }
+    @Test fun invalidPackageNeverChangesActiveGeneration() = runBlocking {
+        val store = MobileLibraryStore(context,File(temp.root,"library"))
+        val first = store.install { fixture().inputStream() }
+        for (invalid in listOf(fixture(wrongHash=true),fixture(extraPath=true),fixture(brokenLink=true))) {
+            assertTrue(runCatching { store.install { invalid.inputStream() } }.isFailure)
+            assertEquals(first,store.current())
+            assertEquals("lesson:fixture",store.page(first,"DNS","","lesson",0).single().id)
+        }
+        val second = store.install { fixture(version="0.22.70").inputStream() }
+        assertEquals("0.22.70",second.version)
+        assertEquals(second,store.current())
+        assertNotNull(store.detail(first,"lesson:fixture"))
+    }
+}
