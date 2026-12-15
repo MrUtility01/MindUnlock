@@ -27,11 +27,14 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.SQLiteMode
 
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w900dp-h950dp")
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class AdaptiveStudyTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val compose = createEmptyComposeRule(
+        effectContext = kotlinx.coroutines.test.StandardTestDispatcher()
+    )
     private val app = RuntimeEnvironment.getApplication()
     private val db = AppDatabase.open(app, "adaptive-test.db")
     private var host: ActivityController<ComponentActivity>? = null
@@ -46,6 +49,7 @@ class AdaptiveStudyTest {
         compose.runOnUiThread {
             host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
             host!!.get().setContent {
+                Box(Modifier.fillMaxSize()) {
                 key(sample) {
                 val density = LocalDensity.current.density
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl,
@@ -65,9 +69,11 @@ class AdaptiveStudyTest {
                     }
                 }
                 }
+                }
             }
         }
         await("catalog-search")
+        compose.waitForIdle()
     }
 
     private fun await(tag: String) {

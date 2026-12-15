@@ -56,11 +56,14 @@ class ReadingTestActivity : ComponentActivity() {
     }
 }
 
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h720dp")
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class ReadingPositionTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val compose = createEmptyComposeRule(
+        effectContext = kotlinx.coroutines.test.StandardTestDispatcher()
+    )
 
     @Test fun leaveReturnRecreateAndSwitchItem() {
         val host = Robolectric.buildActivity(ReadingTestActivity::class.java).setup()
