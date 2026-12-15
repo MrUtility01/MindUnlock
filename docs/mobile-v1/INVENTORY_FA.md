@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 92 و در آزمون 46 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 125 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 94 و در آزمون 47 است. 26 صفحهٔ متصل به ناوبری، 24 رابط DAO و 127 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -26,6 +26,7 @@
 | LearningProfileScreen | profile | LearningProfileScreen.kt |
 | MindDumpScreen | inbox | MindDumpScreen.kt |
 | MindMapScreen | mindmap | MindMapScreen.kt |
+| MobileLibraryScreen | library | library/MobileLibraryScreen.kt |
 | MoreScreen | more | MainActivity.kt |
 | NotesScreen | notes | ui/StudyScreens.kt |
 | PlannerScreen | planner | ui/StudyScreens.kt |
@@ -97,6 +98,7 @@
 | LabPagesDao | visibleChecks | lab_step_progress | 15 | Flow |
 | LabQuestionResponseDao | getAll | lab_question_responses | بدون حد SQL | suspend |
 | LabQuestionResponseDao | observeByItem | lab_question_responses | بدون حد SQL | Flow |
+| LabQuestionResponseDao | observeLibraryAnswer | lab_question_responses | تکی یا تجمیع | Flow |
 | LabStepProgressDao | getAll | lab_step_progress | بدون حد SQL | suspend |
 | LabStepProgressDao | observeByItem | lab_step_progress | بدون حد SQL | Flow |
 | LaterTopicDao | getAll | later_topics | بدون حد SQL | suspend |
@@ -131,6 +133,7 @@
 | NoteDao | getAll | notes | بدون حد SQL | suspend |
 | NoteDao | getById | notes | تکی یا تجمیع | suspend |
 | NoteDao | observeAll | notes | بدون حد SQL | Flow |
+| NoteDao | observeLibraryNotes | notes | 100 | Flow |
 | NoteDao | searchMindMapSources | notes | پارامتر | suspend |
 | PersonalPagesDao | endpoints | mind_map_nodes | 2 | Flow |
 | PersonalPagesDao | exportCount | notes | تکی یا تجمیع | suspend |
@@ -247,14 +250,16 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 
 | فایل Kotlin برنامه | بایت | خط |
 |---|---:|---:|
-| ui/StudyScreens.kt | 157042 | 2492 |
+| ui/StudyScreens.kt | 157809 | 2499 |
 | GrowthPathScreen.kt | 53635 | 202 |
 | data/remote/GitHubContentSyncRepository.kt | 39483 | 712 |
-| MainActivity.kt | 35236 | 587 |
-| data/local/UserDatabase.kt | 33334 | 544 |
+| MainActivity.kt | 35995 | 596 |
+| data/local/UserDatabase.kt | 33685 | 548 |
 | MindMapScreen.kt | 32436 | 547 |
 | LearningEngineScreen.kt | 30710 | 484 |
-| ui/DashboardScreen.kt | 23107 | 347 |
+| library/MobileLibraryScreen.kt | 27959 | 477 |
+| library/MobileLibraryStore.kt | 24751 | 380 |
+| ui/DashboardScreen.kt | 23239 | 348 |
 | MindDumpScreen.kt | 22652 | 425 |
 | data/repository/SyncRepository.kt | 20206 | 420 |
 | QuickReference.kt | 19696 | 72 |

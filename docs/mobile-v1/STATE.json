@@ -213,6 +213,9 @@
     "initial_commit": "0ba3ac4e5737203b1f780b043ae4a923d06111ec",
     "initial_run": 49629437437,
     "initial_conclusion": "failure",
-    "reason": "Inventory gate rejected unbounded observeByItem in new library; repaired with per-question bounded query; fresh CI pending."
+    "reason": "Inventory gate rejected unbounded observeByItem in new library; repaired with per-question bounded query; fresh CI pending.",
+    "second_run": 49629990812,
+    "second_conclusion": "failure",
+    "second_reason": "Static query guard passed; generated source inventory stale; inventory synchronized to changed source and test counts. Recheck required."
   }
 }
