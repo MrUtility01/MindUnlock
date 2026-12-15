@@ -52,10 +52,17 @@ class ReferenceScreenTest {
     }
 
     private fun awaitLabel(label: String) {
-        compose.waitUntil(10_000) {
+        val deadline = System.nanoTime() + 10_000_000_000L
+        do {
+            compose.runOnUiThread { activity?.get()?.window?.decorView?.requestLayout() }
             compose.drawFrames()
-            compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+            if (compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(16)
+        } while (System.nanoTime() < deadline)
+        val labels = compose.onAllNodes(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text)).fetchSemanticsNodes().flatMap {
+            it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty()
         }
+        fail("Missing $label in synthetic fixture. Visible labels: $labels")
     }
 
     @After fun close() {
