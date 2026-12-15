@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 91 و در آزمون 42 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 125 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 92 و در آزمون 44 است. 25 صفحهٔ متصل به ناوبری، 24 رابط DAO و 125 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -247,7 +247,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 
 | فایل Kotlin برنامه | بایت | خط |
 |---|---:|---:|
-| ui/StudyScreens.kt | 156995 | 2491 |
+| ui/StudyScreens.kt | 157042 | 2492 |
 | GrowthPathScreen.kt | 53635 | 202 |
 | data/remote/GitHubContentSyncRepository.kt | 39483 | 712 |
 | MainActivity.kt | 35236 | 587 |
@@ -261,8 +261,8 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | UserDataBackupCodec.kt | 19657 | 285 |
 | LaterTopicsScreen.kt | 19330 | 349 |
 | LearningProfileScreen.kt | 18115 | 261 |
+| reference/ReferenceScreen.kt | 17226 | 305 |
 | BackupRestoreScreen.kt | 16751 | 269 |
-| reference/ReferenceScreen.kt | 16319 | 288 |
 | ui/GitHubBrowserScreen.kt | 15550 | 256 |
 | JournalScreen.kt | 15474 | 257 |
 | ui/GitHubAuthCard.kt | 14689 | 241 |
@@ -272,9 +272,9 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/GitHubContentSyncCard.kt | 11146 | 197 |
 | data/remote/GitHubPublicRepository.kt | 10964 | 216 |
 | reference/ReferenceCodec.kt | 10890 | 210 |
+| reference/ReferenceImportScreen.kt | 10267 | 172 |
 | LearningAnalytics.kt | 10234 | 232 |
 | UserDataBackupManager.kt | 9869 | 191 |
-| reference/ReferenceImportScreen.kt | 9846 | 166 |
 | ui/RoadmapCatalogScreen.kt | 9631 | 176 |
 | QuickReferenceScreen.kt | 9558 | 133 |
 | data/local/MindDumpWorkflow.kt | 9085 | 173 |
@@ -327,6 +327,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | AppLock.kt | 1787 | 35 |
 | StorageUsage.kt | 1769 | 43 |
 | ui/StudyState.kt | 1761 | 39 |
+| ui/ReaderPosition.kt | 1713 | 44 |
 | StudyReminderReceiver.kt | 1696 | 37 |
 | DownloadAuditLog.kt | 1660 | 40 |
 | data/model/SyncModels.kt | 1498 | 53 |

@@ -199,6 +199,7 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
         }
     }
 
+    val readingScroll = rememberReadingScroll(itemUid)
     var readerLoadError by remember(itemUid) { mutableStateOf("") }
     var readerLoadAttempt by remember(itemUid) { mutableIntStateOf(0) }
     val readerFlow = remember(db, itemUid, readerLoadAttempt) {
@@ -249,7 +250,7 @@ fun ReaderScreen(db: AppDatabase, userDb: UserDatabase, itemUid: String, prefere
         if (current.type in setOf("lab", "exercise", "practice", "project")) LabScenarioParser.parse(current.metadataJson)
         else LabScenarioMetadata()
     }
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(readingScroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(kindLabel(current.type), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
         Text(current.title ?: "بدون عنوان", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (!current.summary.isNullOrBlank()) Text(cleanHtml(current.summary), style = MaterialTheme.typography.titleSmall)

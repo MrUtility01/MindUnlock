@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,7 +31,11 @@ internal fun ReferenceImportScreen(store: ReferenceStore, onClose: () -> Unit, o
     var uri by remember { mutableStateOf<Uri?>(null) }
     var preview by remember { mutableStateOf<ReferencePreview?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
-    var message by remember { mutableStateOf("") }
+    // Never persist a provider capability, untrusted document body or stale confirmation.
+    var hadSelection by rememberSaveable { mutableStateOf(false) }
+    var message by remember {
+        mutableStateOf(if (hadSelection) "برای بررسی دوباره، فایل را انتخاب کنید. نتیجهٔ ورود قبلی را در بانک ببینید." else "")
+    }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -57,6 +62,7 @@ internal fun ReferenceImportScreen(store: ReferenceStore, onClose: () -> Unit, o
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { value ->
         if (value != null && job == null) {
+            hadSelection = true
             preview = null
             selected = emptySet()
             query = ""

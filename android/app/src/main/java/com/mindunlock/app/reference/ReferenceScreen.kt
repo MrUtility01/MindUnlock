@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -83,26 +85,41 @@ internal fun ReferenceScreen(
         }
         return
     }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+        val side = maxWidth >= 760.dp && maxHeight >= 220.dp
+        val rail = (166 * scale).dp
+        val tabsUi: @Composable () -> Unit = {
             FilterChip(bank == 0, { bank = 0 }, label = { Text("همراه · ۴۸") })
             FilterChip(bank == 1, { bank = 1 }, label = { Text("ویندوز · ${fa(count)}") })
             FilterChip(bank == 2, { bank = 2 }, label = { Text("مرور و پشتیبان") })
         }
-        if (warning.isNotEmpty()) Text(warning, color = MaterialTheme.colorScheme.error)
-        val current = progress
-        Box(Modifier.weight(1f)) {
-            tabs.SaveableStateProvider(bank) {
-            when (bank) {
-                1 -> WindowsCards(current?.favorites.orEmpty(), ::toggle, db, store, initialNode, count, notice, onChapter) {
-                    importing = true
-                }
-                2 -> if (current != null) {
-                    ReferencePracticeScreen(current, learning, db) { progress = it }
-                } else if (warning.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else -> QuickReferenceScreen(current?.favorites.orEmpty(), ::toggle)
+        if (side) {
+            Column(Modifier.width(rail).fillMaxHeight().verticalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp).testTag("reference-side"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tabsUi()
             }
+        }
+        Column(Modifier.fillMaxSize().padding(start = if (side) rail else 0.dp)) {
+            if (!side) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)
+                    .testTag("reference-top"), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) { tabsUi() }
+            }
+            if (warning.isNotEmpty()) Text(warning, color = MaterialTheme.colorScheme.error)
+            val current = progress
+            Box(Modifier.weight(1f)) {
+                tabs.SaveableStateProvider(bank) {
+                    when (bank) {
+                        1 -> WindowsCards(current?.favorites.orEmpty(), ::toggle, db, store, initialNode, count, notice, onChapter) {
+                            importing = true
+                        }
+                        2 -> if (current != null) {
+                            ReferencePracticeScreen(current, learning, db) { progress = it }
+                        } else if (warning.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else -> QuickReferenceScreen(current?.favorites.orEmpty(), ::toggle)
+                    }
+                }
             }
         }
     }

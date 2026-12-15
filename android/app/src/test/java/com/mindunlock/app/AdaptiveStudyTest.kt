@@ -13,6 +13,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.unit.*
 import com.mindunlock.app.data.local.AppDatabase
+import com.mindunlock.app.reference.ReferenceScreen
 import com.mindunlock.app.ui.RoadmapCatalogScreen
 import com.mindunlock.app.ui.catalogColumns
 import com.mindunlock.app.ui.theme.MindUnlockTheme
@@ -39,11 +40,13 @@ class AdaptiveStudyTest {
     private var dark by mutableStateOf(false)
     private var route by mutableStateOf("courses")
     private var lightSurface = false
+    private var sample by mutableIntStateOf(0)
 
     @Before fun start() {
         compose.runOnUiThread {
             host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
             host!!.get().setContent {
+                key(sample) {
                 val density = LocalDensity.current.density
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl,
                     LocalDensity provides Density(density, scale)) {
@@ -53,10 +56,14 @@ class AdaptiveStudyTest {
                         Box(Modifier.requiredWidth(width.dp).fillMaxHeight()) {
                             RetainedStudyRoute(route, "", "", "") {
                                 if (route == "courses") RoadmapCatalogScreen(db, {}, {}, {})
+                                else if (route == "reference") ReferenceScreen(
+                                    app.getSharedPreferences("adaptive-test", 0), db, "", {}
+                                )
                                 else ReferenceCode("test 192.0.2.1")
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -73,20 +80,40 @@ class AdaptiveStudyTest {
         app.deleteDatabase("adaptive-test.db")
     }
 
-    @Test fun widthsFontAndThemeKeepControlsReachable() {
-        for (dp in listOf(360, 412, 600, 840)) {
-            for (font in listOf(1f, 1.5f)) {
-                for (night in listOf(false, true)) {
-                    compose.runOnIdle { width = dp; scale = font; dark = night }
-                    val columns = if (dp == 840) 2 else 1
-                    assertEquals(columns, catalogColumns(dp - 24f, font))
-                    compose.onNodeWithTag("catalog-grid-$columns").assertIsDisplayed()
-                    compose.onNodeWithTag("catalog-search").assertIsDisplayed()
-                    compose.onNodeWithText("دریافت مطالب از ویندوز").assertIsDisplayed()
-                    assertEquals(!night, lightSurface)
-                }
+    // Build an independent composition for each baseline. Live resizing is exercised below.
+    private fun matrix(dp: Int) {
+        for (font in listOf(1f, 1.5f)) {
+            for (night in listOf(false, true)) {
+                compose.runOnUiThread { width = dp; scale = font; dark = night; sample++ }
+                val columns = if (dp == 840) 2 else 1
+                assertEquals(columns, catalogColumns(dp - 24f, font))
+                await("catalog-grid-$columns")
+                compose.onNodeWithTag("catalog-grid-$columns").assertIsDisplayed()
+                compose.onNodeWithTag("catalog-search").assertIsDisplayed()
+                compose.onNodeWithText("دریافت مطالب از ویندوز").assertIsDisplayed()
+                assertEquals(!night, lightSurface)
             }
         }
+    }
+
+    @Test fun compact360() = matrix(360)
+    @Test fun compact412() = matrix(412)
+    @Test fun medium600() = matrix(600)
+    @Test fun wide840() = matrix(840)
+
+    @Test fun referenceUsesSideNavigationOnWideDisplaysAndRestoresBank() {
+        compose.runOnIdle { width = 412; route = "reference" }
+        compose.onNodeWithTag("reference-top").assertIsDisplayed()
+        compose.onNodeWithText("ویندوز · ۰").performClick()
+        compose.onNodeWithText("بانک ویندوز خالی است.").assertIsDisplayed()
+        compose.runOnIdle { width = 840; scale = 1.5f; dark = true }
+        compose.onNodeWithTag("reference-side").assertIsDisplayed()
+        compose.onNodeWithText("انتخاب فایل کارت‌ها").performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { route = "courses" }
+        await("catalog-search")
+        compose.runOnIdle { width = 360; route = "reference" }
+        compose.onNodeWithTag("reference-top").assertIsDisplayed()
+        compose.onNodeWithText("بانک ویندوز خالی است.").assertIsDisplayed()
     }
 
     @Test fun catalogQuerySurvivesNavigationAndCodeUsesLtr() {
