@@ -1,5 +1,6 @@
 package com.mindunlock.app.reference
 
+import com.mindunlock.app.drawFrames
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,6 +47,7 @@ class ReferenceScreenTest {
                 }
             }
         }
+        compose.drawFrames()
         compose.waitForIdle()
     }
 

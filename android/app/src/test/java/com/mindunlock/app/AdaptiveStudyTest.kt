@@ -70,6 +70,7 @@ class AdaptiveStudyTest {
     }
 
     private fun await(tag: String) {
+        compose.drawFrames()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     }
 

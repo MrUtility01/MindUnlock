@@ -1,6 +1,5 @@
 package com.mindunlock.app
 
-import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -19,14 +18,12 @@ import com.mindunlock.app.reference.ReferenceScreen
 import com.mindunlock.app.ui.RoadmapCatalogScreen
 import com.mindunlock.app.ui.catalogColumns
 import com.mindunlock.app.ui.theme.MindUnlockTheme
-import java.time.Duration
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.SQLiteMode
@@ -38,13 +35,6 @@ import org.robolectric.annotation.SQLiteMode
 class AdaptiveLayoutTest {
     @get:Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
 
-    private fun advance() {
-        repeat(5) {
-            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-            compose.mainClock.advanceTimeBy(64)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(64))
-        }
-    }
     private val app = RuntimeEnvironment.getApplication()
     private val db = AppDatabase.open(app, "layout-test.db")
     private lateinit var host: ActivityController<ComponentActivity>
@@ -94,7 +84,7 @@ class AdaptiveLayoutTest {
         val deadline = System.nanoTime() + 5_000_000_000L
         var detail = "no Compose root"
         do {
-            advance()
+            compose.drawFrames()
             val root = view.allViews.filterIsInstance<RootForTest>().firstOrNull()
                 ?.semanticsOwner?.unmergedRootSemanticsNode
             val node = root?.let { find(it, key) }

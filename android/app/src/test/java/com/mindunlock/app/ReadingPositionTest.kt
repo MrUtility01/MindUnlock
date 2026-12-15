@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import android.os.Looper
-import org.robolectric.Shadows.shadowOf
-import java.time.Duration
 import androidx.compose.ui.unit.dp
 import com.mindunlock.app.data.local.ProgressEntity
 import com.mindunlock.app.data.local.UserDatabase
@@ -64,14 +61,7 @@ class ReadingTestActivity : ComponentActivity() {
 class ReadingPositionTest {
     @get:Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
 
-    private fun advance() {
-        repeat(5) {
-            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-            compose.mainClock.advanceTimeBy(64)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(64))
-        }
-    }
-    private fun frames() = advance()
+    private fun frames() = compose.drawFrames()
 
     @Test fun leaveReturnRecreateAndSwitchItem() {
         val host = Robolectric.buildActivity(ReadingTestActivity::class.java).setup()
