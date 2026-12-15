@@ -89,12 +89,17 @@ class AdaptiveStudyTest {
         compose.onNodeWithText("دریافت مطالب از ویندوز").assertDoesNotExist()
     }
 
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test fun catalogQuerySurvivesNavigationAndCodeUsesLtr() {
         compose.onNodeWithTag("catalog-search").performTextInput("معماری رایانه")
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("نتیجه در دانشنامه", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.runOnIdle { route = "reader" }
+        compose.waitUntil(10_000) {
+            compose.drawFrames()
+            compose.onAllNodesWithText("test 192.0.2.1").fetchSemanticsNodes().isNotEmpty()
+        }
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         compose.onNodeWithText("test 192.0.2.1").performSemanticsAction(
             androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult

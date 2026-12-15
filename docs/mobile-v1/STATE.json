@@ -19,7 +19,7 @@
     "A00": "source_inventory_runtime_dependencies_and_build_baseline_verified",
     "A01": "lite_debug_apk_verified_device_startup_pending",
     "A02": "bounded_queries_100k_host_media_and_10120_record_robolectric_restore_verified_device_pending",
-    "A03": "partial_adaptive_catalog_16_cases_reference_resize_reader_recreation_synthetic_saf_sdk35",
+    "A03": "partial_native_ltr_recheck",
     "A04": "partial_catalog_hash_reader_fts",
     "A05": "partial_room4_selective_import_encrypted_merge_and_review_verified_device_pending",
     "A06": "partial_validated_queue_and_transactional_answers",
@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Compare HEAD docs run with dbbf5db (262 tests). Recheck imported count on API 34/35, then A03/G03 and A04 actual rotation, IME, reference matrix and stable paragraph anchors after delayed media. Physical SAF, real process death, low-RAM profiling, Windows live v2 and ZIP, signing and upgrade open. No release.",
+  "next_action": "Verify native RTL and LTR and repeat reference checks. Next A03 rotation, keyboard and stable reader anchors. Physical SAF, real process death, low-RAM, Windows live v2 and ZIP, signing and upgrade open. No release.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
