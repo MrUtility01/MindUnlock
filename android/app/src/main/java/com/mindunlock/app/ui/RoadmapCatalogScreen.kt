@@ -25,7 +25,7 @@ private fun digits(value: Int) = PersianDate.toPersianDigits(value.toString())
 internal fun catalogColumns(width: Float, scale: Float) =
     if (width >= 640f * scale.coerceIn(1f, 1.25f)) 2 else 1
 
-private class CatalogIndex(val nodes: List<RoadmapNode>) {
+internal class CatalogIndex(val nodes: List<RoadmapNode>) {
     val children = nodes.groupBy { it.parentId }
     val lookup = nodes.associateBy { it.id }
     private val titles = nodes.map { QuickReference.normalize(it.title) }
@@ -52,6 +52,12 @@ internal fun RoadmapCatalogScreen(db: AppDatabase, onOpenChapter: (String) -> Un
         else Text("فهرست دانشنامه معتبر نیست. فایل برنامه را بررسی کنید.")
         return
     }
+    CatalogContent(index, db, onOpenChapter, onSync, onReferences)
+}
+
+@Composable
+internal fun CatalogContent(index: CatalogIndex, db: AppDatabase, onOpenChapter: (String) -> Unit,
+                            onSync: () -> Unit, onReferences: (String) -> Unit) {
     val total by remember(db) { db.chapterDao().observeRoadmapCount() }.collectAsStateWithLifecycle(initialValue = 0)
     var parent by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }

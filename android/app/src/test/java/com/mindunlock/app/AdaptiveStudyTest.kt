@@ -14,7 +14,8 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.unit.*
 import com.mindunlock.app.data.local.AppDatabase
 import com.mindunlock.app.reference.ReferenceScreen
-import com.mindunlock.app.ui.RoadmapCatalogScreen
+import com.mindunlock.app.ui.CatalogContent
+import com.mindunlock.app.ui.CatalogIndex
 import com.mindunlock.app.ui.catalogColumns
 import com.mindunlock.app.ui.theme.MindUnlockTheme
 import org.junit.*
@@ -42,6 +43,7 @@ class AdaptiveStudyTest {
     private var lightSurface = false
 
     @Before fun start() {
+        val index = CatalogIndex(RoadmapCatalog.load(app))
         compose.runOnUiThread {
             host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
             host!!.get().setContent {
@@ -54,7 +56,7 @@ class AdaptiveStudyTest {
                         SideEffect { lightSurface = light }
                         Box(Modifier.requiredWidth(width.dp).fillMaxHeight()) {
                             RetainedStudyRoute(route, "", "", "") {
-                                if (route == "courses") RoadmapCatalogScreen(db, {}, {}, {})
+                                if (route == "courses") CatalogContent(index, db, {}, {}, {})
                                 else if (route == "reference") ReferenceScreen(
                                     app.getSharedPreferences("adaptive-test", 0), db, "", {}
                                 )
