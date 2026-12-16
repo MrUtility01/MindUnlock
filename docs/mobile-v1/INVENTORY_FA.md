@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 94 و در آزمون 47 است. 26 صفحهٔ متصل به ناوبری، 24 رابط DAO و 127 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 94 و در آزمون 47 است. 26 صفحهٔ متصل به ناوبری، 24 رابط DAO و 129 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -134,6 +134,7 @@
 | NoteDao | getById | notes | تکی یا تجمیع | suspend |
 | NoteDao | observeAll | notes | بدون حد SQL | Flow |
 | NoteDao | observeLibraryNotes | notes | 100 | Flow |
+| NoteDao | personalPage | notes | 6 | Flow |
 | NoteDao | searchMindMapSources | notes | پارامتر | suspend |
 | PersonalPagesDao | endpoints | mind_map_nodes | 2 | Flow |
 | PersonalPagesDao | exportCount | notes | تکی یا تجمیع | suspend |
@@ -156,6 +157,7 @@
 | ProgressDao | getAll | progress | بدون حد SQL | suspend |
 | ProgressDao | observeAll | progress | بدون حد SQL | Flow |
 | ProgressDao | observeItem | progress | تکی یا تجمیع | Flow |
+| ProgressDao | observeReadPage | progress | 30 | Flow |
 | ReferenceDao | counts | reference_cards | 50 | Flow |
 | ReferenceDao | detail | reference_cards | تکی یا تجمیع | suspend |
 | ReferenceDao | identities | reference_cards | 40 | suspend |
@@ -254,10 +256,10 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | GrowthPathScreen.kt | 53635 | 202 |
 | data/remote/GitHubContentSyncRepository.kt | 39483 | 712 |
 | MainActivity.kt | 35995 | 596 |
-| data/local/UserDatabase.kt | 33685 | 548 |
+| data/local/UserDatabase.kt | 34382 | 560 |
+| library/MobileLibraryScreen.kt | 32703 | 550 |
 | MindMapScreen.kt | 32436 | 547 |
 | LearningEngineScreen.kt | 30710 | 484 |
-| library/MobileLibraryScreen.kt | 28669 | 490 |
 | library/MobileLibraryStore.kt | 24751 | 380 |
 | ui/DashboardScreen.kt | 23239 | 348 |
 | MindDumpScreen.kt | 22652 | 425 |

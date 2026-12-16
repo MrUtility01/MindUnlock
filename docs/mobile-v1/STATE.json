@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Compare docs run with a14d451. Test 0.22.69 import via physical SAF when available. Next A04 add bounded unified personal and library search and separate verified vs personal progress. Keep review_required out of official exams and SRS until reviewed. Check reader anchors, package rollback, lab isolation, live Windows v2, low-RAM and signed upgrade. No release.",
+  "next_action": "Check 0.6.42 CI first. Verify private note search isolation, verified page counts, total active-generation progress, physical SAF, reference, low RAM, Windows live and stable signing. No release.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,

@@ -8,6 +8,9 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import com.mindunlock.app.data.local.NoteEntity
+import com.mindunlock.app.data.local.UserDatabase
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -95,5 +98,33 @@ class MobileLibraryStoreTest {
             assertFalse(kind, libraryCanMarkRead(kind))
         for (kind in listOf("lesson","case","tip","reference","command","diagram"))
             assertTrue(kind, libraryCanMarkRead(kind))
+    }
+
+    @Test fun personalSearchIsLiteralBoundedAndOrdered() = runBlocking {
+        val db = UserDatabase.open(context, "library-personal.db")
+        try {
+            val dao = db.noteDao()
+            for (i in 1..11) dao.upsert(NoteEntity(title="DNS $i", body="#شبكه %_ " + "x".repeat(300), updatedAt=i.toLong()))
+            val page = dao.personalPage("#شبکه",0).first()
+            assertEquals(6,page.size)
+            assertEquals("DNS 11",page.first().title)
+            assertEquals(220,page.first().preview.length)
+            assertEquals(page.last().id,dao.personalPage("dns",5).first().first().id)
+            assertEquals(1,dao.personalPage("%_",10).first().size)
+            assertTrue(dao.personalPage("x%",0).first().isEmpty())
+            assertTrue(dao.personalPage("  ",0).first().isEmpty())
+        } finally { db.close(); context.deleteDatabase("library-personal.db") }
+    }
+
+    @Test fun readPageExcludesUnrelatedProgress() = runBlocking {
+        val db = UserDatabase.open(context,"library-page.db")
+        try {
+            val dao = db.progressDao()
+            dao.markRead("library:lesson:a","roadmap-1",10L)
+            dao.markRead("lesson:a","roadmap-1",20L)
+            val page = dao.observeReadPage(listOf("library:lesson:a","library:lesson:b")).first()
+            assertEquals("library:lesson:a",page.single().itemUid)
+            assertTrue(page.single().completed)
+        } finally { db.close(); context.deleteDatabase("library-page.db") }
     }
 }

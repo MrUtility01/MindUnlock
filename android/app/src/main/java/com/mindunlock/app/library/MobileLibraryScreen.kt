@@ -77,7 +77,7 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
     var ready by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
     var node by rememberSaveable { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf("") }
     var offset by rememberSaveable { mutableIntStateOf(0) }
@@ -157,8 +157,21 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
             catch (e: Exception) { Result.failure(e) }
         }
     }
-    LaunchedEffect(query,node,kind,offset) { listState.scrollToItem(0) }
+
     val rows = results?.getOrNull()
+    val visible = rows.orEmpty().take(30)
+    val ids = visible.filter { libraryCanMarkRead(it.kind) }.map { LIBRARY_UID_PREFIX + it.id }
+    val completed = if (ids.isEmpty()) emptyMap<String,String>() else key(ids,userDb) {
+        val history by remember { userDb.progressDao().observeReadPage(ids) }
+            .collectAsStateWithLifecycle(initialValue = emptyList())
+        history.associate { it.itemUid to it.chapterId }
+    }
+    fun read(row: LibraryRow) = libraryCanMarkRead(row.kind) &&
+        completed[LIBRARY_UID_PREFIX + row.id] == "roadmap-" + row.node
+    var includeNotes by remember(query.isBlank()) { mutableStateOf(false) }
+    var skip by remember(query) { mutableIntStateOf(0) }
+    LaunchedEffect(query,node,kind,offset,includeNotes,skip) { listState.scrollToItem(0) }
+    val term = query.trim()
     val resume = prefs.getString("last_record","").orEmpty()
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
@@ -175,7 +188,7 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
         OutlinedTextField(
             value = query,onValueChange = { query = it.take(160); offset = 0 },
             modifier = Modifier.fillMaxWidth(),singleLine = true,
-            label = { Text("جست‌وجوی عنوان، متن، دستور و خطا") }
+            label = { Text("جست‌وجوی دانشنامه و یادداشت") }
         )
         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.weight(1f)) {
@@ -195,27 +208,74 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
         if (node.isNotEmpty()) Text(currentNode?.row?.title ?: "شاخه انتخاب‌شده",fontWeight = FontWeight.SemiBold)
         // The old Room reader, decks, plans and synced verified content remain reachable.
         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (resume.isNotBlank()) TextButton(onClick = { record = resume }) { Text("ادامه مطالعه") }
+            if (term.length >= 2) {
+                TextButton(onClick = { includeNotes = !includeNotes; skip = 0 }) {
+                    Text(if (includeNotes) "پنهان کردن یادداشت‌ها" else "جست‌وجو در یادداشت‌ها")
+                }
+            } else if (resume.isNotBlank()) TextButton(onClick = { record = resume }) { Text("ادامه مطالعه") }
             TextButton(onClick = onExisting) { Text("مطالعه قبلی") }
         }
         when {
             results == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
             results?.isFailure == true -> Text("خواندن فهرست ناموفق بود.")
-            rows.isNullOrEmpty() -> Text("موردی پیدا نشد. فیلتر یا عبارت را تغییر دهید.")
+            rows == null -> Text("فهرست در دسترس نیست.")
             else -> LazyColumn(Modifier.weight(1f),state = listState,verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(rows.take(30),key = { it.id }) { row ->
+                if (term.length >= 2 && includeNotes) item {
+                    key(term,skip,userDb) {
+                        val hits by remember { userDb.noteDao().personalPage(term,skip) }
+                            .collectAsStateWithLifecycle(initialValue = null)
+                        Column(Modifier.fillMaxWidth()) {
+                            Text("یادداشت‌های شخصی · همهٔ فصل‌ها", fontWeight = FontWeight.Bold)
+                            val page = hits
+                            if (page == null) LinearProgressIndicator()
+                            else {
+                                if (page.isEmpty()) Text("یادداشتی در این صفحه نیست.")
+                                for (hit in page.take(5)) {
+                                    val link = hit.itemUid?.takeIf { it.startsWith(LIBRARY_UID_PREFIX) }
+                                    OutlinedCard(Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(8.dp)) {
+                                            Text(hit.title, maxLines=2, fontWeight=FontWeight.Bold)
+                                            SelectionContainer { Text(hit.preview.substringAfter("@color:").let {
+                                                if (hit.preview.startsWith("@library-anchor:")) it.substringAfter('\n',"")
+                                                else hit.preview
+                                            }, maxLines=4) }
+                                            if (link != null) TextButton(onClick={ record=link.removePrefix(LIBRARY_UID_PREFIX) }) {
+                                                Text("باز کردن مطلب مرتبط")
+                                            }
+                                        }
+                                    }
+                                }
+                                Row {
+                                    if (skip > 0) TextButton(onClick={ skip -= 5 }) { Text("یادداشت قبلی") }
+                                    if (page.size > 5) TextButton(onClick={ skip += 5 }) { Text("یادداشت بعدی") }
+                                }
+                            }
+                        }
+                    }
+                }
+                item {
+                    if (visible.isEmpty()) Text("در دانشنامه موردی پیدا نشد.")
+                    else {
+                        val readable = visible.filter { libraryCanMarkRead(it.kind) }
+                        val verified = readable.filter { it.status == "verified" }
+                        if (readable.isNotEmpty()) Text(
+                            "مطالعهٔ شخصی در این صفحه: ${readable.count(::read)} از ${readable.size} · از مطالب تأییدشده: ${verified.count(::read)} از ${verified.size}",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                items(visible,key = { it.id }) { row ->
                     Card(onClick = {
                         if (row.kind == "node") { node = row.node; query = ""; kind = ""; offset = 0 }
                         else record = row.id
                     },modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp),verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(row.title,fontWeight = FontWeight.Medium,maxLines = 3)
-                            Text(label(row) + (row.lessons?.let { " · درس مستقیم: " + it } ?: ""),style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.primary)
+                            Text((if (read(row)) "خوانده شد · " else "") + label(row) + (row.lessons?.let { " · درس مستقیم: " + it } ?: ""),style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.primary)
                             if (row.preview.isNotBlank()) Text(row.preview,style = MaterialTheme.typography.bodySmall,maxLines = 2)
                         }
                     }
                 }
-                item("pager") {
+                if (offset > 0 || rows.size > 30) item("pager") {
                     Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(enabled = offset > 0,onClick = { offset = (offset-30).coerceAtLeast(0) }) { Text("قبلی") }
                         Text("صفحه " + (offset/30+1),modifier = Modifier.padding(top = 12.dp))

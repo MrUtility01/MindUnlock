@@ -54,6 +54,9 @@ interface LearningProfileDao {
 
 @Dao
 interface ProgressDao {
+    @Query("SELECT * FROM progress WHERE completed=1 AND itemUid IN (:ids) LIMIT 30")
+    fun observeReadPage(ids: List<String>): Flow<List<ProgressEntity>>
+
     @Transaction
     suspend fun markRead(uid: String, chapterId: String, now: Long) {
         createIfAbsent(ProgressEntity(uid, chapterId))
@@ -199,8 +202,17 @@ interface LabQuestionResponseDao {
     @Query("DELETE FROM lab_question_responses") suspend fun deleteAll()
 }
 
+data class PersonalHit(val id: Long, val itemUid: String?, val title: String, val preview: String)
+
 @Dao
 interface NoteDao {
+    @Query("""SELECT id,itemUid,substr(title,1,100) AS title,substr(body,1,220) AS preview
+        FROM notes WHERE length(trim(:term)) >= 2 AND
+        instr(lower(replace(replace(title || ' ' || body,'ي','ی'),'ك','ک')),
+              lower(replace(replace(trim(:term),'ي','ی'),'ك','ک'))) > 0
+        ORDER BY updatedAt DESC,id DESC LIMIT 6 OFFSET :skip""")
+    fun personalPage(term: String, skip: Int): Flow<List<PersonalHit>>
+
     @Query("SELECT * FROM notes WHERE itemUid=:uid ORDER BY updatedAt DESC,id DESC LIMIT 100")
     fun observeLibraryNotes(uid: String): Flow<List<NoteEntity>>
     @Query("SELECT * FROM notes ORDER BY updatedAt DESC") fun observeAll(): Flow<List<NoteEntity>>
