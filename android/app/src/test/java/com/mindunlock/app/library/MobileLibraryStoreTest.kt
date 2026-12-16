@@ -89,4 +89,11 @@ class MobileLibraryStoreTest {
         assertEquals(second,store.current())
         assertNotNull(store.detail(first,"lesson:fixture"))
     }
+
+    @Test fun downloadsAndPracticeAreNotReadingCompletions() {
+        for (kind in listOf("node","question","scenario","asset","lab_package","flashcard","unknown"))
+            assertFalse(kind, libraryCanMarkRead(kind))
+        for (kind in listOf("lesson","case","tip","reference","command","diagram"))
+            assertTrue(kind, libraryCanMarkRead(kind))
+    }
 }

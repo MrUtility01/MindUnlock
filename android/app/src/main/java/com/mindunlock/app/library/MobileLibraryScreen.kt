@@ -141,17 +141,21 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
         })
         return
     }
-    val currentNode by produceState<LibraryDetail?>(null,active.key,node) {
-        value = try { if (node.isBlank()) null else store.detail(active,"node:" + node) }
-        catch (e: CancellationException) { throw e }
-        catch (_: Exception) { null }
+    val currentNode by key(active.key,node) {
+        produceState<LibraryDetail?>(null,active.key,node) {
+            value = try { if (node.isBlank()) null else store.detail(active,"node:" + node) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { null }
+        }
     }
-    val results by produceState<Result<List<LibraryRow>>?>(null,active.key,query,node,kind,offset) {
-        value = null
-        delay(180)
-        value = try { Result.success(store.page(active,query,node,kind,offset)) }
-        catch (e: CancellationException) { throw e }
-        catch (e: Exception) { Result.failure(e) }
+    val results by key(active.key,query,node,kind,offset) {
+        produceState<Result<List<LibraryRow>>?>(null,active.key,query,node,kind,offset) {
+            value = null
+            delay(180)
+            value = try { Result.success(store.page(active,query,node,kind,offset)) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Result.failure(e) }
+        }
     }
     LaunchedEffect(query,node,kind,offset) { listState.scrollToItem(0) }
     val rows = results?.getOrNull()
@@ -228,10 +232,12 @@ private fun LibraryReader(
     store: MobileLibraryStore,snapshot: LibrarySnapshot,id: String,userDb: UserDatabase,
     prefs: android.content.SharedPreferences,onBack: () -> Unit,onOpen: (String) -> Unit,onNode: (String) -> Unit
 ) {
-    val result by produceState<Result<LibraryDetail?>?>(null,snapshot.key,id) {
-        value = try { Result.success(store.detail(snapshot,id)) }
-        catch (e: CancellationException) { throw e }
-        catch (e: Exception) { Result.failure(e) }
+    val result by key(snapshot.key,id) {
+        produceState<Result<LibraryDetail?>?>(null,snapshot.key,id) {
+            value = try { Result.success(store.detail(snapshot,id)) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Result.failure(e) }
+        }
     }
     val detail = result?.getOrNull()
     if (detail == null) {
@@ -349,7 +355,7 @@ private fun LibraryReaderBody(
                     }
                 }) { Text(if(marked) "حذف نشانک" else "نشانک") }
                 TextButton(onClick={ notePassage=null;noteText="";noteOpen=true }) { Text("یادداشت") }
-                TextButton(enabled=!saving && progress?.completed != true,onClick={
+                if (libraryCanMarkRead(row.kind)) TextButton(enabled=!saving && progress?.completed != true,onClick={
                     saving=true
                     scope.launch {
                         try { userDb.progressDao().markRead(uid,chapter,System.currentTimeMillis()) }
@@ -357,7 +363,7 @@ private fun LibraryReaderBody(
                         catch (_: Exception) { status = "ثبت پیشرفت ناموفق بود." }
                         finally { saving=false }
                     }
-                }) { Text(if(progress?.completed == true) "مطالعه شد" else "تکمیل مطالعه") }
+                }) { Text(if(progress?.completed == true) "مطالعه شد" else if (row.status == "verified") "تکمیل مطالعه" else "خواندم (شخصی)") }
             }
             if(status.isNotBlank()) Text(status,style=MaterialTheme.typography.bodySmall)
         }
@@ -442,10 +448,11 @@ private fun LibraryPractice(uid: String,index: Int,question: JsonObject,userDb: 
     val stored = saved?.answer?.takeIf { it.startsWith(token) }?.removePrefix(token)?.toIntOrNull()?.takeIf { it in options.indices }
     var chosen by rememberSaveable(token,index) { mutableIntStateOf(-1) }
     var checked by rememberSaveable(token,index) { mutableStateOf(false) }
+    var retrying by rememberSaveable(token,index) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var warning by remember { mutableStateOf("") }
-    val effective = if(chosen >= 0) chosen else stored ?: -1
-    val revealed = checked || (chosen < 0 && stored != null)
+    val effective = if(chosen >= 0) chosen else if (retrying) -1 else stored ?: -1
+    val revealed = checked || (!retrying && chosen < 0 && stored != null)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(question.requiredText("question"),fontWeight=FontWeight.Bold)
@@ -460,6 +467,7 @@ private fun LibraryPractice(uid: String,index: Int,question: JsonObject,userDb: 
                 scope.launch {
                     try {
                         userDb.labQuestionResponseDao().upsert(LabQuestionResponseEntity(uid,index,token + effective))
+                        retrying=false
                         checked=true
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) { warning="ثبت پاسخ ناموفق بود." }
@@ -469,9 +477,14 @@ private fun LibraryPractice(uid: String,index: Int,question: JsonObject,userDb: 
             if(revealed) {
                 Text(if(effective == correct) "پاسخ درست" else "پاسخ صحیح: " + options[correct])
                 Text(question.requiredText("explanation"))
+                TextButton(enabled=!busy,onClick={ chosen=-1; checked=false; retrying=true; warning="" }) { Text("تمرین دوباره") }
             }
             if(warning.isNotBlank()) Text(warning)
             Text("تمرین آموزشی؛ بدون ارتقای وضعیت علمی یا ورود به آزمون رسمی.",style=MaterialTheme.typography.labelSmall)
         }
     }
 }
+
+internal fun libraryCanMarkRead(kind: String): Boolean = kind in setOf(
+    "lesson", "case", "tip", "reference", "command", "diagram"
+)
