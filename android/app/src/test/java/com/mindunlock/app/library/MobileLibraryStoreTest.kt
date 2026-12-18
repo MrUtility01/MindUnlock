@@ -30,7 +30,7 @@ class MobileLibraryStoreTest {
     private val gson = Gson()
     private val attachment = "synthetic attachment; do not execute".toByteArray()
 
-    private fun fixture(wrongHash: Boolean = false, extraPath: Boolean = false, brokenLink: Boolean = false, version: String = "0.22.69"): ByteArray {
+    private fun fixture(wrongHash: Boolean = false, extraPath: Boolean = false, brokenLink: Boolean = false, version: String = "0.22.69", shelf: Boolean = false): ByteArray {
         val catalog = RoadmapCatalog.load(context)
         val rows = mutableListOf<Map<String,Any>>()
         fun add(id: String,kind: String,title: String,node: String,status: String,body: String,data: Map<String,Any> = emptyMap(),parent: String = "") {
@@ -44,6 +44,13 @@ class MobileLibraryStoreTest {
         add("question:fixture","question","سؤال",node,"review_required","",question)
         add("scenario:fixture","scenario","سناریو",node,"review_required","",mapOf("questions" to listOf(question)))
         add("card:fixture","reference","دستور",node,"reference","",mapOf("risk" to "read","commands" to listOf(mapOf("shell" to "test","text" to "synthetic command"))))
+        if (shelf) {
+            val cardData = mapOf("risk" to "read", "commands" to emptyList<String>(), "case" to mapOf("symptom" to "تمرین"))
+            add("card:linked","reference","سناریو",node,"reference","",cardData)
+            repeat(34) { i ->
+                add("card:field$i","reference","تمرین شبکه $i",node,"reference","DNS $i",cardData)
+            }
+        }
         val digest = libraryHash(attachment)
         add("asset:fixture","asset","پیوست","","reference","",mapOf("name" to "fixture.txt","sha256" to digest,"bytes" to attachment.size))
         val bytes = rows.joinToString("\n",postfix="\n") { gson.toJson(it) }.toByteArray()
@@ -126,5 +133,30 @@ class MobileLibraryStoreTest {
             assertEquals("library:lesson:a",page.single().itemUid)
             assertTrue(page.single().completed)
         } finally { db.close(); context.deleteDatabase("library-page.db") }
+    }
+    @Test fun scenarioShelfLinksExercisesAndPagesDistinctCases() = runBlocking {
+        val store = MobileLibraryStore(context,File(temp.root,"shelf"))
+        val snap = store.install { fixture(shelf=true).inputStream() }
+        val node = RoadmapCatalog.load(context).first().id
+        val only = store.scenarios(snap,"",node,"practice",0).single()
+        assertEquals("scenario:fixture",only.id)
+        assertEquals("card:linked",store.scenarioReference(snap,only)?.row?.id)
+        assertEquals(31,store.scenarios(snap,"شبكه DNS",node,"field",0).size)
+        val rest = store.scenarios(snap,"",node,"all",30)
+        assertEquals(5,rest.size)
+        assertEquals("scenario:fixture",rest.last().id)
+        assertTrue(store.scenarios(snap,"%_",node,"all",0).isEmpty())
+        assertTrue(store.scenarios(snap,"","absent","all",0).isEmpty())
+        assertTrue(runCatching { store.scenarios(snap,"","","bad",0) }.isFailure)
+        assertTrue(runCatching { store.scenarios(snap,"","","all",-1) }.isFailure)
+        val db = UserDatabase.open(context,"scenario-bookmarks.db")
+        try {
+            val dao = db.bookmarkDao()
+            dao.addIfAbsent(com.mindunlock.app.data.local.BookmarkEntity("library:scenario:fixture","roadmap-$node",1L))
+            dao.addIfAbsent(com.mindunlock.app.data.local.BookmarkEntity("library:card:field1","roadmap-wrong",2L))
+            assertEquals(only.id,store.scenarios(snap,"","","marked",0,dao).single().id)
+            dao.delete("library:scenario:fixture")
+            assertTrue(store.scenarios(snap,"","","marked",0,dao).isEmpty())
+        } finally { db.close() }
     }
 }

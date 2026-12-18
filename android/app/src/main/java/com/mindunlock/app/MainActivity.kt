@@ -293,6 +293,7 @@ private fun MindUnlockRoot(
         "reader" -> "مطالعه"
         "courses" -> "مسیر پیشرفت فناوری اطلاعات"
         "archive" -> "آرشیو دانش"
+        "scenarios" -> "سناریوها"
         "library" -> "دانشنامه آفلاین یکپارچه"
         "reference", "topicReferences" -> "مرجع سریع آفلاین"
         "mindmap" -> "نقشه ذهنی و گراف دانش"
@@ -362,6 +363,11 @@ private fun MindUnlockRoot(
                                 onClick = { showTopMenu = false; screen = "inbox" }
                             )
                             DropdownMenuItem(
+                                text = { Text("سناریوها") },
+                                leadingIcon = { Icon(MobileIcons.Book, contentDescription = null) },
+                                onClick = { showTopMenu = false; screen = "scenarios" }
+                            )
+                            DropdownMenuItem(
                                 text = { Text("یادداشت‌ها") },
                                 leadingIcon = { Icon(MobileIcons.Bookmark, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "notes" }
@@ -404,7 +410,7 @@ private fun MindUnlockRoot(
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selected = screen == "home", onClick = { screen = "home" }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("خانه") })
-                NavigationBarItem(selected = screen in listOf("library", "courses", "subject", "chapter", "reader"), onClick = { libraryRecord = ""; screen = "library" }, icon = { Icon(MobileIcons.Book, null) }, label = { Text("مطالعه") })
+                NavigationBarItem(selected = screen in listOf("scenarios", "library", "courses", "subject", "chapter", "reader"), onClick = { libraryRecord = ""; screen = "library" }, icon = { Icon(MobileIcons.Book, null) }, label = { Text("مطالعه") })
                 NavigationBarItem(selected = screen in listOf("flashcards", "review"), onClick = { screen = "flashcards" }, icon = { Icon(MobileIcons.Bookmark, null) }, label = { Text("مرور") })
                 NavigationBarItem(selected = screen == "reference" || screen == "topicReferences", onClick = { screen = "reference" }, icon = { Icon(MobileIcons.Notes, null) }, label = { Text("مرجع") })
                 NavigationBarItem(selected = screen == "more", onClick = { screen = "more" }, icon = { Icon(MobileIcons.MoreHoriz, null) }, label = { Text("بیشتر") })
@@ -437,6 +443,7 @@ private fun MindUnlockRoot(
                         }
                     }
                 })
+                "scenarios" -> MobileLibraryScreen(userDatabase, "", onExisting = { screen = "library" }, startScenarios = true)
                 "library" -> MobileLibraryScreen(userDatabase, libraryRecord, onExisting = { screen = "courses" })
                 "courses", "growth", "subject" -> RoadmapCatalogScreen(repository.database,
                     onOpenChapter = { id -> chapterOrigin = "courses"; selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" },
@@ -506,6 +513,7 @@ private fun MoreScreen(onNavigate: (String) -> Unit) {
         Text("فضای کار MindUnlock", style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Text("ابزارها در چند گروه مشخص چیده شده‌اند تا مسیرهای روزمره سریع‌تر پیدا شوند. داده‌های شخصی روی همین دستگاه نگهداری می‌شوند.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("یادگیری و تمرین", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        ActionTile("سناریوها", "scenarios", onNavigate, Modifier.fillMaxWidth())
         ActionTile("دانشنامه کامل ویندوز", "library", onNavigate, Modifier.fillMaxWidth())
         ActionTile("مسیر رشد تخصصی IT", "growth", onNavigate, Modifier.fillMaxWidth())
         ActionTile("مرجع سریع آفلاین IT", "reference", onNavigate, Modifier.fillMaxWidth())

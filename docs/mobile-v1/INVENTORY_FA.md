@@ -2,7 +2,7 @@
 
 این گزارش از سورس با فرمان `python3 -B android/ci/mobile_inventory.py --write` ساخته می‌شود. تحلیل متنی است. محل فراخوانی غیرمستقیم، هزینهٔ اجرای SQL و مصرف رم نیاز به آزمون جدا دارند.
 
-تعداد فایل‌های Kotlin در برنامه 94 و در آزمون 47 است. 26 صفحهٔ متصل به ناوبری، 24 رابط DAO و 129 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
+تعداد فایل‌های Kotlin در برنامه 95 و در آزمون 47 است. 26 صفحهٔ متصل به ناوبری، 24 رابط DAO و 130 متد خواندن Room دیده شد. 25 متد فهرستی حد عددی SQL ندارند. این تعداد خواندن‌های پشتیبان و همگام‌سازی را هم شامل می‌شود.
 
 فهرست ثابت با ۵۱۱۰ شناسهٔ یکتا بازسازی شد. هش ترتیب و والدها `8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee` است.
 
@@ -26,7 +26,7 @@
 | LearningProfileScreen | profile | LearningProfileScreen.kt |
 | MindDumpScreen | inbox | MindDumpScreen.kt |
 | MindMapScreen | mindmap | MindMapScreen.kt |
-| MobileLibraryScreen | library | library/MobileLibraryScreen.kt |
+| MobileLibraryScreen | library, scenarios | library/MobileLibraryScreen.kt |
 | MoreScreen | more | MainActivity.kt |
 | NotesScreen | notes | ui/StudyScreens.kt |
 | PlannerScreen | planner | ui/StudyScreens.kt |
@@ -65,6 +65,7 @@
 | BackupPagesDao | tasks | study_tasks | 10 | suspend |
 | BookmarkDao | exists | bookmarks | تکی یا تجمیع | suspend |
 | BookmarkDao | getAll | bookmarks | بدون حد SQL | suspend |
+| BookmarkDao | libraryBookmarkPage | bookmarks | 100 | suspend |
 | BookmarkDao | observeAll | bookmarks | بدون حد SQL | Flow |
 | BookmarkDao | observeMarked | bookmarks | تکی یا تجمیع | Flow |
 | ChapterDao | bundlePage | chapters | 20 | suspend |
@@ -255,13 +256,13 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/StudyScreens.kt | 157809 | 2499 |
 | GrowthPathScreen.kt | 53635 | 202 |
 | data/remote/GitHubContentSyncRepository.kt | 39483 | 712 |
-| MainActivity.kt | 35995 | 596 |
-| data/local/UserDatabase.kt | 34382 | 560 |
-| library/MobileLibraryScreen.kt | 32703 | 550 |
+| MainActivity.kt | 36602 | 604 |
+| data/local/UserDatabase.kt | 34581 | 563 |
+| library/MobileLibraryScreen.kt | 33946 | 569 |
 | MindMapScreen.kt | 32436 | 547 |
 | LearningEngineScreen.kt | 30710 | 484 |
-| library/MobileLibraryStore.kt | 24751 | 380 |
-| ui/DashboardScreen.kt | 23239 | 348 |
+| library/MobileLibraryStore.kt | 28281 | 444 |
+| ui/DashboardScreen.kt | 23419 | 350 |
 | MindDumpScreen.kt | 22652 | 425 |
 | data/repository/SyncRepository.kt | 20206 | 420 |
 | QuickReference.kt | 19696 | 72 |
@@ -279,6 +280,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 | ui/GitHubContentSyncCard.kt | 11146 | 197 |
 | data/remote/GitHubPublicRepository.kt | 10964 | 216 |
 | reference/ReferenceCodec.kt | 10890 | 210 |
+| library/ScenarioShelf.kt | 10573 | 176 |
 | reference/ReferenceImportScreen.kt | 10267 | 172 |
 | LearningAnalytics.kt | 10234 | 232 |
 | ui/RoadmapCatalogScreen.kt | 9946 | 182 |

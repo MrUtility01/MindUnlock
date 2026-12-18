@@ -59,6 +59,7 @@ fun DashboardScreen(
             TextButton(onClick = model::reload) { Text("تلاش مجدد") }
             TextButton(onClick = { onNavigate("courses") }) { Text("دانشنامه") }
             TextButton(onClick = { onNavigate("reference") }) { Text("مرجع سریع آفلاین") }
+            TextButton(onClick = { onNavigate("scenarios") }) { Text("سناریوها") }
         }
         is HomeState.Ready -> DashboardContent(current.data, model::save, onNavigate, onContinue)
     }
@@ -122,6 +123,7 @@ private fun DashboardContent(
                 Icon(MobileIcons.Bookmark, contentDescription = null, modifier = Modifier.padding(12.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
+        ActionTile("سناریوها", "scenarios", onNavigate, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricCard("فصل‌ها", data.chapterCount.toString(), Modifier.weight(1f))
             MetricCard("مطالب تأییدشده", data.verified.toString(), Modifier.weight(1f))

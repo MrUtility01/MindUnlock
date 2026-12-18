@@ -302,6 +302,70 @@ internal class MobileLibraryStore(context: Context, private val root: File = Fil
         }
     }
 
+    // Keep v1 snapshots readable. An exercise supersedes its matching field card only
+    // inside this shelf. Neither record (nor any associated personal state) is removed.
+    suspend fun scenarios(
+        snapshot: LibrarySnapshot, query: String, node: String, filter: String, offset: Int,
+        bookmarks: com.mindunlock.app.data.local.BookmarkDao? = null
+    ): List<LibraryRow> = withContext(Dispatchers.IO) {
+        require(offset in 0..MAX_RECORDS && filter in setOf("all","practice","field","marked"))
+        val terms = QuickReference.normalize(query.take(160)).split(' ').filter(String::isNotBlank).take(12)
+        val field = """(kind='reference' AND instr(data,'"case":{')>0 AND
+            (node,title) NOT IN (SELECT node,title FROM records WHERE kind='scenario'))"""
+        val where = arrayListOf(when(filter) {
+            "practice" -> "kind='scenario'"
+            "field" -> field
+            else -> "(kind='scenario' OR $field)"
+        })
+        val args = arrayListOf<String>()
+        if (node.isNotEmpty()) { where += "node=?"; args += node }
+        for (term in terms) { where += "instr(search,?)>0"; args += term }
+        val select = "SELECT id,node,kind,title,status,substr(body,1,160),parent FROM records WHERE " +
+            where.joinToString(" AND ")
+        readDb(snapshot.key).use { db ->
+            if (filter != "marked") {
+                db.rawQuery("$select ORDER BY rowid DESC LIMIT 31 OFFSET ?", (args + offset.toString()).toTypedArray()).use { c ->
+                    buildList<LibraryRow> { while (c.moveToNext()) add(c.scenarioRow()) }
+                }
+            } else {
+                val dao = requireNotNull(bookmarks)
+                val page = mutableListOf<LibraryRow>()
+                var skip = offset
+                var start = 0
+                while (page.size < 31) {
+                    val batch = dao.libraryBookmarkPage(start)
+                    if (batch.isEmpty()) break
+                    val ids = batch.map { it.itemUid.removePrefix(LIBRARY_UID_PREFIX) }
+                    val sql = select + " AND id IN (" + ids.joinToString(",") { "?" } + ") LIMIT 100"
+                    val found = db.rawQuery(sql, (args + ids).toTypedArray()).use { c ->
+                        buildMap<String,LibraryRow> { while (c.moveToNext()) put(c.getString(0), c.scenarioRow()) }
+                    }
+                    for ((i, id) in ids.withIndex()) {
+                        val row = found[id] ?: continue
+                        if (batch[i].chapterId != "roadmap-" + row.node) continue
+                        if (skip > 0) skip-- else page.add(row)
+                        if (page.size == 31) break
+                    }
+                    if (batch.size < 100) break
+                    start += batch.size
+                }
+                page
+            }
+        }
+    }
+
+    private fun android.database.Cursor.scenarioRow() =
+        LibraryRow(getString(0),getString(1),getString(2),getString(3),getString(4),getString(5),getString(6))
+
+    suspend fun scenarioReference(snapshot: LibrarySnapshot, row: LibraryRow): LibraryDetail? = withContext(Dispatchers.IO) {
+        require(row.kind == "scenario")
+        val id = readDb(snapshot.key).use { db ->
+            db.rawQuery("SELECT id FROM records WHERE kind='reference' AND node=? AND title=? LIMIT 2",
+                arrayOf(row.node,row.title)).use { c -> if (c.count == 1 && c.moveToFirst()) c.getString(0) else null }
+        }
+        id?.let { detail(snapshot,it) }
+    }
+
     suspend fun page(snapshot: LibrarySnapshot, query: String, node: String, kind: String, offset: Int): List<LibraryRow> =
         withContext(Dispatchers.IO) {
             require(kind.isEmpty() || kind in libraryKinds)

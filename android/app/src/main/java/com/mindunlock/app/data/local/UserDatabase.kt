@@ -229,6 +229,9 @@ interface NoteDao {
 
 @Dao
 interface BookmarkDao {
+    @Query("SELECT * FROM bookmarks WHERE itemUid GLOB 'library:*' ORDER BY createdAt DESC, itemUid LIMIT 100 OFFSET :offset")
+    suspend fun libraryBookmarkPage(offset: Int): List<BookmarkEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addIfAbsent(bookmark: BookmarkEntity): Long
 

@@ -1,6 +1,8 @@
 package com.mindunlock.app.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -38,7 +40,7 @@ import kotlinx.coroutines.withContext
 
 private fun label(row: LibraryRow): String =
     libraryKinds[row.kind].orEmpty() + if (row.status == "review_required" || row.status == "unverified") " · نیازمند بازبینی" else ""
-private fun JsonObject.text(name: String): String =
+internal fun JsonObject.text(name: String): String =
     get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString.orEmpty()
 private data class Passage(val key: String, val text: String, val code: Boolean = false)
 
@@ -68,7 +70,7 @@ private fun passages(text: String): List<Passage> {
 }
 
 @Composable
-internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, onExisting: () -> Unit) {
+internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, onExisting: () -> Unit, startScenarios: Boolean = false) {
     val context = LocalContext.current
     val store = remember(context.applicationContext) { MobileLibraryStore(context) }
     val prefs = remember(context.applicationContext) { context.getSharedPreferences("mobile_library_reader_v1",0) }
@@ -84,6 +86,7 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
     var record by rememberSaveable(initialRecord) { mutableStateOf(initialRecord) }
     var menu by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    var shelf by rememberSaveable { mutableStateOf(startScenarios) }
 
     LaunchedEffect(store) {
         try {
@@ -126,13 +129,21 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
         return
     }
     if (active == null) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("دانشنامه کامل ویندوز",style = MaterialTheme.typography.headlineSmall)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (shelf) "سناریوهای آفلاین" else "دانشنامه کامل ویندوز",style = MaterialTheme.typography.headlineSmall)
             Text("بسته خصوصی سازگار را یک بار انتخاب کنید. سپس تمام مطالب بدون اینترنت قابل مطالعه‌اند.")
             Button(onClick = { choose.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed")) }) { Text("انتخاب بسته دانشنامه") }
-            OutlinedButton(onClick = onExisting) { Text("دانشنامه و مطالعه قبلی") }
+            OutlinedButton(onClick = onExisting) { Text(if (shelf) "دانشنامه" else "دانشنامه و مطالعه قبلی") }
+            if (shelf) ScenarioSample()
             if (notice.isNotBlank()) Text(notice)
         }
+        return
+    }
+    if (shelf) {
+        ScenarioShelf(store, active, userDb, prefs, node,
+            onExit = { if (startScenarios) onExisting() else shelf = false },
+            onTopic = { node = it; query = ""; kind = ""; offset = 0; shelf = false },
+            onImport = { choose.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed")) })
         return
     }
     if (record.isNotEmpty()) {
@@ -175,7 +186,8 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
     val resume = prefs.getString("last_record","").orEmpty()
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("ویندوز " + active.version,style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = { shelf = true }) { Text("سناریوها") }
+            Text("ویندوز " + active.version,Modifier.weight(1f).padding(top=12.dp),style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { choose.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed")) }) { Text("به‌روزرسانی") }
         }
         Text(
@@ -288,9 +300,9 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
 }
 
 @Composable
-private fun LibraryReader(
+internal fun LibraryReader(
     store: MobileLibraryStore,snapshot: LibrarySnapshot,id: String,userDb: UserDatabase,
-    prefs: android.content.SharedPreferences,onBack: () -> Unit,onOpen: (String) -> Unit,onNode: (String) -> Unit
+    prefs: android.content.SharedPreferences,onBack: () -> Unit,onOpen: (String) -> Unit,onNode: (String) -> Unit, fieldMode: Boolean = false
 ) {
     val result by key(snapshot.key,id) {
         produceState<Result<LibraryDetail?>?>(null,snapshot.key,id) {
@@ -308,12 +320,12 @@ private fun LibraryReader(
         }
         return
     }
-    key(id) { LibraryReaderBody(store,snapshot,detail,userDb,prefs,onBack,onOpen,onNode) }
+    key(id) { LibraryReaderBody(store,snapshot,detail,userDb,prefs,onBack,onOpen,onNode,fieldMode) }
 }
 @Composable
 private fun LibraryReaderBody(
     store: MobileLibraryStore,snapshot: LibrarySnapshot,detail: LibraryDetail,userDb: UserDatabase,
-    prefs: android.content.SharedPreferences,onBack: () -> Unit,onOpen: (String) -> Unit,onNode: (String) -> Unit
+    prefs: android.content.SharedPreferences,onBack: () -> Unit,onOpen: (String) -> Unit,onNode: (String) -> Unit,fieldMode: Boolean
 ) {
     val row = detail.row
     val uid = LIBRARY_UID_PREFIX + row.id
@@ -325,7 +337,10 @@ private fun LibraryReaderBody(
     val notes by remember(uid,userDb) { userDb.noteDao().observeLibraryNotes(uid) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val marked by remember(uid,userDb) { userDb.bookmarkDao().observeMarked(uid,chapter) }.collectAsStateWithLifecycle(initialValue = false)
     val progress by remember(uid,userDb) { userDb.progressDao().observeItem(uid,chapter) }.collectAsStateWithLifecycle(initialValue = null)
-    val text = if (row.kind == "scenario") listOf(detail.data.text("symptom"),detail.data.text("output"),detail.data.text("evidence")).filter { it.isNotBlank() }.joinToString("\n\n")
+    val field = fieldMode && row.kind == "reference"
+    val fieldData = detail.data.get("case")?.takeIf { it.isJsonObject }?.asJsonObject
+    val text = if (field) fieldData?.text("symptom").orEmpty().ifBlank { row.title }
+        else if (row.kind == "scenario") listOf(detail.data.text("symptom"),detail.data.text("output"),detail.data.text("evidence")).filter { it.isNotBlank() }.joinToString("\n\n")
         else if (row.kind == "question") "" else detail.body
     val blocks = remember(text) { passages(text) }
     val anchors = remember(notes) {
@@ -450,7 +465,8 @@ private fun LibraryReaderBody(
                 }
             }
         }
-        if (row.kind == "reference") {
+        if (field) item("field-guide") { ScenarioReveal(detail, null) }
+        if (row.kind == "reference" && !field) {
             val commands = detail.data.array("commands").map { it.asJsonObject }
             items(commands.size,key={"command-" + it}) { index ->
                 val command = commands[index]
@@ -483,9 +499,12 @@ private fun LibraryReaderBody(
                 LibraryPractice(uid,index,questions[index],userDb)
             }
             if (row.kind == "scenario") item("analysis") {
-                var reveal by rememberSaveable { mutableStateOf(false) }
-                TextButton(onClick={reveal=!reveal}) { Text(if(reveal) "بستن تحلیل" else "مشاهده تحلیل و معیار پذیرش") }
-                if(reveal) SelectionContainer { Text(detail.data.text("analysis") + "\n\n" + detail.data.text("accept")) }
+                val linked by produceState<LibraryDetail?>(null, snapshot.key, row.id) {
+                    try { value = store.scenarioReference(snapshot, row) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { value = null }
+                }
+                ScenarioReveal(detail, linked)
             }
         }
         if (row.kind in setOf("asset","lab_package")) item("asset_save") {
