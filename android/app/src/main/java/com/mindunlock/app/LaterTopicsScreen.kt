@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,9 +42,8 @@ import java.time.ZoneId
 import androidx.compose.runtime.rememberCoroutineScope
 
 @Composable
-fun LaterTopicsScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
+fun LaterTopicsScreen(userDatabase: UserDatabase) {
     val scope = rememberCoroutineScope()
-    val topics by userDatabase.laterTopicDao().observeAll().collectAsState(initial = emptyList())
     var title by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf("") }
     var revisitDate by rememberSaveable { mutableStateOf("") }
@@ -81,20 +79,18 @@ fun LaterTopicsScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
         }
     }
 
-    val visible = topics.filter { topic ->
-        (filter == "all" || topic.status == filter) &&
-            (classificationFilter == 0 || topic.priority == classificationFilter) &&
-            (query.isBlank() || topic.title.contains(query, true) || topic.details.contains(query, true))
+    var page by remember(query, filter, classificationFilter) { mutableStateOf(0) }
+    val topics = studyState(userDatabase, query, filter, classificationFilter, page, debounce = query.isNotBlank()) {
+        userDatabase.personalPages().topics(filter, classificationFilter, query.trim(), page * 10)
     }
+    val visible = topics.orEmpty().take(10)
 
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("موضوعات برای بعد", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("سؤال‌ها و ایده‌هایی را که نمی‌خواهی همین حالا دنبال کنی، اینجا نگه‌دار تا تمرکز مسیر فعلی به‌هم نخورد.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("عنوان یا سؤال") }, singleLine = true)
-        PersianVoiceInputButton { spoken -> title = listOf(title, spoken).filter { it.isNotBlank() }.joinToString("\n") }
         OutlinedTextField(details, { details = it }, Modifier.fillMaxWidth(), label = { Text("توضیحات (اختیاری)") }, minLines = 2)
-        PersianVoiceInputButton { spoken -> details = listOf(details, spoken).filter { it.isNotBlank() }.joinToString("\n") }
         OutlinedTextField(revisitDate, { revisitDate = it }, Modifier.fillMaxWidth(), label = { Text("تاریخ یادآوری اختیاری · شمسی یا میلادی") }, singleLine = true)
         OutlinedButton(onClick = { showJalaliPicker = true }, modifier = Modifier.fillMaxWidth()) {
             Text("انتخاب تاریخ یادآوری از تقویم شمسی")
@@ -160,7 +156,7 @@ fun LaterTopicsScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
             Text(if (isSavingTopic) "در حال ذخیره…" else "ذخیره موضوع")
         }
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در موضوعات") }, singleLine = true)
+        OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در موضوعات") }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("all" to "همه وضعیت‌ها", "parked" to "در انتظار", "active" to "در حال پیگیری", "done" to "انجام‌شده").forEach { (value, label) ->
                 FilterChip(selected = filter == value, onClick = { filter = value }, label = { Text(label) })
@@ -173,6 +169,8 @@ fun LaterTopicsScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
             }
         }
         }
+        PageButtons(page, (topics?.size ?: 0) > 10) { page = it }
+        if (topics == null) return@Column
         if (visible.isEmpty()) {
             Text("موضوعی برای نمایش وجود ندارد.", modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
@@ -181,7 +179,6 @@ fun LaterTopicsScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
                     LaterTopicCard(
                         topic = topic,
                         busy = topic.id in processingTopicIds,
-                        onSpeak = { speech.speak(topic.title + ". " + topic.details) },
                         onStatus = { status ->
                             runTopicAction(topic.id, "وضعیت موضوع به‌روزرسانی شد.") {
                                 userDatabase.laterTopicDao().updateStatus(topic.id, status, System.currentTimeMillis())
@@ -279,7 +276,7 @@ fun LaterTopicsScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
         )
     }
     pendingDeleteTopicId?.let { topicId ->
-        val pendingTopic = topics.firstOrNull { it.id == topicId }
+        val pendingTopic = visible.firstOrNull { it.id == topicId }
         if (pendingTopic != null) {
             AlertDialog(
                 onDismissRequest = { pendingDeleteTopicId = null },
@@ -322,7 +319,6 @@ private fun sideQuestionClassificationLabel(value: Int): String = when (value) {
 private fun LaterTopicCard(
     topic: LaterTopicEntity,
     busy: Boolean,
-    onSpeak: () -> Unit,
     onStatus: (String) -> Unit,
     onEdit: () -> Unit,
     onReturnToInbox: () -> Unit,
@@ -340,7 +336,6 @@ private fun LaterTopicCard(
             if (topic.details.isNotBlank()) Text(topic.details, style = MaterialTheme.typography.bodyMedium)
             Text("دسته: " + sideQuestionClassificationLabel(topic.priority) + " · " + dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(statusLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            OutlinedButton(onClick = onSpeak, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("خواندن با صدا") }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick = onEdit, enabled = !busy) { Text("ویرایش") }
                 if (topic.status != "active") OutlinedButton(onClick = { onStatus("active") }, enabled = !busy) { Text("پیگیری") }

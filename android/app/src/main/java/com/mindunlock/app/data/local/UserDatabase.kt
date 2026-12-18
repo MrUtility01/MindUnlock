@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MindMapDao {
-    @Query("SELECT * FROM mind_map_nodes ORDER BY updatedAt DESC, id DESC") fun observeNodes(): Flow<List<MindMapNodeEntity>>
-    @Query("SELECT * FROM mind_map_edges ORDER BY createdAt DESC, id DESC") fun observeEdges(): Flow<List<MindMapEdgeEntity>>
+    @Query("DELETE FROM mind_map_edges") suspend fun deleteAllEdges()
+    @Query("DELETE FROM mind_map_nodes") suspend fun deleteAllNodes()
     @Query("SELECT * FROM mind_map_nodes") suspend fun getAllNodes(): List<MindMapNodeEntity>
     @Query("SELECT * FROM mind_map_edges") suspend fun getAllEdges(): List<MindMapEdgeEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertNode(node: MindMapNodeEntity): Long
@@ -54,6 +54,50 @@ interface LearningProfileDao {
 
 @Dao
 interface ProgressDao {
+    @Query("SELECT * FROM progress WHERE completed=1 AND itemUid IN (:ids) LIMIT 30")
+    fun observeReadPage(ids: List<String>): Flow<List<ProgressEntity>>
+
+    @Transaction
+    suspend fun markRead(uid: String, chapterId: String, now: Long) {
+        createIfAbsent(ProgressEntity(uid, chapterId))
+        complete(uid, chapterId, now)
+    }
+
+    @Query("UPDATE progress SET completed=1, completedAt=:now, updatedAt=:now WHERE itemUid=:uid AND chapterId=:chapterId")
+    suspend fun complete(uid: String, chapterId: String, now: Long)
+
+
+    @Transaction
+    suspend fun recordAnswer(uid: String, chapterId: String, quality: Int, result: String, now: Long): Boolean {
+        require(quality in 0..5)
+        val old = get(uid) ?: ProgressEntity(uid, chapterId)
+        if (old.chapterId != chapterId) return false
+        val next = com.mindunlock.app.ReviewScheduler.schedule(quality, old.intervalDays, now)
+        upsert(old.copy(
+            attempts = old.attempts + 1,
+            correct = old.correct + if (quality >= 3) 1 else 0,
+            wrong = old.wrong + if (quality < 3) 1 else 0,
+            quality = quality, intervalDays = next.intervalDays, dueAt = next.dueAt,
+            lastResult = result, updatedAt = now
+        ))
+        return true
+    }
+
+    @Query("SELECT * FROM progress WHERE itemUid=:uid AND chapterId=:chapterId LIMIT 1")
+    fun observeItem(uid: String, chapterId: String): Flow<ProgressEntity?>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun createIfAbsent(progress: ProgressEntity): Long
+
+    @Query("UPDATE progress SET lastOpenedAt=:openedAt WHERE itemUid=:uid AND chapterId=:chapterId")
+    suspend fun updateOpened(uid: String, chapterId: String, openedAt: Long)
+
+    @Transaction
+    suspend fun markOpened(uid: String, chapterId: String, openedAt: Long) {
+        if (createIfAbsent(ProgressEntity(uid, chapterId, lastOpenedAt=openedAt)) == -1L)
+            updateOpened(uid, chapterId, openedAt)
+    }
+
     @Query("SELECT * FROM progress ORDER BY updatedAt DESC") fun observeAll(): Flow<List<ProgressEntity>>
     @Query("SELECT * FROM progress") suspend fun getAll(): List<ProgressEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertAll(items: List<ProgressEntity>)
@@ -64,7 +108,7 @@ interface ProgressDao {
 
 @Dao
 interface LearningStageProgressDao {
-    @Query("SELECT * FROM learning_stage_progress WHERE chapterId = :chapterId ORDER BY stageIndex ASC")
+    @Query("SELECT * FROM learning_stage_progress WHERE chapterId = :chapterId AND stageId IN ('why','overview','concepts','explanation','scenario','practice','recap','personal','knowledge') ORDER BY stageIndex ASC LIMIT 9")
     fun observeByChapter(chapterId: String): Flow<List<LearningStageProgressEntity>>
     @Query("SELECT * FROM learning_stage_progress")
     suspend fun getAll(): List<LearningStageProgressEntity>
@@ -148,6 +192,8 @@ interface LabStepProgressDao {
 
 @Dao
 interface LabQuestionResponseDao {
+    @Query("SELECT * FROM lab_question_responses WHERE itemUid=:uid AND questionIndex=:index LIMIT 1")
+    fun observeLibraryAnswer(uid: String, index: Int): Flow<LabQuestionResponseEntity?>
     @Query("SELECT * FROM lab_question_responses WHERE itemUid = :uid ORDER BY questionIndex ASC") fun observeByItem(uid: String): Flow<List<LabQuestionResponseEntity>>
     @Query("SELECT * FROM lab_question_responses") suspend fun getAll(): List<LabQuestionResponseEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(response: LabQuestionResponseEntity)
@@ -156,8 +202,19 @@ interface LabQuestionResponseDao {
     @Query("DELETE FROM lab_question_responses") suspend fun deleteAll()
 }
 
+data class PersonalHit(val id: Long, val itemUid: String?, val title: String, val preview: String)
+
 @Dao
 interface NoteDao {
+    @Query("""SELECT id,itemUid,substr(title,1,100) AS title,substr(body,1,220) AS preview
+        FROM notes WHERE length(trim(:term)) >= 2 AND
+        instr(lower(replace(replace(title || ' ' || body,'ي','ی'),'ك','ک')),
+              lower(replace(replace(trim(:term),'ي','ی'),'ك','ک'))) > 0
+        ORDER BY updatedAt DESC,id DESC LIMIT 6 OFFSET :skip""")
+    fun personalPage(term: String, skip: Int): Flow<List<PersonalHit>>
+
+    @Query("SELECT * FROM notes WHERE itemUid=:uid ORDER BY updatedAt DESC,id DESC LIMIT 100")
+    fun observeLibraryNotes(uid: String): Flow<List<NoteEntity>>
     @Query("SELECT * FROM notes ORDER BY updatedAt DESC") fun observeAll(): Flow<List<NoteEntity>>
     @Query("SELECT * FROM notes") suspend fun getAll(): List<NoteEntity>
     @Query("SELECT * FROM notes WHERE id = :id LIMIT 1") suspend fun getById(id: Long): NoteEntity?
@@ -172,6 +229,15 @@ interface NoteDao {
 
 @Dao
 interface BookmarkDao {
+    @Query("SELECT * FROM bookmarks WHERE itemUid GLOB 'library:*' ORDER BY createdAt DESC, itemUid LIMIT 100 OFFSET :offset")
+    suspend fun libraryBookmarkPage(offset: Int): List<BookmarkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addIfAbsent(bookmark: BookmarkEntity): Long
+
+    @Query("SELECT EXISTS(SELECT 1 FROM bookmarks WHERE itemUid=:uid AND chapterId=:chapterId)")
+    fun observeMarked(uid: String, chapterId: String): Flow<Boolean>
+
     @Query("SELECT * FROM bookmarks ORDER BY createdAt DESC") fun observeAll(): Flow<List<BookmarkEntity>>
     @Query("SELECT * FROM bookmarks") suspend fun getAll(): List<BookmarkEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertAll(items: List<BookmarkEntity>)
@@ -365,6 +431,10 @@ interface LaterTopicDao {
 
 @Database(entities = [ProgressEntity::class, NoteEntity::class, BookmarkEntity::class, StudyTaskEntity::class, MindDumpEntity::class, JournalEntryEntity::class, LaterTopicEntity::class, LabStepProgressEntity::class, LearningSessionEntity::class, LabQuestionResponseEntity::class, LearningProfileEntity::class, LearningSessionFeedbackEntity::class, LearningStageProgressEntity::class, MindMapNodeEntity::class, MindMapEdgeEntity::class], version = 15, exportSchema = false)
 abstract class UserDatabase : RoomDatabase() {
+    abstract fun backupPages(): BackupPagesDao
+    abstract fun labPages(): LabPagesDao
+    abstract fun personalPages(): PersonalPagesDao
+    abstract fun dashboardDao(): DashboardDao
     abstract fun progressDao(): ProgressDao
     abstract fun noteDao(): NoteDao
     abstract fun bookmarkDao(): BookmarkDao
@@ -448,7 +518,7 @@ abstract class UserDatabase : RoomDatabase() {
                 db.execSQL("UPDATE learning_sessions SET resumedAt = startedAt WHERE endedAt IS NULL")
             }
         }
-                val MIGRATION_12_13 = object : Migration(12, 13) {
+        val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS mind_map_nodes (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, nodeType TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_mind_map_nodes_updatedAt ON mind_map_nodes(updatedAt)")
@@ -479,7 +549,15 @@ abstract class UserDatabase : RoomDatabase() {
         }
         @Volatile private var instance: UserDatabase? = null
         fun getInstance(context: Context): UserDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext, UserDatabase::class.java, "mindunlock-user.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15).build().also { instance = it }
+            instance ?: open(context, "mindunlock-user.db").also { instance = it }
         }
+
+        internal fun open(context: Context, name: String): UserDatabase =
+            Room.databaseBuilder(context.applicationContext, UserDatabase::class.java, name)
+                .addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
+                    MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15
+                ).build()
     }
 }

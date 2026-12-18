@@ -1,0 +1,18 @@
+{
+  "format": "mindunlock-fieldbook-v1",
+  "cases": [
+    {
+      "key": "fixture-network-read",
+      "node_id": "path-78c6803ee700545f480b3ca6",
+      "kind": "command",
+      "level": "basic",
+      "title": "نمونه ساختاری مشاهده IP",
+      "symptom": "نیاز به مشاهده تنظیمات IP محلی",
+      "environment": "Windows CMD",
+      "diagnosis": "تنظیمات رابط فعال را بررسی کن.",
+      "solution": "ipconfig /all",
+      "verification": "آدرس و Gateway را با طرح شبکه تطبیق بده.",
+      "tags": "fixture,network"
+    }
+  ]
+}

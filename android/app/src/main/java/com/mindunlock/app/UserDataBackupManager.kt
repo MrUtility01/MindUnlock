@@ -1,6 +1,7 @@
 package com.mindunlock.app
 
 import android.content.Context
+import com.mindunlock.app.reference.ReferenceLearning
 import com.mindunlock.app.data.local.UserDatabase
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
@@ -8,7 +9,14 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
+import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.DigestOutputStream
+import java.security.MessageDigest
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
 
 object UserDataBackupManager {
     suspend fun export(
@@ -16,30 +24,13 @@ object UserDataBackupManager {
         userDb: UserDatabase,
         exportedAt: Long = System.currentTimeMillis()
     ): String = withContext(Dispatchers.IO) {
-        val payload = userDb.withTransaction {
-            UserDataBackupPayload(
-                progress = userDb.progressDao().getAll(),
-                notes = userDb.noteDao().getAll(),
-                bookmarks = userDb.bookmarkDao().getAll(),
-                tasks = userDb.studyTaskDao().getAll(),
-                mindDump = userDb.mindDumpDao().getAll(),
-                journalEntries = userDb.journalEntryDao().getAll(),
-                laterTopics = userDb.laterTopicDao().getAll(),
-                labStepProgress = userDb.labStepProgressDao().getAll(),
-                learningSessions = userDb.learningSessionDao().getAll(),
-                labQuestionResponses = userDb.labQuestionResponseDao().getAll(),
-                learningProfile = listOfNotNull(userDb.learningProfileDao().get()),
-                learningSessionFeedback = userDb.learningSessionFeedbackDao().getAll(),
-                learningStageProgress = userDb.learningStageProgressDao().getAll(),
-                mindMapNodes = userDb.mindMapDao().getAllNodes(),
-                mindMapEdges = userDb.mindMapDao().getAllEdges()
-            )
-        }
-        val version = runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
-        }.getOrDefault("unknown")
-        UserDataBackupCodec.encode(payload, exportedAt, version)
+        val version = appVersion(context)
+        userDb.withTransaction { BackupSnapshot.encode(userDb.backupPages(), exportedAt, version) }
     }
+
+    private fun appVersion(context: Context): String = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
+    }.getOrDefault("unknown")
 
     /**
      * Permanently removes user-owned records while preserving the separately managed learning content DB.
@@ -60,10 +51,13 @@ object UserDataBackupManager {
             userDb.learningProfileDao().deleteAll()
             userDb.learningSessionFeedbackDao().deleteAll()
             userDb.learningStageProgressDao().deleteAll()
-            userDb.mindMapDao().getAllEdges().forEach { userDb.mindMapDao().deleteEdge(it.id) }
-            userDb.mindMapDao().getAllNodes().forEach { userDb.mindMapDao().deleteNode(it.id) }
+            userDb.mindMapDao().deleteAllEdges()
+            userDb.mindMapDao().deleteAllNodes()
         }
 
+        if (!ReferenceLearning(context.getSharedPreferences("mindunlock_preferences", Context.MODE_PRIVATE)).clear()) {
+            throw IOException("حذف منتخب‌ها و مرور مرجع کامل نشد.")
+        }
         listOf(
             File(context.filesDir, "backup-safety"),
             File(context.filesDir, "diagnostics")
@@ -78,16 +72,20 @@ object UserDataBackupManager {
         require(document.schemaVersion in 1..UserDataBackupCodec.CURRENT_SCHEMA_VERSION) {
             "نسخه ساختار پشتیبان پشتیبانی نمی‌شود."
         }
+        require(document.exportedAt > 0 && document.payload.totalRecords > 0) { "پشتیبان خالی یا نامعتبر است." }
+        UserDataBackupCodec.validateUniqueKeys(document.payload)
         val safetyDirectory = File(context.filesDir, "backup-safety")
-        // Persist a complete safety copy before touching any database table.
-        val safetyJson = export(context, userDb)
-        writeSafetyBackupAtomically(safetyDirectory, safetyJson)
+        val version = appVersion(context)
+        val retained = userDb.withTransaction {
+            // No writer may slip between snapshot and replacement. Any failure aborts all writes.
+            val snapshotTime = System.currentTimeMillis()
+            val safetyFile = persistSafetyCopy(safetyDirectory, snapshotTime) { output ->
+                BackupSnapshot.write(userDb.backupPages(), snapshotTime, version) { _, bytes ->
+                    output.write(bytes)
+                }
+            }
+            currentCoroutineContext().ensureActive()
 
-        safetyDirectory.listFiles()?.filter { it.isFile && it.name.endsWith(".json") }
-            ?.sortedByDescending { it.lastModified() }
-            ?.drop(3)?.forEach { it.delete() }
-
-        userDb.withTransaction {
             userDb.progressDao().deleteAll()
             userDb.noteDao().deleteAll()
             userDb.bookmarkDao().deleteAll()
@@ -101,8 +99,8 @@ object UserDataBackupManager {
             userDb.learningProfileDao().deleteAll()
             userDb.learningSessionFeedbackDao().deleteAll()
             userDb.learningStageProgressDao().deleteAll()
-            userDb.mindMapDao().getAllEdges().forEach { userDb.mindMapDao().deleteEdge(it.id) }
-            userDb.mindMapDao().getAllNodes().forEach { userDb.mindMapDao().deleteNode(it.id) }
+            userDb.mindMapDao().deleteAllEdges()
+            userDb.mindMapDao().deleteAllNodes()
 
             document.payload.progress.takeIf { it.isNotEmpty() }?.let { userDb.progressDao().upsertAll(it) }
             document.payload.notes.takeIf { it.isNotEmpty() }?.let { userDb.noteDao().upsertAll(it) }
@@ -118,8 +116,24 @@ object UserDataBackupManager {
             document.payload.learningSessionFeedback.takeIf { it.isNotEmpty() }?.let { userDb.learningSessionFeedbackDao().upsertAll(it) }
             document.payload.learningStageProgress.takeIf { it.isNotEmpty() }?.let { userDb.learningStageProgressDao().upsertAll(it) }
             document.payload.mindMapNodes.forEach { userDb.mindMapDao().insertNode(it) }
-            document.payload.mindMapEdges.forEach { userDb.mindMapDao().insertEdge(it) }
+            document.payload.mindMapEdges.forEach { check(userDb.mindMapDao().insertEdge(it) != -1L) }
+            check(userDb.backupPages().recordCount() == document.payload.totalRecords.toLong()) {
+                "تعداد ردیف‌های بازیابی‌شده با نسخهٔ پشتیبان هم‌خوانی ندارد."
+            }
+            val sql = userDb.openHelper.writableDatabase
+            sql.query("PRAGMA foreign_key_check").use { check(!it.moveToFirst()) { "پیوند نامعتبر است." } }
+            sql.query("PRAGMA quick_check(1)").use {
+                check(it.moveToFirst() && it.getString(0) == "ok") { "سلامت پایگاه‌داده تأیید نشد." }
+            }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            safetyFile
         }
+        // Only prune older snapshots after a successful commit. Never remove the current snapshot.
+        runCatching {
+            safetyDirectory.listFiles()?.filter { it != retained && it.isFile && it.name.startsWith("before-restore-") && it.name.endsWith(".json") }
+                ?.sortedByDescending { it.lastModified() }?.drop(2)?.forEach { it.delete() }
+        }
+        Unit
     }
 }
 
@@ -128,7 +142,15 @@ internal fun writeSafetyBackupAtomically(
     safetyDirectory: File,
     safetyJson: String,
     timestamp: Long = System.currentTimeMillis()
+): File = persistSafetyCopy(safetyDirectory, timestamp) { it.write(safetyJson.toByteArray(Charsets.UTF_8)) }
+
+internal inline fun persistSafetyCopy(
+    safetyDirectory: File, timestamp: Long, write: (OutputStream) -> Unit
 ): File {
+    if (Files.isSymbolicLink(safetyDirectory.toPath()) ||
+        safetyDirectory.canonicalFile.parentFile != safetyDirectory.absoluteFile.parentFile?.canonicalFile) {
+        throw IOException("مسیر پشتیبان ایمنی معتبر نیست.")
+    }
     if (!safetyDirectory.exists() && !safetyDirectory.mkdirs()) {
         throw IOException("ایجاد پوشه پشتیبان ایمنی پیش از بازیابی ناموفق بود.")
     }
@@ -138,17 +160,30 @@ internal fun writeSafetyBackupAtomically(
 
     val temporaryFile = File.createTempFile("restore-safety-", ".tmp", safetyDirectory)
     try {
-        FileOutputStream(temporaryFile).use { output ->
-            output.write(safetyJson.toByteArray(Charsets.UTF_8))
-            output.fd.sync()
+        val expected = MessageDigest.getInstance("SHA-256")
+        FileOutputStream(temporaryFile).use { file ->
+            val output = DigestOutputStream(file, expected).buffered(16 * 1024)
+            write(output)
+            output.flush()
+            file.fd.sync()
+        }
+        val actual = MessageDigest.getInstance("SHA-256")
+        temporaryFile.inputStream().use { input ->
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                actual.update(buffer, 0, count)
+            }
+        }
+        check(temporaryFile.length() > 0 && MessageDigest.isEqual(expected.digest(), actual.digest())) {
+            "نسخهٔ ایمنی روی دیسک تأیید نشد."
         }
         val safetyFile = File(
             safetyDirectory,
             "before-restore-$timestamp-${UUID.randomUUID()}.json"
         )
-        if (!temporaryFile.renameTo(safetyFile)) {
-            throw IOException("ذخیره اتمیک پشتیبان ایمنی ناموفق بود؛ بازیابی انجام نشد.")
-        }
+        Files.move(temporaryFile.toPath(), safetyFile.toPath(), StandardCopyOption.ATOMIC_MOVE)
         return safetyFile
     } finally {
         if (temporaryFile.exists()) temporaryFile.delete()

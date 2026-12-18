@@ -8,17 +8,45 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.room.Transaction
+import com.mindunlock.app.ReviewPolicy
 import kotlinx.coroutines.flow.Flow
+
+data class ContentOwner(val uid: String, val chapterId: String)
 
 @Dao
 interface ChapterDao {
-    @Query("SELECT * FROM chapters ORDER BY orderIndex ASC, title COLLATE NOCASE ASC")
-    fun observeAll(): Flow<List<ChapterEntity>>
+    @Query("SELECT substr(title,1,220) AS title, substr(description,1,400) AS description FROM chapters WHERE id=:id LIMIT 1")
+    fun observeHeader(id: String): Flow<ChapterHeader?>
 
-    @Query("SELECT * FROM chapters ORDER BY orderIndex ASC, title COLLATE NOCASE ASC")
-    suspend fun getAll(): List<ChapterEntity>
+
+    @Query("""SELECT c.id FROM chapters c WHERE c.id IN (:ids) AND EXISTS
+        (SELECT 1 FROM content_items i WHERE i.chapterId=c.id AND i.sourceStatus='verified') LIMIT 50""")
+    fun observeAvailableRoadmapIds(ids: List<String>): Flow<List<String>>
+
+    @Query("""SELECT count(*) FROM chapters c WHERE c.id LIKE 'roadmap-path-%' AND EXISTS
+        (SELECT 1 FROM content_items i WHERE i.chapterId=c.id AND i.sourceStatus='verified')""")
+    fun observeRoadmapCount(): Flow<Int>
+
+    @Query("""
+        SELECT id,title,orderIndex,groupName,description,itemCount,contentHash,NULL AS rawJson,syncedAt
+          FROM chapters WHERE substr(id,1,length(:prefix))=:prefix AND id>:after
+          ORDER BY id LIMIT 20
+    """)
+    suspend fun bundlePage(prefix: String, after: String): List<ChapterEntity>
+
+    @Query("""
+        SELECT title FROM chapters WHERE substr(id,1,length(:prefix))=:prefix
+          ORDER BY orderIndex,title COLLATE NOCASE,id LIMIT 1
+    """)
+    suspend fun firstBundleTitle(prefix: String): String?
+
+    @Query("""
+        SELECT EXISTS(SELECT 1 FROM chapters c WHERE c.id=:id AND c.contentHash=:hash AND c.itemCount=:count
+            AND (SELECT COUNT(*) FROM content_items i WHERE i.chapterId=c.id AND i.sourceStatus='verified')=:count
+            AND NOT EXISTS(SELECT 1 FROM content_items i WHERE i.chapterId=c.id AND i.sourceStatus<>'verified'))
+    """)
+    suspend fun isCurrent(id: String, hash: String, count: Int): Boolean
 
     @Query("SELECT * FROM chapters WHERE id = :id LIMIT 1")
     suspend fun get(id: String): ChapterEntity?
@@ -27,16 +55,7 @@ interface ChapterDao {
     suspend fun upsert(chapter: ChapterEntity)
 }
 
-data class DashboardContentItem(
-    val uid: String,
-    val chapterId: String,
-    val type: String?,
-    val title: String?,
-    val orderIndex: Int,
-    val optionsJson: String?,
-    val sourceStatus: String,
-    val metadataJson: String?
-)
+data class ChapterHeader(val title: String, val description: String?)
 
 data class ContentItemListEntry(
     val uid: String,
@@ -45,52 +64,28 @@ data class ContentItemListEntry(
     val title: String?,
     val summary: String?,
     val orderIndex: Int,
-    val sourceStatus: String
+    val sourceStatus: String,
+    val chapterTitle: String?
 )
 
 @Dao
 interface ContentItemDao {
-    @Query("SELECT uid, chapterId, type, title, orderIndex, optionsJson, answer, explanation, sourceStatus, metadataJson FROM content_items WHERE uid = :uid LIMIT 1")
-    fun observeMetadata(uid: String): Flow<ContentItemEntity?>
+    @Query("SELECT uid, chapterId, type, title, summary, content, orderIndex, optionsJson, answer, explanation, sourceStatus, metadataJson, reviewKind FROM content_items WHERE uid = :uid LIMIT 1")
+    fun observeReader(uid: String): Flow<ContentItemEntity?>
 
-    @Query("SELECT content FROM content_items WHERE uid = :uid LIMIT 1")
-    fun observeContent(uid: String): Flow<String?>
-    
-    @Query("SELECT ci.* FROM content_items ci LEFT JOIN chapters c ON c.id = ci.chapterId ORDER BY COALESCE(c.orderIndex, 2147483647), ci.orderIndex, ci.title COLLATE NOCASE")
-    fun observeAll(): Flow<List<ContentItemEntity>>
+    @Query("SELECT chapterId FROM content_items WHERE uid=:uid AND sourceStatus='verified' LIMIT 1")
+    suspend fun verifiedChapterId(uid: String): String?
 
-    @Query("SELECT uid, chapterId, type, title, orderIndex, optionsJson, sourceStatus, metadataJson FROM content_items WHERE sourceStatus = 'verified' ORDER BY chapterId, orderIndex, title COLLATE NOCASE")
-    fun observeDashboardItems(): Flow<List<DashboardContentItem>>
+    @androidx.room.RawQuery(observedEntities = [ContentItemEntity::class, ChapterEntity::class])
+    fun observeSearchPage(sql: androidx.sqlite.db.SupportSQLiteQuery): Flow<List<ContentItemListEntry>>
 
-    @Query("SELECT COUNT(*) FROM content_items")
-    fun observeItemCount(): Flow<Int>
-
-    @Query("SELECT COUNT(*) FROM content_items WHERE lower(type) = 'flashcard'")
-    fun observeFlashcardCount(): Flow<Int>
-
-    @Query("SELECT * FROM content_items WHERE uid IN (:uids) ORDER BY chapterId, orderIndex, title")
-    fun observeByUids(uids: List<String>): Flow<List<ContentItemEntity>>
-
-    @Query("SELECT COUNT(*) FROM content_items WHERE chapterId = :chapterId AND (:sourceStatus = '' OR sourceStatus = :sourceStatus) AND (:type = '' OR lower(type) = :type) AND (:query = '' OR COALESCE(title, '') LIKE '%' || :query || '%' OR COALESCE(summary, '') LIKE '%' || :query || '%' OR COALESCE(content, '') LIKE '%' || :query || '%')")
-    suspend fun getChapterFilteredCount(chapterId: String, type: String, query: String, sourceStatus: String = ""): Int
-
-    @Query("SELECT COUNT(*) FROM content_items WHERE sourceStatus = 'verified' AND (:type = '' OR lower(type) = :type) AND (:query = '' OR COALESCE(title, '') LIKE '%' || :query || '%' OR COALESCE(summary, '') LIKE '%' || :query || '%' OR COALESCE(content, '') LIKE '%' || :query || '%' OR chapterId LIKE '%' || :query || '%')")
-    suspend fun getArchiveFilteredCount(type: String, query: String): Int
-
-    @Query("SELECT uid, chapterId, type, title, summary, orderIndex, sourceStatus FROM content_items WHERE sourceStatus = 'verified' AND (:type = '' OR lower(type) = :type) AND (:query = '' OR COALESCE(title, '') LIKE '%' || :query || '%' OR COALESCE(summary, '') LIKE '%' || :query || '%' OR COALESCE(content, '') LIKE '%' || :query || '%' OR chapterId LIKE '%' || :query || '%') ORDER BY chapterId, orderIndex, title COLLATE NOCASE LIMIT :limit OFFSET :offset")
-    suspend fun getArchivePage(type: String, query: String, limit: Int, offset: Int): List<ContentItemListEntry>
-
-    @Query("SELECT uid, chapterId, type, title, summary, orderIndex, sourceStatus FROM content_items WHERE chapterId = :chapterId AND (:sourceStatus = '' OR sourceStatus = :sourceStatus) AND (:type = '' OR lower(type) = :type) AND (:query = '' OR COALESCE(title, '') LIKE '%' || :query || '%' OR COALESCE(summary, '') LIKE '%' || :query || '%' OR COALESCE(content, '') LIKE '%' || :query || '%') ORDER BY orderIndex, title LIMIT :limit OFFSET :offset")
-    suspend fun getChapterPage(chapterId: String, type: String, query: String, limit: Int, offset: Int, sourceStatus: String = ""): List<ContentItemListEntry>
-
-    @Query("SELECT * FROM content_items WHERE chapterId = :chapterId ORDER BY orderIndex, title")
-    fun observeForChapter(chapterId: String): Flow<List<ContentItemEntity>>
-
-    @Query("SELECT uid, chapterId, type, title, orderIndex, optionsJson, answer, explanation, sourceStatus, metadataJson FROM content_items WHERE chapterId = :chapterId ORDER BY orderIndex, title LIMIT :limit OFFSET :offset")
-    fun observeForChapterPage(chapterId: String, limit: Int, offset: Int): Flow<List<ContentItemEntity>>
-
-    @Query("SELECT * FROM content_items WHERE chapterId = :chapterId ORDER BY orderIndex, title")
-    suspend fun getForChapter(chapterId: String): List<ContentItemEntity>
+    @Query("""
+        SELECT uid,chapterId,type,title,summary,content,orderIndex,optionsJson,answer,explanation,
+               sourceStatus,metadataJson,reviewKind,NULL AS rawJson
+          FROM content_items WHERE chapterId=:chapterId AND uid>=:after AND (:first OR uid<>:after)
+          ORDER BY uid LIMIT 10
+    """)
+    suspend fun fingerprintPage(chapterId: String, after: String, first: Boolean): List<ContentItemEntity>
 
     @Query("SELECT * FROM content_items WHERE uid = :uid LIMIT 1")
     fun observe(uid: String): Flow<ContentItemEntity?>
@@ -98,14 +93,29 @@ interface ContentItemDao {
     @Query("SELECT * FROM content_items WHERE uid = :uid LIMIT 1")
     suspend fun get(uid: String): ContentItemEntity?
 
-    @Query("SELECT * FROM content_items WHERE uid IN (:uids)")
-    suspend fun getByUids(uids: List<String>): List<ContentItemEntity>
+    @Query("SELECT uid, chapterId FROM content_items WHERE uid IN (:uids) LIMIT 50")
+    suspend fun getByUids(uids: List<String>): List<ContentOwner>
 
-    @Query("SELECT ci.* FROM content_items ci LEFT JOIN chapters c ON c.id = ci.chapterId WHERE lower(ci.type) IN (:types) ORDER BY COALESCE(c.orderIndex, 2147483647), ci.orderIndex, ci.title COLLATE NOCASE")
-    fun observeByTypes(types: List<String>): Flow<List<ContentItemEntity>>
+    suspend fun firstCollision(uids: List<String>, targetIds: Set<String>): ContentOwner? {
+        for (start in uids.indices step 50) {
+            val owners = getByUids(uids.subList(start, minOf(start + 50, uids.size)))
+            owners.firstOrNull { it.chapterId !in targetIds }?.let { return it }
+        }
+        return null
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(items: List<ContentItemEntity>)
+    suspend fun insertClassified(items: List<ContentItemEntity>)
+
+    @Transaction
+    suspend fun upsertAll(items: List<ContentItemEntity>) {
+        var offset = 0
+        while (offset < items.size) {
+            val end = minOf(items.size, offset + 50)
+            insertClassified(items.subList(offset, end).map { it.copy(reviewKind = ReviewPolicy.classify(it)) })
+            offset = end
+        }
+    }
 
     @Query("DELETE FROM content_items WHERE chapterId = :chapterId")
     suspend fun deleteForChapter(chapterId: String)
@@ -125,13 +135,13 @@ interface MediaCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(media: MediaCacheEntity)
 
-    @Query("SELECT * FROM media_cache")
-    fun observeAll(): Flow<List<MediaCacheEntity>>
+    @Query("SELECT * FROM media_cache WHERE relativePath = :path LIMIT 1")
+    fun observePath(path: String): Flow<MediaCacheEntity?>
 }
 
 @Database(
-    entities = [ChapterEntity::class, ContentItemEntity::class, ServerConfigEntity::class, MediaCacheEntity::class],
-    version = 1,
+    entities = [ChapterEntity::class, ContentItemEntity::class, ServerConfigEntity::class, MediaCacheEntity::class, PendingChapter::class, StagedObject::class, ReferenceEntity::class],
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -139,37 +149,19 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun contentItemDao(): ContentItemDao
     abstract fun serverConfigDao(): ServerConfigDao
     abstract fun mediaCacheDao(): MediaCacheDao
+    abstract fun syncJournal(): SyncJournalDao
+    abstract fun references(): ReferenceDao
 
     companion object {
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE content_items ADD COLUMN summary TEXT")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_content_items_chapterId ON content_items(chapterId)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_content_items_type ON content_items(type)")
-                db.execSQL("ALTER TABLE content_items ADD COLUMN sourceStatus TEXT NOT NULL DEFAULT 'verified'")
-                db.execSQL("ALTER TABLE content_items ADD COLUMN rawJson TEXT")
-                db.execSQL("ALTER TABLE progress ADD COLUMN wrong INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE progress ADD COLUMN quality INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE progress ADD COLUMN intervalDays INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE progress ADD COLUMN dueAt INTEGER")
-                db.execSQL("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, itemUid TEXT, chapterId TEXT, title TEXT NOT NULL, body TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_notes_itemUid ON notes(itemUid)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_notes_chapterId ON notes(chapterId)")
-                db.execSQL("CREATE TABLE IF NOT EXISTS bookmarks (itemUid TEXT NOT NULL PRIMARY KEY, chapterId TEXT NOT NULL, createdAt INTEGER NOT NULL)")
-                db.execSQL("CREATE TABLE IF NOT EXISTS study_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL, taskType TEXT NOT NULL, dueAt INTEGER, remindAt INTEGER, completed INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_study_tasks_remindAt ON study_tasks(remindAt)")
-                db.execSQL("CREATE TABLE IF NOT EXISTS media_cache (relativePath TEXT NOT NULL PRIMARY KEY, localPath TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL, downloadedAt INTEGER NOT NULL)")
-            }
-        }
-
         @Volatile private var instance: AppDatabase? = null
 
         fun getInstance(context: Context): AppDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(
-                context.applicationContext,
-                AppDatabase::class.java,
-                "mindunlock-content.db"
-            ).build().also { instance = it }
+            instance ?: open(context, "mindunlock-content.db").also { instance = it }
+        }
+
+        internal fun open(context: Context, name: String): AppDatabase {
+            return Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
+                .addMigrations(ContentMigration, SyncJournalMigration, ReferenceMigration).build()
         }
     }
 }

@@ -433,4 +433,47 @@ class UserDataBackupCodecTest {
         }
     }
 
+    @Test
+    fun rejectsAmbiguousKeysDeepNestingAndIncompleteCurrentSchema() {
+        val encoded = UserDataBackupCodec.encode(UserDataBackupPayload(),1234L,"test")
+        val ambiguous = """{"schemaVersion":1,""" + encoded.drop(1)
+        val nested = """{"x":""" + "[".repeat(15) + "0" + "]".repeat(15) + "}"
+        val root = com.google.gson.JsonParser.parseString(encoded).asJsonObject
+        val data = root.getAsJsonObject("payload")
+        data.remove("notes")
+        root.addProperty("sha256", java.security.MessageDigest.getInstance("SHA-256")
+            .digest(data.toString().toByteArray()).joinToString("") { "%02x".format(it) })
+        listOf(ambiguous, nested, root.toString(), encoded + "{}").forEach {
+            assertThrows(IllegalArgumentException::class.java) { UserDataBackupCodec.decode(it) }
+        }
+    }
+
+    @Test fun strictUtf8FileLimitCountsBytesAndHeaderNumbersDoNotCoerce() = kotlinx.coroutines.runBlocking {
+        val json = UserDataBackupCodec.encode(
+            UserDataBackupPayload(notes = listOf(NoteEntity(1, title = "یادداشت", body = "متن"))), 1234567L, "test"
+        )
+        val bytes = json.toByteArray()
+        assertEquals(json, BackupSnapshot.readUtf8(bytes.inputStream(), bytes.size))
+        assertEquals(true, runCatching { BackupSnapshot.readUtf8(bytes.inputStream(), bytes.size - 1) }.isFailure)
+        assertEquals(true, runCatching { BackupSnapshot.readUtf8(byteArrayOf(0xc0.toByte()).inputStream()) }.isFailure)
+        for (invalid in listOf(json.replace(":3,",":3.5,"), json.replace(":3,",":\"3\","),
+            json.replace(":1234567,",":1234567.8,"))) {
+            assertEquals(true, invalid != json)
+            assertThrows(IllegalArgumentException::class.java) { UserDataBackupCodec.decode(invalid) }
+        }
+    }
+
+    @Test fun linkedSafetyDirectoryIsNeverUsedForWriting() {
+        val parent = java.nio.file.Files.createTempDirectory("safe-root")
+        val outside = java.nio.file.Files.createTempDirectory("other-root")
+        val link = java.nio.file.Files.createSymbolicLink(parent.resolve("safety"), outside)
+        try {
+            assertThrows(java.io.IOException::class.java) { writeSafetyBackupAtomically(link.toFile(), "text") }
+            assertEquals(0, outside.toFile().listFiles()!!.size)
+        } finally {
+            java.nio.file.Files.deleteIfExists(link)
+            parent.toFile().deleteRecursively()
+            outside.toFile().deleteRecursively()
+        }
+    }
 }

@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "project": "MindUnlock Mobile 1.0",
+  "branch": "main",
+  "date": "2026-12-18",
+  "baseline": {
+    "android_version": "0.6.35",
+    "android_commit": "1b0c30b139045074200a480649f674903459afef",
+    "main_at_audit": "7e334a207a0184a5850aef25138c18ecb51c9479",
+    "ci_run": 47667502457,
+    "ci_conclusion": "success",
+    "windows_version": "0.22.35",
+    "windows_zip_sha256": "b172757503a5572ea63ade8e32337c57d3c85c814844eb424c8856f3571b750d",
+    "catalog_nodes": 5110,
+    "catalog_hash": "8a83855a041711bc46bbe02cd57992d80583a6cce75051cf6ab7f197ff7ba7ee",
+    "catalog_csv_sha256": "c935ac41a53ab5f6cfdcec30a63017e6043a581fd46b497662c2bdba9508d643"
+  },
+  "stages": {
+    "A00": "source_inventory_runtime_dependencies_and_build_baseline_verified",
+    "A01": "lite_debug_apk_verified_device_startup_pending",
+    "A02": "bounded_queries_100k_host_media_and_10120_record_robolectric_restore_verified_device_pending",
+    "A03": "partial_adaptive_catalog_16_cases_reference_resize_reader_recreation_synthetic_saf_sdk35",
+    "A04": "partial_personal_note_search_and_verified_subset_per_page",
+    "A05": "partial_offline_scenario_shelf_and_bounded_bookmarks_device_pending",
+    "A06": "partial_validated_queue_and_transactional_answers",
+    "A07": "partial_bounded_lab_steps_and_checkpoints",
+    "A08": "partial_windows_v2_contract_selective_media_and_room3_recovery_verified_live_zip_and_device_open",
+    "A09": "partial_backup_v3_and_encrypted_reference_v1_verified_tls_live_and_upgrade_pending",
+    "A10": "open",
+    "A11": "open"
+  },
+  "gates": {
+    "G00": "passed_source_audit_and_ci_baseline",
+    "G01": "partial",
+    "G02": "partial",
+    "G03": "partial_adaptive_catalog_16_cases_reference_resize_reader_recreation_synthetic_saf_sdk35",
+    "G04": "partial",
+    "G05": "partial_synthetic_room633_compose_and_private_host_checks_physical_saf_pending",
+    "G06": "partial",
+    "G07": "partial",
+    "G08": "partial",
+    "G09": "partial",
+    "G10": "open",
+    "G11": "open"
+  },
+  "next_action": "Check preview side-by-side installation, SAF private import, 12 command filters, recent scenarios, bookmarks, RTL and offline reopen on hardware. Stable signing, verified user migration, live Windows sync, A04 totals and release review remain open.",
+  "release": "not_released",
+  "private_windows_payload_in_git": false,
+  "device_tested": false,
+  "notes": "0.6.43 debug inspected. Certificate differs from delivered 0.6.42 debug. No in-place upgrade or on-device claim.",
+  "source_audit": {
+    "head": "6e0164bddcbe8bee303759db78403cf3f23520ff",
+    "run": 48962840282,
+    "conclusion": "success"
+  },
+  "host_benchmark": {
+    "file": "BENCHMARK_SQLITE.json",
+    "scope": "Two independent host SQLite runs, 100000 synthetic content rows, media metadata only. No device performance claim.",
+    "repeat_file": "BENCHMARK_SQLITE_REPEAT.json",
+    "dashboard_result_rows": [
+      157755,
+      17
+    ]
+  },
+  "last_verified_build": {
+    "sha": "3b60f3e72ed8c0bca56e1ac9884049c13ac99ca2",
+    "run": 50319360656,
+    "unit_passed": 268,
+    "apk_bytes": 11549403,
+    "apk_sha256": "acdb80e4f1093fe79a15cf5af67ad90dbf936e536825c0c21953d65a2bb46070",
+    "certificate_sha256": "862acde0153e2f92e00b0d3b65b7567c191612d96d1317ba88aaba3886d7ef78",
+    "artifact_id": 17236614830,
+    "artifact_expires": "2027-01-01T14:53:50Z",
+    "conclusion": "success"
+  },
+  "last_green_source": {
+    "sha": "3b60f3e72ed8c0bca56e1ac9884049c13ac99ca2",
+    "run": 50319360656,
+    "unit_passed": 268,
+    "apk_bytes": 11549403,
+    "apk_sha256": "acdb80e4f1093fe79a15cf5af67ad90dbf936e536825c0c21953d65a2bb46070",
+    "certificate_sha256": "862acde0153e2f92e00b0d3b65b7567c191612d96d1317ba88aaba3886d7ef78",
+    "artifact_id": 17236614830,
+    "artifact_expires": "2027-01-01T14:53:50Z",
+    "conclusion": "success"
+  },
+  "report_files": [
+    "A00_A02_FA.md",
+    "INVENTORY_FA.md",
+    "BENCHMARK_SQLITE.json",
+    "BENCHMARK_SQLITE_REPEAT.json",
+    "BUILD_EVIDENCE.json",
+    "BENCHMARK_MEDIA.json",
+    "BUILD_0_6_38.json",
+    "A08_SYNC_FA.md",
+    "REFERENCE_CHECK.json",
+    "REFERENCE_STATE_V1_FA.md",
+    "A05_REFERENCE_FA.md",
+    "BUILD_0_6_39.json",
+    "reference-state-v1.schema.json",
+    "A03_ADAPTIVE_FA.md",
+    "BUILD_0_6_40.json",
+    "BUILD_0_6_41.json",
+    "BUILD_0_6_42.json",
+    "BUILD_0_6_43.json"
+  ],
+  "windows_live_sync_tested": false,
+  "upgrade_tested": false,
+  "app_schema": {
+    "content": 4,
+    "user": 15,
+    "personal_backup": 3,
+    "windows_sync": 2,
+    "reference_state": 1
+  },
+  "windows_source_checks": {
+    "versions": [
+      "0.22.35",
+      "0.22.37",
+      "0.22.52",
+      "0.22.56"
+    ],
+    "catalog_match": true,
+    "endpoint_fingerprints": 5,
+    "reference_counts": [
+      348,
+      414,
+      570,
+      633
+    ],
+    "reference_imported": false,
+    "host_reference_import_versions": [
+      "0.22.35",
+      "0.22.52",
+      "0.22.56"
+    ],
+    "reference_imported_on_android_private_data": false
+  },
+  "host_media_benchmark": {
+    "file": "BENCHMARK_MEDIA.json",
+    "synthetic_png_files": 100000,
+    "sha256_verified": 100000,
+    "device": false
+  },
+  "backup_stress": [
+    {
+      "sdk": 26,
+      "rows": 10120,
+      "bytes": 6896866,
+      "max_chunk": 1230
+    },
+    {
+      "sdk": 35,
+      "rows": 10120,
+      "bytes": 6896866,
+      "max_chunk": 1230
+    }
+  ],
+  "backup_stress_environment": "Robolectric native SQLite",
+  "reference_checks": {
+    "windows_private_host_rows": [
+      348,
+      570,
+      633
+    ],
+    "host_additions": [
+      348,
+      222,
+      63
+    ],
+    "reimport_added": 0,
+    "synthetic_room_rows": [
+      570,
+      633
+    ],
+    "room_sdk": [
+      26,
+      35
+    ],
+    "compose_sdk": 35,
+    "compose_width_dp": 360,
+    "companion_backup_v1": true,
+    "physical_saf": false,
+    "windows_cards_bundled": false
+  },
+  "adaptive_checks": {
+    "sdk": 35,
+    "width_dp": [
+      360,
+      412,
+      600,
+      840
+    ],
+    "font_scale": [
+      1,
+      1.5
+    ],
+    "catalog_cases": 16,
+    "synthetic_provider": true,
+    "activity_recreated": true,
+    "physical_rotation": false
+  },
+  "mobile_private_library": {
+    "contract": "MOBILE_LIBRARY_V1_FA.md",
+    "candidate": "0.6.41",
+    "source_windows": "0.22.69",
+    "source_head": "09145f73fe2e63f20c06c6bb1f14ca4d6f8b4216",
+    "records": 16157,
+    "archive_sha256": "c8e331c1ae9ffd978708384e9e04d81d817bd5c1d5df6a7f5ee0b75dbf221c8e",
+    "host_export_verified": true,
+    "private_payload_in_git": false,
+    "android_actual_payload_tested": false,
+    "ci": "pending_at_commit"
+  },
+  "private_library_ci": {
+    "initial_commit": "0ba3ac4e5737203b1f780b043ae4a923d06111ec",
+    "initial_run": 49629437437,
+    "initial_conclusion": "failure",
+    "reason": "Inventory gate rejected unbounded observeByItem in new library; repaired with per-question bounded query; fresh CI pending.",
+    "second_run": 49629990812,
+    "second_conclusion": "failure",
+    "second_reason": "Static query guard passed; generated source inventory stale; inventory synchronized to changed source and test counts. Recheck required."
+  },
+  "scenario_shelf": {
+    "base": "3bd57ccf7e6330a6221ace419f57eb3316378901",
+    "ci": "success",
+    "device": false,
+    "private_data_in_git": false,
+    "code": "3b60f3e72ed8c0bca56e1ac9884049c13ac99ca2",
+    "run": 50319360656,
+    "host_windows": "0.22.87",
+    "host_shelf": 1292,
+    "host_interactive": 808,
+    "host_field": 484,
+    "android_private_import_tested": false
+  },
+  "preview_candidate": {
+    "version": "0.6.44",
+    "code": 59,
+    "applicationId": "com.mindunlock.app.preview",
+    "basis": "52c4fc3c32c3fa0a126a3846e260891a39d30bb0",
+    "distribution": "debug only"
+  },
+  "preview_ci": {
+    "source": "30f1763c665d88cd33e28cf992fd16148e839689",
+    "run": 50322495395,
+    "result": "success"
+  }
+}

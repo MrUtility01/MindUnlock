@@ -1,0 +1,5 @@
+{
+  "format": "mindunlock-reference-state-v1",
+  "favorites": ["ipconfig", "win:fixture-network-read"],
+  "reviews": [{"id": "ipconfig", "reviewedAt": 1700000000000, "days": 1}]
+}

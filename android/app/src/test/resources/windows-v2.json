@@ -1,0 +1,71 @@
+{
+  "alternate_hash": "f9fc9276cd3e0e22f67bbb8c3a80dbcc6809c88bf91f04ea0da3f0daeb6a37b6",
+  "manifest": {
+    "ok": true,
+    "format": "network-learning-sync-v2",
+    "chapters": [
+      {
+        "id": "roadmap-path-8fa813d954dc18d97e9ee74d",
+        "title": "فصل نمونه",
+        "topic_id": "t23766e43d59",
+        "topic_title": "دانشنامه",
+        "order_num": 4,
+        "group_name": null,
+        "description": "",
+        "item_count": 2,
+        "content_hash": "82727343dbf8aee6148c9c9fae23fd8b83ce7927d816b654e5bc5c6d9a840ff9"
+      }
+    ],
+    "media_files": [
+      {
+        "path": "a.png",
+        "size": 15,
+        "sha256": "6f252e1d85c9df6308cbb574aa764fcb8d35d477e9cca0adfa6257617f1fffd7",
+        "url": "/media/a.png"
+      }
+    ]
+  },
+  "response": {
+    "ok": true,
+    "format": "network-learning-sync-chapter-v2",
+    "chapter": {
+      "id": "roadmap-path-8fa813d954dc18d97e9ee74d",
+      "title": "فصل نمونه",
+      "topic_id": "t23766e43d59",
+      "topic_title": "دانشنامه",
+      "order_num": 4,
+      "group_name": null,
+      "description": ""
+    },
+    "items": [
+      {
+        "kind": "lesson",
+        "title": "درس نمونه",
+        "summary": "",
+        "content": "![نمونه](/media/a.png)",
+        "source_status": "verified",
+        "created_at": "2026-01-01",
+        "id": 1,
+        "source_uid": "b",
+        "chapter_id": "roadmap-path-8fa813d954dc18d97e9ee74d",
+        "metadata": {
+          "level": 1
+        }
+      },
+      {
+        "kind": "lesson",
+        "title": "درس نمونه",
+        "summary": "",
+        "content": "![نمونه](/media/a.png)",
+        "source_status": "verified",
+        "created_at": "2026-01-01",
+        "id": 2,
+        "source_uid": "a",
+        "chapter_id": "roadmap-path-8fa813d954dc18d97e9ee74d",
+        "metadata": {
+          "level": 1
+        }
+      }
+    ]
+  }
+}

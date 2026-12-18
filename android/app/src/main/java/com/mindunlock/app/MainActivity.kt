@@ -3,20 +3,12 @@ package com.mindunlock.app
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioFormat
-import android.media.AudioRecord
-import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import com.k2fsa.sherpa.onnx.FeatureConfig
-import com.k2fsa.sherpa.onnx.OfflineModelConfig
-import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
-import com.k2fsa.sherpa.onnx.OfflineRecognizer
-import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import kotlinx.coroutines.Job
 import java.io.File
 import java.net.HttpURLConnection
@@ -27,9 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.mindunlock.app.data.local.MindDumpEntity
@@ -47,15 +36,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,6 +61,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -94,9 +80,12 @@ import androidx.compose.ui.Alignment
 import kotlinx.coroutines.withContext
 import com.mindunlock.app.ui.theme.MindUnlockTheme
 import com.mindunlock.app.ui.GitHubBrowserScreen
+import com.mindunlock.app.reference.ReferenceScreen
+import com.mindunlock.app.library.MobileLibraryScreen
+import com.mindunlock.app.library.LIBRARY_UID_PREFIX
+import com.mindunlock.app.ui.RoadmapCatalogScreen
 
 class MainActivity : ComponentActivity() {
-    private lateinit var speech: PersianSpeech
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,7 +101,6 @@ class MainActivity : ComponentActivity() {
         try {
             CrashDiagnostics.setCurrentScreen("MainActivity: preparing dependencies")
             enableEdgeToEdge()
-            speech = PersianSpeech(this)
 
             val app = application as MindUnlockApp
             val repository = app.repository
@@ -150,6 +138,19 @@ class MainActivity : ComponentActivity() {
                         migrationError = error.message ?: "انتقال اطلاعات قدیمی ناموفق بود."
                         CrashDiagnostics.recordHandled(this@MainActivity, "LegacyDatabaseMigrator", error)
                         android.util.Log.e("MindUnlockStartup", "Legacy database migration failed", error)
+                    }
+                }
+
+                LaunchedEffect(startupReady) {
+                    if (startupReady) {
+                        try {
+                            repository.recoverInterruptedObjects()
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // Never block offline study. The next explicit transfer retries recovery.
+                            android.util.Log.w("MindUnlockStartup", "Pending media recovery deferred")
+                        }
                     }
                 }
 
@@ -230,7 +231,6 @@ class MainActivity : ComponentActivity() {
                             MindUnlockRoot(
                                 repository = repository,
                                 userDatabase = userDatabase,
-                                speech = speech,
                                 initialTheme = theme,
                                 onThemeChange = { theme = it; preferences.edit().putString("theme", it).apply() },
                                 onFontScaleChange = { fontScale = it; preferences.edit().putFloat("font_scale", it).apply() },
@@ -258,13 +258,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        if (::speech.isInitialized) speech.stop(showStatus = false)
         CrashDiagnostics.markLaunchBackgrounded(this)
         super.onPause()
     }
 
     override fun onDestroy() {
-        if (::speech.isInitialized) speech.close()
         super.onDestroy()
     }
 }
@@ -274,7 +272,6 @@ class MainActivity : ComponentActivity() {
 private fun MindUnlockRoot(
     repository: SyncRepository,
     userDatabase: UserDatabase,
-    speech: PersianSpeech,
     initialTheme: String,
     onThemeChange: (String) -> Unit,
     onFontScaleChange: (Float) -> Unit,
@@ -283,17 +280,22 @@ private fun MindUnlockRoot(
 ) {
     var screen by rememberSaveable { mutableStateOf("home") }
     var previousScreen by rememberSaveable { mutableStateOf("home") }
-    var selectedSubject by rememberSaveable { mutableStateOf("") }
+    var referenceNode by rememberSaveable { mutableStateOf("") }
+    var libraryRecord by rememberSaveable { mutableStateOf("") }
     var selectedChapter by rememberSaveable { mutableStateOf("") }
     var selectedItem by rememberSaveable { mutableStateOf("") }
+    var chapterOrigin by rememberSaveable { mutableStateOf("courses") }
     var showTopMenu by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val title = when (screen) {
         "subject" -> "موضوع‌ها"
         "chapter" -> "فصل‌ها"
         "reader" -> "مطالعه"
-        "courses" -> "موضوع‌ها"
+        "courses" -> "مسیر پیشرفت فناوری اطلاعات"
         "archive" -> "آرشیو دانش"
+        "scenarios" -> "سناریوها"
+        "library" -> "دانشنامه آفلاین یکپارچه"
+        "reference", "topicReferences" -> "مرجع سریع آفلاین"
         "mindmap" -> "نقشه ذهنی و گراف دانش"
         "flashcards" -> "فلش‌کارت و مرور فاصله‌دار"
         "notes" -> "دفتر یادداشت"
@@ -312,7 +314,7 @@ private fun MindUnlockRoot(
         "about" -> "درباره ما"
         "profile" -> "پروفایل یادگیری"
         "learning" -> "موتور یادگیری"
-        "growth" -> "مسیر رشد تخصصی IT"
+        "growth" -> "مسیر پیشرفت فناوری اطلاعات"
         "sync" -> "اتصال و دریافت محتوا"
         "github" -> "مخزن عمومی GitHub"
         "more" -> "ابزارهای یادگیری"
@@ -321,7 +323,8 @@ private fun MindUnlockRoot(
     fun back() {
         screen = when (screen) {
             "reader" -> previousScreen
-            "chapter" -> "subject"
+            "chapter" -> chapterOrigin
+            "topicReferences" -> "courses"
             "subject" -> "courses"
             "sync", "github", "settings", "profile", "learning", "growth", "mindmap", "more", "quiz", "exam", "review", "labs", "planner", "progress", "bookmarks", "inbox", "journal", "later", "backup", "archive", "about" -> "home"
             else -> "home"
@@ -332,67 +335,56 @@ private fun MindUnlockRoot(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+                title = { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 navigationIcon = {
                     if (screen !in listOf("home", "courses", "flashcards", "notes")) {
-                        IconButton(onClick = { back() }) { Icon(Icons.Default.ArrowBack, contentDescription = "بازگشت") }
+                        IconButton(onClick = { back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت") }
                     }
                 },
                 actions = {
-                    PersianVoiceInputButton(compact = true) { spokenText ->
-                        scope.launch {
-                            userDatabase.mindDumpDao().insert(MindDumpEntity(content = spokenText, category = "thought"))
-                            screen = "inbox"
-                        }
-                    }
                     Box {
                         IconButton(onClick = { showTopMenu = true }) {
-                            Icon(Icons.Default.MoreHoriz, contentDescription = "منوی ابزارها")
+                            Icon(MobileIcons.MoreHoriz, contentDescription = "منوی ابزارها")
                         }
                         DropdownMenu(expanded = showTopMenu, onDismissRequest = { showTopMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("خواندن عنوان صفحه") },
-                                leadingIcon = { Icon(Icons.Default.VolumeUp, contentDescription = null) },
-                                onClick = { showTopMenu = false; speech.speak("صفحه $title") }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("توقف صدا") },
-                                leadingIcon = { Icon(Icons.Default.Stop, contentDescription = null) },
-                                onClick = { showTopMenu = false; speech.stop() }
-                            )
                             if (screen == "home") DropdownMenuItem(
                                 text = { Text("اتصال به ویندوز") },
-                                leadingIcon = { Icon(Icons.Default.CloudDownload, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.CloudDownload, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "sync" }
                             )
                             DropdownMenuItem(
                                 text = { Text("مرور مخزن عمومی GitHub") },
-                                leadingIcon = { Icon(Icons.Default.CloudDownload, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.CloudDownload, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "github" }
                             )
                             DropdownMenuItem(
                                 text = { Text("صندوق ورودی") },
-                                leadingIcon = { Icon(Icons.Default.Notes, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.Notes, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "inbox" }
                             )
                             DropdownMenuItem(
+                                text = { Text("سناریوها") },
+                                leadingIcon = { Icon(MobileIcons.Book, contentDescription = null) },
+                                onClick = { showTopMenu = false; screen = "scenarios" }
+                            )
+                            DropdownMenuItem(
                                 text = { Text("یادداشت‌ها") },
-                                leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.Bookmark, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "notes" }
                             )
                             DropdownMenuItem(
                                 text = { Text("دفتر روزانه") },
-                                leadingIcon = { Icon(Icons.Default.Book, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.Book, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "journal" }
                             )
                             DropdownMenuItem(
                                 text = { Text("موضوعات برای بعد") },
-                                leadingIcon = { Icon(Icons.Default.MoreHoriz, contentDescription = null) },
+                                leadingIcon = { Icon(MobileIcons.MoreHoriz, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "later" }
                             )
                             DropdownMenuItem(
                                 text = { Text("نقشه ذهنی و گراف دانش") },
-                                leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.Home, contentDescription = null) },
                                 onClick = { showTopMenu = false; screen = "mindmap" }
                             )
                             DropdownMenuItem(
@@ -417,18 +409,20 @@ private fun MindUnlockRoot(
         },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(selected = screen == "home", onClick = { screen = "home" }, icon = { Icon(Icons.Default.Dashboard, null) }, label = { Text("خانه") })
-                NavigationBarItem(selected = screen in listOf("courses", "subject", "chapter", "reader"), onClick = { screen = "courses" }, icon = { Icon(Icons.Default.Book, null) }, label = { Text("مطالعه") })
-                NavigationBarItem(selected = screen in listOf("flashcards", "review"), onClick = { screen = "flashcards" }, icon = { Icon(Icons.Default.Bookmark, null) }, label = { Text("مرور") })
-                NavigationBarItem(selected = screen == "notes", onClick = { screen = "notes" }, icon = { Icon(Icons.Default.Notes, null) }, label = { Text("یادداشت") })
-                NavigationBarItem(selected = screen == "more", onClick = { screen = "more" }, icon = { Icon(Icons.Default.MoreHoriz, null) }, label = { Text("بیشتر") })
+                NavigationBarItem(selected = screen == "home", onClick = { screen = "home" }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("خانه") })
+                NavigationBarItem(selected = screen in listOf("scenarios", "library", "courses", "subject", "chapter", "reader"), onClick = { libraryRecord = ""; screen = "library" }, icon = { Icon(MobileIcons.Book, null) }, label = { Text("مطالعه") })
+                NavigationBarItem(selected = screen in listOf("flashcards", "review"), onClick = { screen = "flashcards" }, icon = { Icon(MobileIcons.Bookmark, null) }, label = { Text("مرور") })
+                NavigationBarItem(selected = screen == "reference" || screen == "topicReferences", onClick = { screen = "reference" }, icon = { Icon(MobileIcons.Notes, null) }, label = { Text("مرجع") })
+                NavigationBarItem(selected = screen == "more", onClick = { screen = "more" }, icon = { Icon(MobileIcons.MoreHoriz, null) }, label = { Text("بیشتر") })
             }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             androidx.compose.runtime.SideEffect { CrashDiagnostics.setCurrentScreen("screen=" + screen + "; item=" + selectedItem) }
+        RetainedStudyRoute(screen, selectedChapter, selectedItem, referenceNode) {
         when (screen) {
-                "home" -> DashboardScreen(repository.database, userDatabase, speech, onNavigate = { screen = it }, onContinue = { target ->
+                "home" -> DashboardScreen(repository.database, userDatabase, onNavigate = { if (it == "library") libraryRecord = ""; screen = it }, onContinue = { target ->
+                    chapterOrigin = "courses"
                     when {
                         target.startsWith("item:") -> {
                             val itemUid = target.removePrefix("item:")
@@ -436,7 +430,7 @@ private fun MindUnlockRoot(
                             previousScreen = "chapter"
                             screen = "reader"
                             scope.launch {
-                                repository.database.contentItemDao().get(itemUid)?.let { selectedChapter = it.chapterId }
+                                repository.database.contentItemDao().verifiedChapterId(itemUid)?.let { selectedChapter = it }
                             }
                         }
                         target.startsWith("chapter:") -> {
@@ -449,35 +443,64 @@ private fun MindUnlockRoot(
                         }
                     }
                 })
-                "courses" -> SubjectListScreen(repository.database, onSubjectClick = { subject -> selectedSubject = subject; screen = "subject" })
-                "subject" -> ChapterListScreen(repository.database, selectedSubject, onChapterClick = { id -> selectedChapter = id; screen = "chapter" })
+                "scenarios" -> MobileLibraryScreen(userDatabase, "", onExisting = { screen = "library" }, startScenarios = true)
+                "library" -> MobileLibraryScreen(userDatabase, libraryRecord, onExisting = { screen = "courses" })
+                "courses", "growth", "subject" -> RoadmapCatalogScreen(repository.database,
+                    onOpenChapter = { id -> chapterOrigin = "courses"; selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" },
+                    onReferences = { node -> referenceNode = node; screen = "topicReferences" })
                 "chapter" -> ChapterContentScreen(repository.database, selectedChapter, onItemClick = { uid -> selectedItem = uid; previousScreen = "chapter"; screen = "reader" })
-                "archive" -> KnowledgeArchiveScreen(repository.database, speech, onOpenItem = { uid -> selectedItem = uid; previousScreen = "archive"; screen = "reader" })
+                "reference", "topicReferences" -> ReferenceScreen(
+                    preferences, repository.database, if (screen == "topicReferences") referenceNode else "",
+                    onChapter = { id -> chapterOrigin = screen; selectedChapter = id; screen = "chapter" }
+                )
+                "archive" -> KnowledgeArchiveScreen(repository.database, onOpenItem = { uid -> selectedItem = uid; previousScreen = "archive"; screen = "reader" })
                 "mindmap" -> MindMapScreen(userDatabase)
-                "reader" -> ReaderScreen(repository.database, userDatabase, selectedItem, speech, preferences)
-                "flashcards" -> FlashcardsScreen(repository.database, userDatabase, speech, preferences, reviewOnly = false)
-                "review" -> FlashcardsScreen(repository.database, userDatabase, speech, preferences, reviewOnly = true)
-                "notes" -> NotesScreen(userDatabase, speech)
-                "inbox" -> MindDumpScreen(userDatabase, speech)
-                "journal" -> JournalScreen(userDatabase, speech)
-                "later" -> LaterTopicsScreen(userDatabase, speech)
-                "quiz" -> QuizScreen(repository.database, userDatabase, speech, examMode = false)
-                "exam" -> QuizScreen(repository.database, userDatabase, speech, examMode = true)
-                "labs" -> LabsScreen(repository.database, userDatabase, speech, onOpenItem = { uid -> selectedItem = uid; previousScreen = "labs"; screen = "reader" })
-                "planner" -> PlannerScreen(userDatabase, speech)
-                "progress" -> ProgressScreen(repository.database, userDatabase, speech)
+                "reader" -> ReaderScreen(repository.database, userDatabase, selectedItem, preferences)
+                "flashcards" -> FlashcardsScreen(repository.database, userDatabase, preferences, reviewOnly = false)
+                "review" -> FlashcardsScreen(repository.database, userDatabase, preferences, reviewOnly = true)
+                "notes" -> NotesScreen(userDatabase)
+                "inbox" -> MindDumpScreen(userDatabase)
+                "journal" -> JournalScreen(userDatabase)
+                "later" -> LaterTopicsScreen(userDatabase)
+                "quiz" -> QuizScreen(repository.database, userDatabase, examMode = false)
+                "exam" -> QuizScreen(repository.database, userDatabase, examMode = true)
+                "labs" -> LabsScreen(repository.database, userDatabase, onOpenItem = { uid -> selectedItem = uid; previousScreen = "labs"; screen = "reader" })
+                "planner" -> PlannerScreen(userDatabase)
+                "progress" -> ProgressScreen(repository.database, userDatabase)
                 "backup" -> BackupRestoreScreen(userDatabase)
-                "bookmarks" -> BookmarksScreen(repository.database, userDatabase, speech, onOpenItem = { uid -> selectedItem = uid; previousScreen = "bookmarks"; screen = "reader" })
-                "settings" -> SettingsScreen(speech, userDatabase, preferences, initialTheme, onThemeChange, onFontScaleChange, onLockApp, { screen = "sync" })
+                "bookmarks" -> BookmarksScreen(repository.database, userDatabase, onOpenItem = { uid ->
+                    if (uid.startsWith(LIBRARY_UID_PREFIX)) { libraryRecord = uid.removePrefix(LIBRARY_UID_PREFIX); screen = "library" }
+                    else { selectedItem = uid; previousScreen = "bookmarks"; screen = "reader" }
+                })
+                "settings" -> SettingsScreen(userDatabase, preferences, initialTheme, onThemeChange, onFontScaleChange, onLockApp, { screen = "sync" })
                 "about" -> AboutScreen()
                 "profile" -> LearningProfileScreen(preferences, userDatabase)
-                "learning" -> LearningEngineScreen(repository.database, userDatabase, preferences, onOpenChapter = { id -> selectedChapter = id; screen = "chapter" }, onNavigate = { screen = it })
-                "growth" -> GrowthPathScreen(preferences)
+                "learning" -> LearningEngineScreen(repository.database, userDatabase, preferences, onOpenChapter = { id -> chapterOrigin = "courses"; selectedChapter = id; screen = "chapter" }, onNavigate = { screen = it })
                 "sync" -> SyncScreen(repository, onDone = { screen = "courses" })
                 "github" -> GitHubBrowserScreen()
-                else -> MoreScreen(onNavigate = { screen = it })
+                else -> MoreScreen(onNavigate = { if (it == "library") libraryRecord = ""; screen = it })
+            }
             }
         }
+    }
+}
+
+// Keep at most one chapter, one reader and one topic bank. Never retain all visited IDs.
+@Composable
+internal fun RetainedStudyRoute(
+    route: String, chapter: String, item: String, topic: String, content: @Composable () -> Unit
+) {
+    val common = rememberSaveableStateHolder()
+    val chapterSlot = key(chapter) { rememberSaveableStateHolder() }
+    val readerSlot = key(item) { rememberSaveableStateHolder() }
+    val topicSlot = key(topic) { rememberSaveableStateHolder() }
+    when (route) {
+        "chapter" -> chapterSlot.SaveableStateProvider("chapter", content)
+        "reader" -> readerSlot.SaveableStateProvider("reader", content)
+        "topicReferences" -> topicSlot.SaveableStateProvider("topic", content)
+        "courses", "subject", "growth" -> common.SaveableStateProvider("catalog", content)
+        "reference", "archive" -> common.SaveableStateProvider(route, content)
+        else -> content()
     }
 }
 
@@ -490,7 +513,10 @@ private fun MoreScreen(onNavigate: (String) -> Unit) {
         Text("فضای کار MindUnlock", style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Text("ابزارها در چند گروه مشخص چیده شده‌اند تا مسیرهای روزمره سریع‌تر پیدا شوند. داده‌های شخصی روی همین دستگاه نگهداری می‌شوند.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("یادگیری و تمرین", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        ActionTile("سناریوها", "scenarios", onNavigate, Modifier.fillMaxWidth())
+        ActionTile("دانشنامه کامل ویندوز", "library", onNavigate, Modifier.fillMaxWidth())
         ActionTile("مسیر رشد تخصصی IT", "growth", onNavigate, Modifier.fillMaxWidth())
+        ActionTile("مرجع سریع آفلاین IT", "reference", onNavigate, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionTile("تمرین", "quiz", onNavigate, Modifier.weight(1f))
             ActionTile("آزمون", "exam", onNavigate, Modifier.weight(1f))
@@ -532,321 +558,6 @@ private fun MoreScreen(onNavigate: (String) -> Unit) {
             ActionTile("تنظیمات", "settings", onNavigate, Modifier.weight(1f))
         }
         ActionTile("درباره ما و مشخصات سازنده", "about", onNavigate, Modifier.fillMaxWidth())
-    }
-}
-
-
-@Composable
-fun PersianVoiceInputButton(compact: Boolean = false, onText: (String) -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val stopSignal = remember { AtomicBoolean(false) }
-    var recording by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("تشخیص گفتار فارسی کاملاً محلی است؛ دریافت اولیه مدل حدود ۱۱۷ مگابایت است.") }
-    var job by remember { mutableStateOf<Job?>(null) }
-    val voiceLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-
-    androidx.compose.runtime.DisposableEffect(voiceLifecycleOwner) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-                stopSignal.set(true)
-                job?.cancel()
-            }
-        }
-        voiceLifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            voiceLifecycleOwner.lifecycle.removeObserver(observer)
-            stopSignal.set(true)
-            job?.cancel()
-        }
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            stopSignal.set(false)
-            recording = true
-            busy = true
-            job = scope.launch {
-                try {
-                    val transcript = OfflinePersianSpeech.transcribe(context, stopSignal) { message ->
-                        android.os.Handler(android.os.Looper.getMainLooper()).post { status = message }
-                    }
-                    if (transcript.isNotBlank()) {
-                        onText(transcript)
-                        status = "متن فارسی به فیلد اضافه شد."
-                    } else {
-                        status = "گفتاری تشخیص داده نشد؛ دوباره امتحان کن."
-                    }
-                } catch (error: Exception) {
-                    status = "خطای تشخیص آفلاین: ${error.message ?: "نامشخص"}"
-                } finally {
-                    recording = false
-                    busy = false
-                }
-            }
-        } else {
-            status = "برای تبدیل گفتار به متن، اجازه میکروفون لازم است."
-        }
-    }
-
-    androidx.compose.foundation.layout.Column(
-        modifier = if (compact) Modifier else Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val handleVoiceClick: () -> Unit = {
-                if (recording) {
-                    stopSignal.set(true)
-                    status = "در حال پردازش گفتار ضبط‌شده..."
-                } else if (!busy) {
-                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        stopSignal.set(false)
-                        recording = true
-                        busy = true
-                        job = scope.launch {
-                            try {
-                                val transcript = OfflinePersianSpeech.transcribe(context, stopSignal) { message ->
-                                    android.os.Handler(android.os.Looper.getMainLooper()).post { status = message }
-                                }
-                                if (transcript.isNotBlank()) {
-                                    onText(transcript)
-                                    status = "متن فارسی به فیلد اضافه شد."
-                                } else status = "گفتاری تشخیص داده نشد؛ دوباره امتحان کن."
-                            } catch (error: Exception) {
-                                status = "خطای تشخیص آفلاین: ${error.message ?: "نامشخص"}"
-                            } finally {
-                                recording = false
-                                busy = false
-                            }
-                        }
-                    } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                }
-            }
-            if (compact) {
-                IconButton(onClick = handleVoiceClick, enabled = !busy || recording) {
-                    if (busy && !recording) CircularProgressIndicator(modifier = Modifier.width(18.dp), strokeWidth = 2.dp)
-                    else Icon(if (recording) Icons.Default.Stop else Icons.Default.Mic, contentDescription = "تشخیص گفتار فارسی آفلاین")
-                }
-            } else {
-                Button(onClick = handleVoiceClick, enabled = !busy || recording) {
-                    if (busy && !recording) CircularProgressIndicator(modifier = Modifier.width(18.dp), strokeWidth = 2.dp)
-                    else Icon(if (recording) Icons.Default.Stop else Icons.Default.Mic, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(when { recording -> "پایان ضبط"; busy -> "آماده‌سازی مدل"; else -> "گفتار آفلاین" })
-                }
-            }
-            if (recording) {
-                OutlinedButton(onClick = { stopSignal.set(true); status = "در حال پردازش..." }) {
-                    Icon(Icons.Default.Stop, contentDescription = null)
-                    Text("توقف")
-                }
-            }
-        }
-        if (!compact) Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-internal object OfflinePersianSpeech {
-    private const val SAMPLE_RATE = 16000
-    private const val MODEL_URL = "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx/resolve/main/model.onnx?download=true"
-    private const val TOKENS_URL = "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.0-sherpa-onnx/resolve/main/tokens.txt?download=true"
-
-    fun isInstalled(context: Context): Boolean {
-        val dir = File(context.filesDir, "offline-asr/shenava-rizeh-v1")
-        return File(dir, "model.onnx").let { it.exists() && it.length() > 1_000_000L } &&
-            File(dir, "tokens.txt").exists()
-    }
-
-    fun deleteModel(context: Context): Boolean {
-        val dir = File(context.filesDir, "offline-asr/shenava-rizeh-v1")
-        return !dir.exists() || dir.deleteRecursively()
-    }
-
-    fun modelSizeBytes(context: Context): Long {
-        val dir = File(context.filesDir, "offline-asr/shenava-rizeh-v1")
-        return if (!dir.exists()) 0L else dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-    }
-
-    suspend fun downloadModel(context: Context, onProgress: (Int) -> Unit = {}): Long =
-        withContext(Dispatchers.IO) { ensureModelFiles(context, onProgress) }
-
-    private fun ensureModelFiles(context: Context, onProgress: (Int) -> Unit = {}): Long {
-        val modelDir = File(context.filesDir, "offline-asr/shenava-rizeh-v1").apply { mkdirs() }
-        val modelFile = File(modelDir, "model.onnx")
-        val tokensFile = File(modelDir, "tokens.txt")
-        if (!modelFile.isFile || modelFile.length() < 1_000_000L) {
-            onProgress(0)
-            download(context, SpeechMirrorSource.HUGGING_FACE, MODEL_URL, modelFile) { percent -> onProgress((percent * 0.9f).toInt().coerceIn(0, 90)) }
-        } else onProgress(90)
-        if (!tokensFile.isFile || tokensFile.length() < 100L) {
-            download(context, SpeechMirrorSource.HUGGING_FACE, TOKENS_URL, tokensFile) { percent -> onProgress(90 + (percent / 10).coerceIn(0, 10)) }
-        }
-        check(modelFile.isFile && modelFile.length() >= 1_000_000L) { "فایل مدل تشخیص گفتار ناقص است." }
-        check(tokensFile.isFile && tokensFile.length() >= 100L) { "فایل واژگان مدل تشخیص گفتار ناقص است." }
-        onProgress(100)
-        return modelSizeBytes(context)
-    }
-
-    suspend fun transcribe(
-        context: Context,
-        stopSignal: AtomicBoolean,
-        onStatus: (String) -> Unit
-    ): String = withContext(Dispatchers.IO) {
-        val modelDir = File(context.filesDir, "offline-asr/shenava-rizeh-v1")
-        val modelFile = File(modelDir, "model.onnx")
-        val tokensFile = File(modelDir, "tokens.txt")
-        modelDir.mkdirs()
-
-        ensureModelFiles(context) { percent ->
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                onStatus("آماده‌سازی مدل تشخیص گفتار فارسی: $percent٪")
-            }
-        }
-
-        withContext(Dispatchers.Main) { onStatus("مدل آماده است؛ اکنون صحبت کن و برای پایان دوباره دکمه را بزن.") }
-        val minBuffer = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-        )
-        require(minBuffer > 0) { "ضبط صدا روی این دستگاه پشتیبانی نمی‌شود." }
-        val recorder = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            maxOf(minBuffer * 2, 8192)
-        )
-        require(recorder.state == AudioRecord.STATE_INITIALIZED) { "میکروفون قابل راه‌اندازی نیست." }
-        val pcm = ArrayList<Short>(SAMPLE_RATE * 12)
-        val chunk = ShortArray(2048)
-        try {
-            recorder.startRecording()
-            val startedAt = System.currentTimeMillis()
-            while (!stopSignal.get() && System.currentTimeMillis() - startedAt < 45_000L) {
-                val count = recorder.read(chunk, 0, chunk.size)
-                if (count > 0) for (i in 0 until count) pcm.add(chunk[i])
-            }
-        } finally {
-            runCatching { recorder.stop() }
-            recorder.release()
-        }
-        require(pcm.size > SAMPLE_RATE / 3) { "صدای ضبط‌شده خیلی کوتاه است." }
-        withContext(Dispatchers.Main) { onStatus("پردازش محلی گفتار فارسی روی گوشی...") }
-        val samples = FloatArray(pcm.size) { pcm[it].toFloat() / 32768.0f }
-        val config = OfflineRecognizerConfig(
-            featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
-            modelConfig = OfflineModelConfig(
-                nemo = OfflineNemoEncDecCtcModelConfig(model = modelFile.absolutePath),
-                tokens = tokensFile.absolutePath,
-                numThreads = if ((context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode) 1 else 2,
-                provider = "cpu"
-            )
-        )
-        val recognizer = OfflineRecognizer(config = config)
-        try {
-            val stream = recognizer.createStream()
-            try {
-                stream.acceptWaveform(samples, SAMPLE_RATE)
-                recognizer.decode(stream)
-                recognizer.getResult(stream).text.trim()
-            } finally {
-                stream.release()
-            }
-        } finally {
-            recognizer.release()
-        }
-    }
-
-    private fun download(
-        context: Context,
-        source: SpeechMirrorSource,
-        originalUrl: String,
-        target: File,
-        onProgress: (Int) -> Unit
-    ) {
-        val partial = File(target.parentFile, target.name + ".part")
-        val failures = mutableListOf<String>()
-        val mirrors = SpeechDownloadMirrors.candidates(context, source, originalUrl)
-        check(mirrors.isNotEmpty()) { "برای دریافت فایل هیچ میروری پیکربندی نشده است." }
-
-        for ((index, mirror) in mirrors.withIndex()) {
-            partial.delete()
-            val connection = (URL(mirror.url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 120_000
-                instanceFollowRedirects = true
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "MindUnlock-Android/0.6.28")
-                setRequestProperty("Accept", "application/octet-stream")
-            }
-            try {
-                DownloadAuditLog.record(context, source.name, "attempt=${index + 1}/${mirrors.size} host=${mirror.label} file=${target.name}")
-                onProgress(0)
-                connection.connect()
-                val responseCode = connection.responseCode
-                if (responseCode !in 200..299) {
-                    error("HTTP $responseCode")
-                }
-                val contentType = connection.contentType.orEmpty().lowercase(java.util.Locale.US)
-                if (contentType.contains("text/html")) {
-                    error("میرور به‌جای فایل مدل، صفحه HTML برگرداند.")
-                }
-                val total = connection.contentLengthLong
-                connection.inputStream.use { input ->
-                    partial.outputStream().buffered().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        var copied = 0L
-                        var lastPercent = -1
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            copied += read
-                            if (total > 0L) {
-                                val percent = ((copied * 100L) / total).toInt().coerceIn(0, 100)
-                                if (percent != lastPercent) {
-                                    lastPercent = percent
-                                    onProgress(percent)
-                                }
-                            }
-                        }
-                    }
-                }
-                if (total > 0L && partial.length() != total) {
-                    error("فایل ناقص بود: ${partial.length()} از $total بایت")
-                }
-                if (partial.length() < 100L) {
-                    error("پاسخ سرور فایل مدل معتبر نبود یا بسیار کوچک بود.")
-                }
-
-                val backup = File(target.parentFile, target.name + ".backup")
-                backup.delete()
-                if (target.exists() && !target.renameTo(backup)) {
-                    error("فایل قبلی برای جایگزینی قابل انتقال نبود.")
-                }
-                if (!partial.renameTo(target)) {
-                    if (backup.exists()) backup.renameTo(target)
-                    error("ذخیره فایل دریافت‌شده ناموفق بود.")
-                }
-                backup.delete()
-                onProgress(100)
-                DownloadAuditLog.record(context, source.name, "success host=${mirror.label} bytes=${target.length()} file=${target.name}")
-                return
-            } catch (failure: Throwable) {
-                partial.delete()
-                val reason = failure.message ?: failure.javaClass.simpleName
-                DownloadAuditLog.record(context, source.name, "failure host=${mirror.label} reason=$reason")
-                failures += "${index + 1}. ${mirror.label}: $reason"
-            } finally {
-                connection.disconnect()
-            }
-        }
-        target.parentFile?.let { parent ->
-            File(parent, target.name + ".part").delete()
-        }
-        error("همه میرورهای دریافت ناموفق بودند: ${failures.joinToString(" | ")}")
     }
 }
 

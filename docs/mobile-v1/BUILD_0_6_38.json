@@ -1,0 +1,506 @@
+{
+  "sha": "bb938a2a455c2ab86cf7dc743df20cd9a9fb0327",
+  "run": 49078911251,
+  "unit_passed": 225,
+  "apk_bytes": 11156129,
+  "apk_sha256": "853b5e9898847762c0beb93acef061ab95127d7b7dd3ddb71f4b6cc97c4bac22",
+  "certificate_sha256": "4bcfb51f9b1acb1c4af80bce71433c7e32f8477d15202e67b11d19ec79563109",
+  "artifact_id": 16661686972,
+  "artifact_expires": "2026-12-27T06:55:09Z",
+  "conclusion": "success",
+  "verified_on": "2026-12-13",
+  "job": 150969217884,
+  "workflow_url": "https://github.com/MrUtility01/MindUnlock/actions/runs/49078911251",
+  "artifact_url": "https://github.com/MrUtility01/MindUnlock/actions/runs/49078911251/artifacts/16661686972",
+  "archive_digest": "sha256:a1432f02ada911c320c266065a002c6d4a5c484fcdfa2021fce55c92e36994f2",
+  "asset_matches_source": true,
+  "apk_zip_crc_checked": true,
+  "apk_inspection": {
+    "manifest": {
+      "package": "com.mindunlock.app.debug",
+      "versionName": "0.6.38-debug",
+      "versionCode": 53,
+      "minSdkVersion": 26,
+      "targetSdkVersion": 35,
+      "allowBackup": 0
+    },
+    "native_entries": [
+      "lib/arm64-v8a/libandroidx.graphics.path.so"
+    ],
+    "asset_sha256": "c5ee02d0b467e3be0a2f0e0db592be0542b6adadb971afeca3352fd893c521db",
+    "crc_entries": 116
+  },
+  "configuration": {
+    "package": "com.mindunlock.app.debug",
+    "versionName": "0.6.38-debug",
+    "versionCode": 53,
+    "minimum_sdk": 26,
+    "target_sdk": 35,
+    "abi": "arm64-v8a",
+    "device_tested": false
+  },
+  "signer": "GitHub Actions ephemeral debug key (apksigner verified)",
+  "unit_failures": 0,
+  "unit_errors": 0,
+  "unit_skipped": 0,
+  "test_suites": [
+    {
+      "name": "com.mindunlock.app.LearningAnalyticsTest",
+      "tests": 7,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LearningPathPolicyTest",
+      "tests": 15,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.MobileIconsTest",
+      "tests": 1,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubContentSyncStatusTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.StorageUsageTest",
+      "tests": 1,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.repository.SyncEndpointPolicyTest",
+      "tests": 7,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.UserDataDeletionTest",
+      "tests": 1,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.repository.SyncImagesTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.ReviewSchedulerTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.StartupTemporaryCleanupTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.PersianDateTest",
+      "tests": 13,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.RoadmapCatalogTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.MindDumpWorkflowTest",
+      "tests": 4,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.DashboardRepositoryTest",
+      "tests": 6,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubContentCompressionTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LargeBackupTest",
+      "tests": 4,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubContentIdTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LabScenarioParserTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.UserDataBackupRestoreTransactionTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.StudyPagesTest",
+      "tests": 14,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.UserDatabaseMindDumpMigrationTest",
+      "tests": 17,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.MindMapDaoTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.repository.WindowsSyncV2Test",
+      "tests": 8,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubPathPolicyTest",
+      "tests": 6,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.PlannerPolicyTest",
+      "tests": 9,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubManifestPolicyTest",
+      "tests": 6,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.LegacyDatabaseMigratorTest",
+      "tests": 7,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.ReviewPolicyTest",
+      "tests": 1,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.QuickReferenceTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.repository.SyncRecoveryTest",
+      "tests": 8,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LearningPersonalizationTest",
+      "tests": 4,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LearningPersonalTopicPolicyTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LearningStagePolicyTest",
+      "tests": 4,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubCourseGroupingTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.repository.WindowsTransferTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.UserDataBackupCodecTest",
+      "tests": 25,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.CrashDiagnosticsTest",
+      "tests": 6,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.ReaderMediaTest",
+      "tests": 3,
+      "skipped": 0
+    }
+  ],
+  "permission_names": [
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.POST_NOTIFICATIONS",
+    "com.mindunlock.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+  ],
+  "compressed_groups": {
+    "classes": 10497027,
+    "lib/": 10096,
+    "assets/": 55929,
+    "res/": 94015,
+    "resources.arsc": 416008
+  },
+  "debug_runtime_tree_sha256": "0be3aedb84f25854ac9c552aa46a570da11d1da4995dd3d1bc255f17bed78eca",
+  "debug_runtime_dependency_lines": [
+    "androidx.activity:activity-compose:1.8.2 -> 1.9.3",
+    "androidx.activity:activity-compose:1.9.3",
+    "androidx.activity:activity-ktx:1.7.0 -> 1.9.3",
+    "androidx.activity:activity-ktx:1.9.3",
+    "androidx.activity:activity:1.9.3",
+    "androidx.annotation:annotation-experimental:1.1.0-rc01 -> 1.4.1",
+    "androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1",
+    "androidx.annotation:annotation-experimental:1.4.1",
+    "androidx.annotation:annotation-jvm:1.8.1",
+    "androidx.annotation:annotation:1.0.0 -> 1.8.1",
+    "androidx.annotation:annotation:1.1.0 -> 1.8.1",
+    "androidx.annotation:annotation:1.2.0 -> 1.8.1",
+    "androidx.annotation:annotation:1.3.0 -> 1.8.1",
+    "androidx.annotation:annotation:1.7.0 -> 1.8.1",
+    "androidx.annotation:annotation:1.8.0 -> 1.8.1",
+    "androidx.annotation:annotation:1.8.1",
+    "androidx.arch.core:core-common:2.1.0 -> 2.2.0",
+    "androidx.arch.core:core-common:2.2.0",
+    "androidx.arch.core:core-runtime:2.2.0",
+    "androidx.autofill:autofill:1.0.0",
+    "androidx.collection:collection-jvm:1.4.4",
+    "androidx.collection:collection-ktx:1.2.0 -> 1.4.4",
+    "androidx.collection:collection-ktx:1.3.0 -> 1.4.4",
+    "androidx.collection:collection-ktx:1.4.4",
+    "androidx.collection:collection:1.0.0 -> 1.4.4",
+    "androidx.collection:collection:1.1.0 -> 1.4.4",
+    "androidx.collection:collection:1.4.0 -> 1.4.4",
+    "androidx.collection:collection:1.4.2 -> 1.4.4",
+    "androidx.collection:collection:1.4.4",
+    "androidx.compose.animation:animation-android:1.7.5",
+    "androidx.compose.animation:animation-core-android:1.7.5",
+    "androidx.compose.animation:animation-core:1.2.1 -> 1.7.5",
+    "androidx.compose.animation:animation-core:1.6.0 -> 1.7.5",
+    "androidx.compose.animation:animation-core:1.7.5",
+    "androidx.compose.animation:animation:1.7.5",
+    "androidx.compose.foundation:foundation-android:1.7.5",
+    "androidx.compose.foundation:foundation-layout-android:1.7.5",
+    "androidx.compose.foundation:foundation-layout:1.7.0 -> 1.7.5",
+    "androidx.compose.foundation:foundation-layout:1.7.5",
+    "androidx.compose.foundation:foundation:1.7.0 -> 1.7.5",
+    "androidx.compose.foundation:foundation:1.7.5",
+    "androidx.compose.material3:material3-android:1.3.1",
+    "androidx.compose.material3:material3:1.3.1",
+    "androidx.compose.material:material-icons-core-android:1.7.5",
+    "androidx.compose.material:material-icons-core:1.6.0 -> 1.7.5",
+    "androidx.compose.material:material-icons-core:1.7.5",
+    "androidx.compose.material:material-ripple-android:1.7.5",
+    "androidx.compose.material:material-ripple:1.7.0 -> 1.7.5",
+    "androidx.compose.material:material-ripple:1.7.5",
+    "androidx.compose.runtime:runtime-android:1.7.5",
+    "androidx.compose.runtime:runtime-saveable-android:1.7.5",
+    "androidx.compose.runtime:runtime-saveable:1.0.1 -> 1.7.5",
+    "androidx.compose.runtime:runtime-saveable:1.7.5",
+    "androidx.compose.runtime:runtime:1.0.1 -> 1.7.5",
+    "androidx.compose.runtime:runtime:1.6.0 -> 1.7.5",
+    "androidx.compose.runtime:runtime:1.7.0 -> 1.7.5",
+    "androidx.compose.runtime:runtime:1.7.1 -> 1.7.5",
+    "androidx.compose.runtime:runtime:1.7.5",
+    "androidx.compose.ui:ui-android:1.7.5",
+    "androidx.compose.ui:ui-geometry-android:1.7.5",
+    "androidx.compose.ui:ui-geometry:1.7.5",
+    "androidx.compose.ui:ui-graphics-android:1.7.5",
+    "androidx.compose.ui:ui-graphics:1.7.5",
+    "androidx.compose.ui:ui-text-android:1.7.5",
+    "androidx.compose.ui:ui-text:1.6.0 -> 1.7.5",
+    "androidx.compose.ui:ui-text:1.7.5",
+    "androidx.compose.ui:ui-unit-android:1.7.5",
+    "androidx.compose.ui:ui-unit:1.7.5",
+    "androidx.compose.ui:ui-util-android:1.7.5",
+    "androidx.compose.ui:ui-util:1.6.0 -> 1.7.5",
+    "androidx.compose.ui:ui-util:1.7.5",
+    "androidx.compose.ui:ui:1.0.1 -> 1.7.5",
+    "androidx.compose.ui:ui:1.6.0 -> 1.7.5",
+    "androidx.compose.ui:ui:1.7.5",
+    "androidx.compose:compose-bom:2024.10.01",
+    "androidx.concurrent:concurrent-futures:1.0.0 -> 1.1.0",
+    "androidx.concurrent:concurrent-futures:1.1.0",
+    "androidx.core:core-ktx:1.13.0 -> 1.15.0",
+    "androidx.core:core-ktx:1.15.0",
+    "androidx.core:core-ktx:1.2.0 -> 1.15.0",
+    "androidx.core:core-ktx:1.5.0 -> 1.15.0",
+    "androidx.core:core:1.1.0 -> 1.15.0",
+    "androidx.core:core:1.12.0 -> 1.15.0",
+    "androidx.core:core:1.13.0 -> 1.15.0",
+    "androidx.core:core:1.13.1 -> 1.15.0",
+    "androidx.core:core:1.15.0",
+    "androidx.core:core:1.3.0 -> 1.15.0",
+    "androidx.core:core:1.7.0 -> 1.15.0",
+    "androidx.customview:customview-poolingcontainer:1.0.0",
+    "androidx.emoji2:emoji2:1.2.0 -> 1.3.0",
+    "androidx.emoji2:emoji2:1.3.0",
+    "androidx.graphics:graphics-path:1.0.1",
+    "androidx.interpolator:interpolator:1.0.0",
+    "androidx.lifecycle:lifecycle-common-java8:2.6.1 -> 2.8.7",
+    "androidx.lifecycle:lifecycle-common-java8:2.8.7",
+    "androidx.lifecycle:lifecycle-common-jvm:2.8.7",
+    "androidx.lifecycle:lifecycle-common:2.6.1 -> 2.8.7",
+    "androidx.lifecycle:lifecycle-common:2.8.7",
+    "androidx.lifecycle:lifecycle-livedata-core:2.8.7",
+    "androidx.lifecycle:lifecycle-process:2.4.1 -> 2.8.7",
+    "androidx.lifecycle:lifecycle-process:2.8.7",
+    "androidx.lifecycle:lifecycle-runtime-android:2.8.7",
+    "androidx.lifecycle:lifecycle-runtime-compose-android:2.8.7",
+    "androidx.lifecycle:lifecycle-runtime-compose:2.8.3 -> 2.8.7",
+    "androidx.lifecycle:lifecycle-runtime-compose:2.8.7",
+    "androidx.lifecycle:lifecycle-runtime-ktx-android:2.8.7",
+    "androidx.lifecycle:lifecycle-runtime-ktx:2.6.1 -> 2.8.7",
+    "androidx.lifecycle:lifecycle-runtime-ktx:2.8.7",
+    "androidx.lifecycle:lifecycle-runtime:2.6.1 -> 2.8.7",
+    "androidx.lifecycle:lifecycle-runtime:2.6.2 -> 2.8.7",
+    "androidx.lifecycle:lifecycle-runtime:2.8.7",
+    "androidx.lifecycle:lifecycle-viewmodel-android:2.8.7",
+    "androidx.lifecycle:lifecycle-viewmodel-compose-android:2.8.7",
+    "androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7",
+    "androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.1 -> 2.8.7",
+    "androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7",
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.1 -> 2.8.7",
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.7",
+    "androidx.lifecycle:lifecycle-viewmodel:2.6.1 -> 2.8.7",
+    "androidx.lifecycle:lifecycle-viewmodel:2.8.7",
+    "androidx.profileinstaller:profileinstaller:1.3.1",
+    "androidx.room:room-common:2.6.1",
+    "androidx.room:room-ktx:2.6.1",
+    "androidx.room:room-runtime:2.6.1",
+    "androidx.savedstate:savedstate-ktx:1.2.1",
+    "androidx.savedstate:savedstate:1.2.1",
+    "androidx.sqlite:sqlite-framework:2.4.0",
+    "androidx.sqlite:sqlite:2.4.0",
+    "androidx.startup:startup-runtime:1.0.0 -> 1.1.1",
+    "androidx.startup:startup-runtime:1.1.1",
+    "androidx.tracing:tracing:1.0.0 -> 1.2.0",
+    "androidx.tracing:tracing:1.2.0",
+    "androidx.versionedparcelable:versionedparcelable:1.1.1",
+    "com.google.code.gson:gson:2.10.1 -> 2.11.0",
+    "com.google.code.gson:gson:2.11.0",
+    "com.google.errorprone:error_prone_annotations:2.27.0",
+    "com.google.guava:listenablefuture:1.0",
+    "com.squareup.okhttp3:okhttp:3.14.9 -> 4.12.0",
+    "com.squareup.okhttp3:okhttp:4.12.0",
+    "com.squareup.okio:okio-jvm:3.6.0",
+    "com.squareup.okio:okio:3.6.0",
+    "com.squareup.retrofit2:converter-gson:2.11.0",
+    "com.squareup.retrofit2:retrofit:2.11.0",
+    "org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22 -> 2.0.21",
+    "org.jetbrains.kotlin:kotlin-stdlib-common:1.9.10 -> 2.0.21",
+    "org.jetbrains.kotlin:kotlin-stdlib-common:2.0.21",
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0 -> 1.9.10",
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.10",
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0 -> 1.9.10",
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.21 -> 1.9.10",
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22 -> 1.9.10",
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.10",
+    "org.jetbrains.kotlin:kotlin-stdlib:1.6.21 -> 2.0.21",
+    "org.jetbrains.kotlin:kotlin-stdlib:1.7.10 -> 2.0.21",
+    "org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.0.21",
+    "org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.0.21",
+    "org.jetbrains.kotlin:kotlin-stdlib:1.9.10 -> 2.0.21",
+    "org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.0.21",
+    "org.jetbrains.kotlin:kotlin-stdlib:2.0.21",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.1 -> 1.9.0",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 -> 1.9.0",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.9.0",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 -> 1.9.0",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0",
+    "org.jetbrains:annotations:13.0 -> 23.0.0",
+    "org.jetbrains:annotations:23.0.0"
+  ],
+  "backup_stress_robolectric": [
+    {
+      "sdk": 26,
+      "rows": 10120,
+      "bytes": 6896866,
+      "max_chunk": 1230
+    },
+    {
+      "sdk": 35,
+      "rows": 10120,
+      "bytes": 6896866,
+      "max_chunk": 1230
+    }
+  ],
+  "windows_static_only": [
+    {
+      "version": "0.22.35",
+      "archive_sha256": "b172757503a5572ea63ade8e32337c57d3c85c814844eb424c8856f3571b750d",
+      "reference_cards": 348,
+      "unique_card_ids": 348,
+      "risk": {
+        "read": 257,
+        "info": 70,
+        "change": 17,
+        "remote": 4
+      }
+    },
+    {
+      "version": "0.22.37",
+      "archive_sha256": "def07597143226223a42946d2e55a9e20e3385e0756aba4dc853edfa13c961af",
+      "reference_cards": 414,
+      "unique_card_ids": 414,
+      "risk": {
+        "read": 318,
+        "info": 72,
+        "change": 17,
+        "remote": 7
+      }
+    }
+  ],
+  "windows_checks": {
+    "routes": 5,
+    "main_catalog": 5004,
+    "extension": 106,
+    "total": 5110,
+    "app_executed": false,
+    "live_sync": false,
+    "reference_imported": false
+  },
+  "previous_runs": [
+    {
+      "sha": "ead87510e1924b16e59750d92618b0eda43a3d66",
+      "run": 49077903844,
+      "unit_passed": 207,
+      "apk_bytes": 11123361,
+      "apk_sha256": "37728ce4509bb7530dd255cb83dec2c68f49e8d71dc3c1ed149991680ea44eff",
+      "certificate_sha256": "eec8b9c1817bce6eab2f30f30ad1df268c678840a211b2837833e579a68d1092",
+      "artifact_id": 16660873021,
+      "artifact_expires": "2026-12-27T06:43:52Z",
+      "conclusion": "success"
+    },
+    {
+      "sha": "3c01672fba16e1a6a13dd95bbc9007b3b8257927",
+      "run": 49078325524,
+      "unit_passed": 216,
+      "apk_bytes": 11156129,
+      "apk_sha256": "f81c93877befa062e9e7382017b9263a73c979509b40d0f31761b7ee385e0d92",
+      "certificate_sha256": "7a77e97f8667d87733a03b1ef0fa91e6697d029a61eebf4e759659a2d0606341",
+      "artifact_id": 16661202123,
+      "artifact_expires": "2026-12-27T06:48:50Z",
+      "conclusion": "success"
+    },
+    {
+      "sha": "acc6d2ae79538bf35b32cb400197af01a6a75483",
+      "run": 49078646617,
+      "unit_passed": 219,
+      "apk_bytes": 11156129,
+      "apk_sha256": "9ae468d537e29a163d2a4537e10f830b44cfaa535918c7f3183cba47e1430a02",
+      "certificate_sha256": "1af6c570ad04de8994c0931f1322d5af3d3aec82b3aa4326320664d8692d0831",
+      "artifact_id": 16660718669,
+      "artifact_expires": "2026-12-27T06:52:13Z",
+      "conclusion": "success"
+    }
+  ]
+}

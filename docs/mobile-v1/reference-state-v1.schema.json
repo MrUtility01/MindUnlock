@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MindUnlock reference progress v1 (decrypted body)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "favorites",
+    "reviews"
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "oneOf": [
+        {
+          "enum": [
+            "cisco-errors",
+            "cisco-status",
+            "cisco-stp",
+            "cisco-trunk",
+            "dns",
+            "dns-server",
+            "events",
+            "hang",
+            "ipconfig",
+            "linux-df",
+            "linux-failed",
+            "linux-free",
+            "linux-ip",
+            "linux-journal",
+            "linux-route",
+            "linux-ss",
+            "linux-uptime",
+            "mt-host",
+            "mt-port",
+            "mt-traffic",
+            "mt-vlan",
+            "net-ipconfig",
+            "netstat",
+            "print-jobs",
+            "printer",
+            "route",
+            "run-event",
+            "run-msinfo",
+            "run-network",
+            "run-resmon",
+            "run-services",
+            "run-task",
+            "sfc",
+            "smb",
+            "smb-map",
+            "spooler",
+            "sql-lock",
+            "sql-log",
+            "sql-open",
+            "sql-who",
+            "tcp",
+            "tracert",
+            "volume",
+            "ws-dns",
+            "ws-dns-nx",
+            "ws-reset",
+            "ws-retrans",
+            "ws-syn"
+          ]
+        },
+        {
+          "pattern": "^win:[A-Za-z0-9_-]{1,80}$"
+        }
+      ]
+    }
+  },
+  "properties": {
+    "format": {
+      "const": "mindunlock-reference-state-v1"
+    },
+    "favorites": {
+      "type": "array",
+      "maxItems": 5000,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      }
+    },
+    "reviews": {
+      "type": "array",
+      "maxItems": 5000,
+      "uniqueItems": true,
+      "description": "The application also enforces uniqueness by id across all reviews.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "reviewedAt",
+          "days"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "reviewedAt": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4102444799999
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180
+          }
+        }
+      }
+    }
+  }
+}

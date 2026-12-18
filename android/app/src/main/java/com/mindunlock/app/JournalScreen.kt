@@ -15,7 +15,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +23,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,9 +39,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun JournalScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
+fun JournalScreen(userDatabase: UserDatabase) {
     val scope = rememberCoroutineScope()
-    val entries by userDatabase.journalEntryDao().observeAll().collectAsState(initial = emptyList())
     var title by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var mood by rememberSaveable { mutableStateOf("") }
@@ -57,23 +54,18 @@ fun JournalScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
     var editMood by rememberSaveable { mutableStateOf("") }
     var editTags by rememberSaveable { mutableStateOf("") }
     var pendingDeleteEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val filtered = entries.filter {
-        query.isBlank() || it.title.contains(query, true) || it.body.contains(query, true) || it.tags.contains(query, true)
+    var page by remember(query) { mutableStateOf(0) }
+    val entries = studyState(userDatabase, query, page, debounce = query.isNotBlank()) {
+        userDatabase.personalPages().journal(query.trim(), page * 10)
     }
+    val filtered = entries.orEmpty().take(10)
 
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("دفتر روزانه", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("فضایی خصوصی برای ثبت اتفاق‌ها، فکرها و تجربه‌های روزانه؛ اطلاعات فقط در پایگاه داده محلی برنامه ذخیره می‌شود.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("عنوان (اختیاری)") }, singleLine = true)
-        PersianVoiceInputButton { spoken -> title = listOf(title, spoken).filter { it.isNotBlank() }.joinToString(" ") }
         OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth(), label = { Text("امروز چه گذشت؟") }, minLines = 4, maxLines = 8)
-        PersianVoiceInputButton { spoken -> body = listOf(body, spoken).filter { it.isNotBlank() }.joinToString("\n") }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            IconButton(onClick = { speech.speak(body.ifBlank { title }) }, enabled = body.isNotBlank() || title.isNotBlank()) {
-                androidx.compose.material3.Icon(Icons.Default.VolumeUp, contentDescription = "خواندن پیش‌نویس")
-            }
-        }
         Text("حال‌وهوای امروز (اختیاری)", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("" to "بدون ثبت", "calm" to "آرام", "good" to "خوب", "tired" to "خسته", "stressed" to "پرفشار").forEach { (value, label) ->
@@ -114,11 +106,13 @@ fun JournalScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (isSaving) "در حال ذخیره…" else "ذخیره در دفتر روزانه") }
         if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در دفتر روزانه") }, singleLine = true)
-        Text("نوشته‌ها: ${filtered.size}", style = MaterialTheme.typography.titleSmall)
+        OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(), label = { Text("جست‌وجو در دفتر روزانه") }, singleLine = true)
+        Text("نوشته‌های این صفحه: ${filtered.size}", style = MaterialTheme.typography.titleSmall)
         }
+        PageButtons(page, (entries?.size ?: 0) > 10) { page = it }
+        if (entries == null) return@Column
         if (filtered.isEmpty()) {
-            Text("هنوز نوشته‌ای ثبت نشده است.", modifier = Modifier.fillMaxWidth().padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("نوشته‌ای برای نمایش در این صفحه وجود ندارد.", modifier = Modifier.fillMaxWidth().padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 filtered.forEach { entry ->
@@ -127,7 +121,6 @@ fun JournalScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
                             Text(entry.title.ifBlank { "بدون عنوان" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(PersianDate.format(entry.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(entry.body, style = MaterialTheme.typography.bodyMedium)
-                            OutlinedButton(onClick = { speech.speak((entry.title + ". " + entry.body).trim()) }, modifier = Modifier.fillMaxWidth()) { Text("خواندن نوشته با صدا") }
                             if (entry.mood != null) Text("حال‌وهوا: " + when(entry.mood) { "calm" -> "آرام"; "good" -> "خوب"; "tired" -> "خسته"; "stressed" -> "پرفشار"; else -> entry.mood }, style = MaterialTheme.typography.labelSmall)
                             if (entry.tags.isNotBlank()) Text("برچسب‌ها: ${entry.tags}", style = MaterialTheme.typography.labelSmall)
                             if (entry.sourceMindDumpId != null) {
@@ -226,7 +219,7 @@ fun JournalScreen(userDatabase: UserDatabase, speech: PersianSpeech) {
         )
     }
     pendingDeleteEntryId?.let { entryId ->
-        val pendingEntry = entries.firstOrNull { it.id == entryId }
+        val pendingEntry = filtered.firstOrNull { it.id == entryId }
         if (pendingEntry != null) {
             AlertDialog(
                 onDismissRequest = { pendingDeleteEntryId = null },

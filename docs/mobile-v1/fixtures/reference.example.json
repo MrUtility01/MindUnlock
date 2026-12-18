@@ -1,0 +1,35 @@
+[
+  {
+    "id": "fixture-network-read",
+    "title": "نمونه مشاهده IP",
+    "group": "نمونه مصنوعی",
+    "node_id": "path-78c6803ee700545f480b3ca6",
+    "node_title": "مبانی رایانش / مبانی شبکه و اینترنت",
+    "risk": "read",
+    "commands": [
+      {
+        "shell": "CMD / Windows",
+        "text": "ipconfig /all"
+      }
+    ],
+    "description": "مشاهده تنظیمات IP محلی.",
+    "verification": "رابط فعال را بررسی کن.",
+    "warning": "این دستور اتصال اینترنت را اثبات نمی‌کند.",
+    "source": "synthetic fixture",
+    "references": [],
+    "review": "2026-12-12",
+    "case": {
+      "key": "fixture-network-read",
+      "node_id": "path-78c6803ee700545f480b3ca6",
+      "kind": "command",
+      "level": "basic",
+      "title": "نمونه ساختاری مشاهده IP",
+      "symptom": "نیاز به مشاهده تنظیمات IP محلی",
+      "environment": "Windows CMD",
+      "diagnosis": "تنظیمات رابط فعال را بررسی کن.",
+      "solution": "ipconfig /all",
+      "verification": "آدرس و Gateway را با طرح شبکه تطبیق بده.",
+      "tags": "fixture,network"
+    }
+  }
+]

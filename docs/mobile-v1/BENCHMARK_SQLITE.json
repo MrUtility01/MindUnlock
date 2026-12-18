@@ -1,0 +1,67 @@
+{
+  "platform": "x86_64",
+  "python": "3.12.16",
+  "sqlite": "3.53.1",
+  "repetitions": 20,
+  "content": 100000,
+  "media_entries": 5883,
+  "baseline": {
+    "rows": 157755,
+    "p50_ms": 202.2,
+    "p95_ms": 220.26
+  },
+  "dashboard": {
+    "rows": 17,
+    "p50_ms": 66.34,
+    "p95_ms": 68.68
+  },
+  "plans": {
+    "TOTALS": [
+      "SCAN CONSTANT ROW",
+      "SCALAR SUBQUERY 1",
+      "SCAN chapters USING COVERING INDEX sqlite_autoindex_chapters_1",
+      "SCALAR SUBQUERY 2",
+      "SEARCH catalog.content_items USING COVERING INDEX index_content_items_sourceStatus_chapterId_orderIndex_uid (sourceStatus=?)",
+      "SCALAR SUBQUERY 3",
+      "SCAN p",
+      "SEARCH i USING INDEX sqlite_autoindex_content_items_1 (uid=?)"
+    ],
+    "DUE": [
+      "SEARCH i USING COVERING INDEX index_content_items_reviewKind_uid_chapterId (reviewKind=?)",
+      "SEARCH p USING INDEX sqlite_autoindex_progress_1 (itemUid=?) LEFT-JOIN"
+    ],
+    "LAST_READ": [
+      "SCAN p",
+      "SEARCH i USING INDEX sqlite_autoindex_content_items_1 (uid=?)",
+      "SEARCH c USING COVERING INDEX sqlite_autoindex_chapters_1 (id=?)",
+      "USE TEMP B-TREE FOR ORDER BY"
+    ],
+    "CHAPTER": [
+      "SCAN catalog.chapters",
+      "USE TEMP B-TREE FOR ORDER BY"
+    ],
+    "CHAPTER_PROGRESS": [
+      "SEARCH i USING COVERING INDEX index_content_items_sourceStatus_chapterId_orderIndex_uid (sourceStatus=? AND chapterId=?)",
+      "SEARCH p USING INDEX sqlite_autoindex_progress_1 (itemUid=?) LEFT-JOIN"
+    ],
+    "SEARCH": [
+      "SCAN mu_search_v1 VIRTUAL TABLE INDEX 6:",
+      "SEARCH k USING INTEGER PRIMARY KEY (rowid=?)",
+      "SEARCH i USING INDEX sqlite_autoindex_content_items_1 (uid=?)",
+      "SEARCH c USING INDEX sqlite_autoindex_chapters_1 (id=?) LEFT-JOIN",
+      "USE TEMP B-TREE FOR ORDER BY"
+    ]
+  },
+  "index_s": 0.851,
+  "added_index_bytes": 17928192,
+  "rare": {
+    "rows": 31,
+    "p50_ms": 1.48,
+    "p95_ms": 1.74
+  },
+  "frequent": {
+    "rows": 31,
+    "p50_ms": 59.83,
+    "p95_ms": 63.1
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "platform": "x86_64",
+  "python": "3.12.16",
+  "sqlite": "3.53.1",
+  "files": 100000,
+  "format": "synthetic 1x1 RGB PNG",
+  "total_bytes": 6900000,
+  "sha256_verified": 100000,
+  "media_array_bytes": 13977781,
+  "seed_s": 3.055,
+  "verify_s": 0.862,
+  "migration_s": 0.048,
+  "added_db_bytes": 8232960,
+  "repetitions": 40,
+  "absent_before": {
+    "rows": 0,
+    "p50_ms": 5.68,
+    "p95_ms": 6.03
+  },
+  "absent_after": {
+    "rows": 0,
+    "p50_ms": 0.0,
+    "p95_ms": 0.01
+  },
+  "plan_before": [
+    "SCAN CONSTANT ROW",
+    "SCALAR SUBQUERY 1",
+    "SCAN media_cache"
+  ],
+  "plan_after": [
+    "SCAN CONSTANT ROW",
+    "SCALAR SUBQUERY 1",
+    "SEARCH media_cache USING COVERING INDEX index_media_cache_localPath (localPath=?)"
+  ]
+}

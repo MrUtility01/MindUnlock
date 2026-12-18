@@ -3,7 +3,6 @@ package com.mindunlock.app.data.remote
 import com.mindunlock.app.data.model.ChapterResponse
 import com.mindunlock.app.data.model.SyncManifest
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
@@ -23,15 +22,13 @@ interface SyncApi {
 
 object SyncApiFactory {
     fun create(baseUrl: String): SyncApi {
+        require(baseUrl.startsWith("https://", ignoreCase = true))
         val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
-        val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BASIC
-        }
         val client = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
-            .addInterceptor(logging)
+            .followRedirects(false)
             .build()
 
         return Retrofit.Builder()

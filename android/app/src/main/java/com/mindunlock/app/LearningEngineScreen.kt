@@ -22,7 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mindunlock.app.data.repository.LearningRepository
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +40,6 @@ import com.mindunlock.app.data.local.AppDatabase
 import com.mindunlock.app.data.local.UserDatabase
 import com.mindunlock.app.data.local.LearningSessionEntity
 import com.mindunlock.app.data.local.LearningStageProgressEntity
-import com.mindunlock.app.data.local.LaterTopicEntity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
@@ -51,16 +53,10 @@ fun LearningEngineScreen(
     onOpenChapter: (String) -> Unit,
     onNavigate: (String) -> Unit
 ) {
-    val chapters by db.chapterDao().observeAll().collectAsState(initial = emptyList())
-    val progress by userDb.progressDao().observeAll().collectAsState(initial = emptyList())
-    val activeSession by userDb.learningSessionDao().observeActive().collectAsState(initial = null)
-    val sessions by userDb.learningSessionDao().observeAll().collectAsState(initial = emptyList())
-    val mindDumpEntries by userDb.mindDumpDao().observeAll().collectAsState(initial = emptyList())
-    val laterTopics by userDb.laterTopicDao().observeAll().collectAsState(initial = emptyList())
-    val personalLearningTopics = remember(mindDumpEntries, laterTopics) {
-        LearningPersonalTopicPolicy.topicsForLearningEntries(laterTopics, mindDumpEntries)
-    }
-    val learningProfile by userDb.learningProfileDao().observe().collectAsState(initial = null)
+    val repository = remember(db,userDb) { LearningRepository(db,userDb) }
+    val sessionState by remember(userDb) { userDb.learningSessionDao().observeActive() }.collectAsStateWithLifecycle(initialValue = null)
+    val activeSession = sessionState
+    val learningProfile by remember(userDb) { userDb.learningProfileDao().observe() }.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
     val learningStrategy = remember(learningProfile) {
         learningProfile?.let { profile ->
@@ -105,19 +101,26 @@ fun LearningEngineScreen(
             }
         }
     }
-    val completedItems = progress.count { it.completed }
-    val totalContentItems = chapters.sumOf { it.itemCount }.takeIf { it > 0 } ?: progress.size
+    val overview = studyState(repository, selectedId) { repository.overview(selectedId) } ?: return
+    val completedItems = overview.completed
+    val totalContentItems = overview.verified
+    val sessions = overview.sessions
+    val personalLearningTopics = overview.topics
     val overallProgress = if (totalContentItems == 0) 0f else (completedItems.toFloat() / totalContentItems).coerceIn(0f, 1f)
-    val selected = chapters.firstOrNull { it.id == selectedId }
-    val nextChapter = LearningPathPolicy.nextIncompleteChapter(chapters, progress)
+    val selected = overview.selected
+    val nextChapter = overview.next
     val stageChapter = selected ?: nextChapter
-    val stageProgress by userDb.learningStageProgressDao().observeByChapter(stageChapter?.id.orEmpty()).collectAsState(initial = emptyList())
+    val stageProgress by remember(userDb, stageChapter?.id) {
+        userDb.learningStageProgressDao().observeByChapter(stageChapter?.id.orEmpty())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val completedStageIds = remember(stageProgress) { stageProgress.filter { it.completed }.mapTo(HashSet()) { it.stageId } }
     val stageMode = learningProfile?.guidedMode ?: "guided"
-    val visibleChapters = chapters.filter {
-        search.isBlank() || it.title.contains(search, ignoreCase = true) ||
-            (it.groupName?.contains(search, ignoreCase = true) == true)
-    }.sortedBy { it.orderIndex }
+    var page by remember(search) { mutableStateOf(0) }
+    var listFailure by remember(search, page) { mutableStateOf(false) }
+    val results by remember(repository, search, page) {
+        repository.list(search, page).map { it as com.mindunlock.app.data.repository.LearningList? }.catch { listFailure = true; emit(null) }
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val visibleChapters = results?.chapters.orEmpty()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding().padding(16.dp),
@@ -209,7 +212,7 @@ fun LearningEngineScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("تاریخچه جلسات یادگیری", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    val recentSessions = sessions.filter { it.endedAt != null }.take(5)
+                    val recentSessions = sessions
                     if (recentSessions.isEmpty()) {
                         Text("پس از پایان اولین جلسه، تاریخچه آن در این بخش نمایش داده می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
@@ -237,8 +240,8 @@ fun LearningEngineScreen(
                     if (personalLearningTopics.isEmpty()) {
                         Text("هنوز موضوع یادگیری شخصی ثبت نشده است. در تخلیه ذهن، دستهٔ «یادگیری» را انتخاب و ورودی را به موضوع برای بعد تبدیل کن.")
                     } else {
-                        Text("تعداد موضوع‌های باز: ${personalLearningTopics.size}", style = MaterialTheme.typography.labelMedium)
-                        personalLearningTopics.take(5).forEach { topic ->
+                        Text("تعداد موضوع‌های باز: ${overview.topicCount}", style = MaterialTheme.typography.labelMedium)
+                        personalLearningTopics.forEach { topic ->
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(topic.title, fontWeight = FontWeight.SemiBold)
@@ -257,7 +260,7 @@ fun LearningEngineScreen(
                                     )
                                     Button(
                                         onClick = {
-                                            val sourceId = topic.sourceMindDumpId ?: return@Button
+                                            val sourceId = topic.sourceMindDumpId
                                             scope.launch {
                                                 val startedId = userDb.learningSessionDao().startIfNone(
                                                     LearningSessionEntity(
@@ -281,7 +284,7 @@ fun LearningEngineScreen(
                                 }
                             }
                         }
-                        if (personalLearningTopics.size > 5) {
+                        if (overview.topicCount > 5) {
                             Text(
                                 "برای مدیریت همهٔ موضوع‌ها، از بخش «موضوعات برای بعد» استفاده کن.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -412,26 +415,29 @@ fun LearningEngineScreen(
             Text("مسیرها و فصل‌ها", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             OutlinedTextField(
                 value = search,
-                onValueChange = { search = it },
+                onValueChange = { search = it.take(160) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("جست‌وجوی فصل یا موضوع") },
                 singleLine = true
             )
         }
-        if (visibleChapters.isEmpty()) {
+        if (listFailure) {
+            item { Text("فهرست فصل‌ها بارگذاری نشد.") }
+        } else if (results == null) {
+            item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        } else if (visibleChapters.isEmpty()) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (chapters.isEmpty()) "هنوز محتوایی دریافت نشده است." else "نتیجه‌ای برای جست‌وجو پیدا نشد.")
-                        if (chapters.isEmpty()) Button(onClick = { onNavigate("sync") }) { Text("دریافت محتوای آموزشی") }
+                        Text(if (overview.chapterCount == 0) "هنوز محتوایی دریافت نشده است." else "نتیجه‌ای برای جست‌وجو پیدا نشد.")
+                        if (overview.chapterCount == 0) Button(onClick = { onNavigate("sync") }) { Text("دریافت محتوای آموزشی") }
                     }
                 }
             }
         } else {
             items(visibleChapters, key = { it.id }) { chapter ->
-                val chapterProgress = progress.filter { it.chapterId == chapter.id }
-                val done = chapterProgress.count { it.completed }
-                val chapterTotal = chapter.itemCount.takeIf { it > 0 } ?: chapterProgress.size
+                val done = chapter.done
+                val chapterTotal = chapter.itemCount
                 val ratio = if (chapterTotal == 0) 0f else (done.toFloat() / chapterTotal).coerceIn(0f, 1f)
                 Card(
                     Modifier.fillMaxWidth().clickable {
@@ -459,6 +465,7 @@ fun LearningEngineScreen(
                 }
             }
         }
+        item { PageButtons(page, results?.more == true) { page = it } }
         item {
             Text(
                 "نشانک‌ها، یادداشت‌های درس و وضعیت تکمیل از ماژول‌های مطالعه و پایگاه داده محلی موجود استفاده می‌کنند. مدیریت دانلود و جست‌وجوی سراسری محتوا در گام‌های بعدی موتور یادگیری تکمیل می‌شود.",

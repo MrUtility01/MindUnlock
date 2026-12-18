@@ -1,0 +1,29 @@
+{
+  "sha": "45391c440c177684b9841118cfb43616f0805aaf",
+  "run": 49744189792,
+  "unit_passed": 267,
+  "apk_bytes": 11500251,
+  "apk_sha256": "ab64e968a01caa5cf4e611b63d2bdfdc2b77b1609ff839cee4a3718bf6b7c5e5",
+  "certificate_sha256": "89f08fb86557e226aa36c0f038e935ba3da0c4be9d1d6ee5a76984c29617a2a0",
+  "artifact_id": 16972868890,
+  "artifact_expires": "2026-12-30T07:33:50Z",
+  "conclusion": "success",
+  "zip_digest": "sha256:2739a20c5c32160ab88abc849f52ca7f6c4bdb46b48dda458f68a796f6f57027",
+  "versionCode": 57,
+  "device_tested": false,
+  "private_payload_in_apk": false,
+  "skipped": 0,
+  "errors": 0,
+  "failures": 0,
+  "host_note_search": {
+    "synthetic_rows": 10000,
+    "repeats": 5,
+    "median_ms": [
+      10.28,
+      9.97,
+      10.2,
+      14.58,
+      9.78
+    ]
+  }
+}

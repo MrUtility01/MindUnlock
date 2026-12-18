@@ -1,0 +1,462 @@
+{
+  "sha": "c5defaf942ed5e377aae8bb77f99f72733cccc79",
+  "run": 49519778503,
+  "unit_passed": 261,
+  "apk_bytes": 11352737,
+  "apk_sha256": "7679f12173ab03e50e89f3c25e4ba9b1f42d07d51220711021c29717e37bce13",
+  "certificate_sha256": "ac4acf0292e502f2c186cd2e8a329950686f9238db62610df201b07f567536c9",
+  "artifact_id": 16869401408,
+  "artifact_expires": "2026-12-29T10:35:55Z",
+  "conclusion": "success",
+  "verified_on": "2026-12-15",
+  "job": 152455893774,
+  "workflow_url": "https://github.com/MrUtility01/MindUnlock/actions/runs/49519778503",
+  "artifact_url": "https://github.com/MrUtility01/MindUnlock/actions/runs/49519778503/artifacts/16869401408",
+  "archive_digest": "sha256:4c135fcea49e3b488948874896122db0e5497d32e74f3c1b780a38d0951574af",
+  "asset_matches_source": true,
+  "apk_zip_crc_checked": true,
+  "apk_inspection": {
+    "manifest": {
+      "package": "com.mindunlock.app.debug",
+      "versionName": "0.6.40-debug",
+      "versionCode": 55,
+      "minSdkVersion": 26,
+      "targetSdkVersion": 35,
+      "allowBackup": 0
+    },
+    "native_entries": [
+      "lib/arm64-v8a/libandroidx.graphics.path.so"
+    ],
+    "permissions": [
+      "android.permission.ACCESS_NETWORK_STATE",
+      "android.permission.INTERNET",
+      "android.permission.POST_NOTIFICATIONS",
+      "com.mindunlock.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "asset_sha256": "c5ee02d0b467e3be0a2f0e0db592be0542b6adadb971afeca3352fd893c521db",
+    "crc_entries": 116,
+    "v2_leaf_sha256": "ac4acf0292e502f2c186cd2e8a329950686f9238db62610df201b07f567536c9"
+  },
+  "configuration": {
+    "package": "com.mindunlock.app.debug",
+    "versionName": "0.6.40-debug",
+    "versionCode": 55,
+    "minSdkVersion": 26,
+    "targetSdkVersion": 35,
+    "allowBackup": 0,
+    "device_tested": false,
+    "abi": "arm64-v8a"
+  },
+  "signer": "GitHub Actions ephemeral debug key. CI apksigner verify and independent v2 certificate fingerprint comparison.",
+  "runtime_dependency_tree_sha256": "0be3aedb84f25854ac9c552aa46a570da11d1da4995dd3d1bc255f17bed78eca",
+  "runtime_lines": 168,
+  "compressed_groups": {
+    "classes": 10689128,
+    "lib/": 10096,
+    "assets/": 55929,
+    "res/": 94015,
+    "resources.arsc": 416008
+  },
+  "suites": [
+    {
+      "name": "com.mindunlock.app.AdaptiveLayoutTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.AdaptiveStudyTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.CrashDiagnosticsTest",
+      "tests": 6,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.DashboardRepositoryTest",
+      "tests": 6,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.LegacyDatabaseMigratorTest",
+      "tests": 7,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.MindDumpWorkflowTest",
+      "tests": 4,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.MindMapDaoTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.ReaderMediaTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.StudyPagesTest",
+      "tests": 14,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.local.UserDatabaseMindDumpMigrationTest",
+      "tests": 17,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubContentCompressionTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubContentIdTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubContentSyncStatusTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubCourseGroupingTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubManifestPolicyTest",
+      "tests": 6,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.remote.GitHubPathPolicyTest",
+      "tests": 6,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.repository.SyncEndpointPolicyTest",
+      "tests": 7,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.repository.SyncImagesTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.repository.SyncRecoveryTest",
+      "tests": 8,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.repository.WindowsSyncV2Test",
+      "tests": 8,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.data.repository.WindowsTransferTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LabScenarioParserTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LargeBackupTest",
+      "tests": 4,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LearningAnalyticsTest",
+      "tests": 7,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LearningPathPolicyTest",
+      "tests": 15,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LearningPersonalizationTest",
+      "tests": 4,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LearningPersonalTopicPolicyTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.LearningStagePolicyTest",
+      "tests": 4,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.MobileIconsTest",
+      "tests": 1,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.PersianDateTest",
+      "tests": 13,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.PlannerPolicyTest",
+      "tests": 9,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.QuickReferenceTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.ReadingOffsetTest",
+      "tests": 1,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.ReadingPositionTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.reference.ReferenceBackupTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.reference.ReferenceCodecTest",
+      "tests": 4,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.reference.ReferenceDocumentTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.reference.ReferenceImportTest",
+      "tests": 10,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.reference.ReferenceLearningTest",
+      "tests": 4,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.reference.ReferenceScreenTest",
+      "tests": 3,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.ReviewPolicyTest",
+      "tests": 1,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.ReviewSchedulerTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.RoadmapCatalogTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.StartupTemporaryCleanupTest",
+      "tests": 2,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.StorageUsageTest",
+      "tests": 1,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.UserDataBackupCodecTest",
+      "tests": 25,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.UserDataBackupRestoreTransactionTest",
+      "tests": 5,
+      "skipped": 0
+    },
+    {
+      "name": "com.mindunlock.app.UserDataDeletionTest",
+      "tests": 1,
+      "skipped": 0
+    }
+  ],
+  "a03_tests": 12,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "backup_stress": [
+    "BACKUP_STRESS sdk=26 rows=10120 bytes=6896866 max_chunk=1230",
+    "BACKUP_STRESS sdk=35 rows=10120 bytes=6896866 max_chunk=1230"
+  ],
+  "history": [
+    {
+      "sha": "28a02c7bdb661a6b7dedeb1b6858b9ad2074554a",
+      "run": 49509084834,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "3333dcf91158d9eea7714fac3f0ed522c5626a4c",
+      "run": 49509999089,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "e2f02cacea2c0955bdf6bce37c7cf7035b20ca81",
+      "run": 49510471828,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "8b3795539c4f36d9131b021a246c5596bf05f210",
+      "run": 49511522813,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "38e7c984d5e2d7cffef35352a44d9986ce499c41",
+      "run": 49512731339,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "c354e6f24f47cd2aa2ec9c220f92500bd5a989a2",
+      "run": 49514535439,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "6b4078c51faf971238c4cbc3e3e0850dbed8db67",
+      "run": 49515001740,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "34df91c790fae537984546eafb0471c3559f1cc5",
+      "run": 49515498591,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "32bdf069f4dd9234155bb43174b0eae524fd811a",
+      "run": 49517553606,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "91d3981e9b2f3e2508637bf77e6059134443152b",
+      "run": 49518588672,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "cc08c0cc0148189f01c72ab687ec6340a886491a",
+      "run": 49519040904,
+      "conclusion": "failure",
+      "unit_passed": null
+    },
+    {
+      "sha": "c5defaf942ed5e377aae8bb77f99f72733cccc79",
+      "run": 49519778503,
+      "conclusion": "success",
+      "unit_passed": 261
+    }
+  ],
+  "host_regression": {
+    "study": {
+      "platform": "x86_64",
+      "python": "3.12.16",
+      "sqlite": "3.55.0",
+      "repetitions": 6,
+      "content": 100000,
+      "media_entries": 5883,
+      "baseline": {
+        "rows": 157755,
+        "p50_ms": 203.31,
+        "p95_ms": 208.98
+      },
+      "dashboard": {
+        "rows": 17,
+        "p50_ms": 63.21,
+        "p95_ms": 66.7
+      },
+      "index_s": 0.794,
+      "added_index_bytes": 17928192,
+      "rare": {
+        "rows": 31,
+        "p50_ms": 1.57,
+        "p95_ms": 2.04
+      },
+      "frequent": {
+        "rows": 31,
+        "p50_ms": 66.04,
+        "p95_ms": 68.53
+      }
+    },
+    "media": {
+      "platform": "x86_64",
+      "python": "3.12.16",
+      "sqlite": "3.55.0",
+      "files": 100000,
+      "format": "synthetic 1x1 RGB PNG",
+      "total_bytes": 6900000,
+      "sha256_verified": 100000,
+      "media_array_bytes": 13977781,
+      "seed_s": 2.815,
+      "verify_s": 0.901,
+      "migration_s": 0.048,
+      "added_db_bytes": 8232960,
+      "repetitions": 10,
+      "absent_before": {
+        "rows": 0,
+        "p50_ms": 6.54,
+        "p95_ms": 6.97
+      },
+      "absent_after": {
+        "rows": 0,
+        "p50_ms": 0,
+        "p95_ms": 0.01
+      },
+      "plan_before": [
+        "SCAN CONSTANT ROW",
+        "SCALAR SUBQUERY 1",
+        "SCAN media_cache"
+      ],
+      "plan_after": [
+        "SCAN CONSTANT ROW",
+        "SCALAR SUBQUERY 1",
+        "SEARCH media_cache USING COVERING INDEX index_media_cache_localPath (localPath=?)"
+      ]
+    },
+    "windows_reference_counts": [
+      348,
+      570,
+      633
+    ]
+  },
+  "limits": [
+    "No device, TalkBack or physical SAF provider",
+    "No same-key upgrade or physical process death",
+    "Windows data checked through independent Python and SQLite, not sent to CI",
+    "No live v2 or ZIP activation, no distribution release"
+  ]
+}

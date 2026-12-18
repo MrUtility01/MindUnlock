@@ -1,16 +1,7 @@
 package com.mindunlock.app
 
 import androidx.room.Room
-import com.mindunlock.app.data.local.BookmarkEntity
-import com.mindunlock.app.data.local.JournalEntryEntity
-import com.mindunlock.app.data.local.LabStepProgressEntity
-import com.mindunlock.app.data.local.LaterTopicEntity
-import com.mindunlock.app.data.local.LearningSessionEntity
-import com.mindunlock.app.data.local.MindDumpEntity
-import com.mindunlock.app.data.local.NoteEntity
-import com.mindunlock.app.data.local.ProgressEntity
-import com.mindunlock.app.data.local.StudyTaskEntity
-import com.mindunlock.app.data.local.UserDatabase
+import com.mindunlock.app.data.local.*
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -333,5 +324,66 @@ class UserDataBackupRestoreTransactionTest {
         assertEquals("موضوع قدیمی", safetyDocument.payload.laterTopics.single().title)
         assertEquals("stale-lab", safetyDocument.payload.labStepProgress.single().itemUid)
         assertEquals("جلسه قدیمی", safetyDocument.payload.learningSessions.single().topicTitle)
+    }
+    @Test
+    fun pagedJsonRestoresEveryCollectionAndKeepsFavoritesLocal() = runBlocking {
+        val notes = (1L..31L).map { NoteEntity(id=it,title="عنوان $it",body="<tag> & ی/ک\nشماره $it \" نقل قول") }
+        val payload = UserDataBackupPayload(
+            progress = listOf(ProgressEntity("uid","chapter",completed=true, attempts=8, lastOpenedAt=100)),
+            notes = notes,
+            bookmarks = listOf(BookmarkEntity("uid","chapter")),
+            tasks = listOf(StudyTaskEntity(2,"کار")),
+            mindDump = listOf(MindDumpEntity(3,"صندوق")),
+            journalEntries = listOf(JournalEntryEntity(4,body="یادداشت روزانه")),
+            laterTopics = listOf(LaterTopicEntity(5,"موضوع")),
+            labStepProgress = listOf(LabStepProgressEntity("lab",-1,true)),
+            learningSessions = listOf(LearningSessionEntity(6,topicTitle="جلسه")),
+            labQuestionResponses = listOf(LabQuestionResponseEntity("lab",0,"پاسخ")),
+            learningProfile = listOf(LearningProfileEntity(answersCsv = List(20) { "4" }.joinToString(","))),
+            learningSessionFeedback = listOf(LearningSessionFeedbackEntity(6,3,4,5)),
+            learningStageProgress = listOf(LearningStageProgressEntity("chapter",LearningStagePolicy.stages.first().id,LearningStagePolicy.stages.first().order)),
+            mindMapNodes = listOf(MindMapNodeEntity(7,"اول"),MindMapNodeEntity(8,"دوم")),
+            mindMapEdges = listOf(MindMapEdgeEntity(9,7,8))
+        )
+        val prefs = context.getSharedPreferences("mindunlock_preferences",0)
+        prefs.edit().putStringSet(QuickReference.FAVORITES_KEY,setOf("test-card")).commit()
+        try {
+            val doc = UserDataBackupCodec.decode(UserDataBackupCodec.encode(payload,1_820_000_000_000L,"test"))
+            UserDataBackupManager.restore(context,database,doc)
+            val snapshot = UserDataBackupManager.export(context,database)
+            assertTrue(!snapshot.contains("test-card"))
+            assertEquals(payload,UserDataBackupCodec.decode(snapshot).payload)
+            assertEquals(setOf("test-card"),prefs.getStringSet(QuickReference.FAVORITES_KEY,null))
+            database.noteDao().upsert(NoteEntity(1,title="جدید",body="حفظ شود"))
+            UserDataBackupManager.restore(context,database,UserDataBackupCodec.decode(snapshot))
+            assertEquals(notes,database.noteDao().getAll().sortedBy { it.id })
+            assertTrue(safetyDirectory.listFiles()!!.any { file ->
+                UserDataBackupCodec.decode(file.readText()).payload.notes.any { it.body=="حفظ شود" }
+            })
+        } finally { prefs.edit().remove(QuickReference.FAVORITES_KEY).commit() }
+    }
+
+    @Test
+    fun emptyBackupAndUnavailableSafetyTargetNeverReplacePersonalData() = runBlocking {
+        database.noteDao().upsert(NoteEntity(1,title="قبل",body="اصل"))
+        val doc = UserDataBackupDocument(3,1234567,"test",UserDataBackupPayload())
+        assertTrue(runCatching { UserDataBackupManager.restore(context,database,doc) }.isFailure)
+        safetyDirectory.writeText("blocked")
+        val incoming = doc.copy(payload=UserDataBackupPayload(notes=listOf(NoteEntity(2,title="بعد",body="تغییر"))))
+        assertTrue(runCatching { UserDataBackupManager.restore(context,database,incoming) }.isFailure)
+        assertEquals("اصل",database.noteDao().getAll().single().body)
+    }
+
+    @Test
+    fun droppedInsertWithoutSqlErrorRollsBackOnCountMismatch() = runBlocking {
+        database.noteDao().upsert(NoteEntity(1,title="قبلی",body="قبل"))
+        database.openHelper.writableDatabase.execSQL("""
+            CREATE TRIGGER skip_note BEFORE INSERT ON notes WHEN NEW.id=3
+            BEGIN SELECT RAISE(IGNORE); END
+        """.trimIndent())
+        val doc = UserDataBackupDocument(3,1234567,"test",UserDataBackupPayload(
+            notes=listOf(NoteEntity(2,title="n",body="2"),NoteEntity(3,title="m",body="3"))))
+        assertTrue(runCatching { UserDataBackupManager.restore(context,database,doc) }.isFailure)
+        assertEquals("قبل",database.noteDao().getAll().single().body)
     }
 }
