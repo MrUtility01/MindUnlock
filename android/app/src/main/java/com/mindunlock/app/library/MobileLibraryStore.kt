@@ -34,6 +34,12 @@ internal data class LibraryRow(val id: String, val node: String, val kind: Strin
 internal data class LibraryDetail(val row: LibraryRow, val body: String, val data: JsonObject)
 internal const val LIBRARY_ASSET = "private-mobile-library.zip"
 internal const val LIBRARY_UID_PREFIX = "library:"
+internal val commandPlatforms = linkedMapOf(
+    "" to "همه", "cmd" to "Windows CMD", "powershell" to "PowerShell", "linux" to "Linux",
+    "issabel" to "Issabel", "fortigate" to "FortiGate", "cisco-switch" to "Cisco Switch",
+    "cisco-router" to "Cisco Router", "routeros6" to "RouterOS 6", "routeros7" to "RouterOS 7",
+    "sqlserver" to "SQL Server", "mysql" to "MySQL", "sqlite" to "SQLite"
+)
 internal val libraryKinds = linkedMapOf(
     "node" to "سرفصل", "lesson" to "آموزش", "tip" to "نکته",
     "reference" to "دستور و مرجع", "case" to "عیب‌یابی و تجربه",
@@ -308,16 +314,21 @@ internal class MobileLibraryStore(context: Context, private val root: File = Fil
         snapshot: LibrarySnapshot, query: String, node: String, filter: String, offset: Int,
         bookmarks: com.mindunlock.app.data.local.BookmarkDao? = null
     ): List<LibraryRow> = withContext(Dispatchers.IO) {
-        require(offset in 0..MAX_RECORDS && filter in setOf("all","practice","field","marked"))
+        require(offset in 0..MAX_RECORDS && filter in setOf("all","practice","field","marked","recent"))
         val terms = QuickReference.normalize(query.take(160)).split(' ').filter(String::isNotBlank).take(12)
         val field = """(kind='reference' AND instr(data,'"case":{')>0 AND
             (node,title) NOT IN (SELECT node,title FROM records WHERE kind='scenario'))"""
         val where = arrayListOf(when(filter) {
-            "practice" -> "kind='scenario'"
+            "recent", "practice" -> "kind='scenario'"
             "field" -> field
             else -> "(kind='scenario' OR $field)"
         })
         val args = arrayListOf<String>()
+        if (filter == "recent") {
+            val build = snapshot.version.substringAfterLast('.').toIntOrNull() ?: return@withContext emptyList()
+            where += "id GLOB ?"
+            args += "scenario:scenarios" + build.toString().padStart(3,'0') + ":*"
+        }
         if (node.isNotEmpty()) { where += "node=?"; args += node }
         for (term in terms) { where += "instr(search,?)>0"; args += term }
         val select = "SELECT id,node,kind,title,status,substr(body,1,160),parent FROM records WHERE " +
@@ -366,7 +377,7 @@ internal class MobileLibraryStore(context: Context, private val root: File = Fil
         id?.let { detail(snapshot,it) }
     }
 
-    suspend fun page(snapshot: LibrarySnapshot, query: String, node: String, kind: String, offset: Int): List<LibraryRow> =
+    suspend fun page(snapshot: LibrarySnapshot, query: String, node: String, kind: String, offset: Int, platform: String = ""): List<LibraryRow> =
         withContext(Dispatchers.IO) {
             require(kind.isEmpty() || kind in libraryKinds)
             require(offset in 0..MAX_RECORDS)
@@ -374,6 +385,12 @@ internal class MobileLibraryStore(context: Context, private val root: File = Fil
             val where = arrayListOf<String>()
             val args = arrayListOf<String>()
             if (kind.isNotEmpty()) { where += "kind=?"; args += kind }
+            require(platform.isEmpty() || (kind == "command" && platform in commandPlatforms))
+            if (platform.isNotEmpty()) {
+                // Older v1 records may have no platform. Keep them in the unfiltered view.
+                where += "instr(data,?)>0"
+                args += "\"platform\":\"$platform\""
+            }
             if (node.isNotEmpty()) {
                 where += "((kind='node' AND parent=?) OR (kind<>'node' AND id IN (SELECT record_id FROM record_nodes WHERE node=?)))"
                 args += node; args += node

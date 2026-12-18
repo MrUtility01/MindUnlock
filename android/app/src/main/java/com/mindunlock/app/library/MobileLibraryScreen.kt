@@ -2,6 +2,7 @@ package com.mindunlock.app.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,9 +80,10 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
     var ready by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var node by rememberSaveable { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf("") }
+    var platform by rememberSaveable(kind) { mutableStateOf("") }
     var offset by rememberSaveable { mutableIntStateOf(0) }
     var record by rememberSaveable(initialRecord) { mutableStateOf(initialRecord) }
     var menu by remember { mutableStateOf(false) }
@@ -107,7 +109,7 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
                     require(uri.scheme == "content")
                     val next = store.install { checkNotNull(context.contentResolver.openInputStream(uri)) }
                     snapshot = next
-                    record = ""; offset = 0
+                    record = ""; offset = 0; platform = ""; query = ""; kind = ""; node = ""
                     notice = "بسته معتبر فعال شد. اطلاعات شخصی قبلی تغییر نکردند."
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { notice = "بسته پذیرفته نشد. ساختار، نسخه، حجم یا هش را بررسی کنید؛ نسخه قبلی محفوظ است." }
@@ -115,7 +117,7 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
             }
         }
     }
-    BackHandler(enabled = record.isNotEmpty() || node.isNotEmpty()) {
+    BackHandler(enabled = record.isNotEmpty() || node.isNotEmpty() || query.isNotEmpty() || kind.isNotEmpty() || offset > 0) {
         if (record.isNotEmpty()) record = ""
         else { node = ""; offset = 0; query = ""; kind = "" }
     }
@@ -159,11 +161,11 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
             catch (_: Exception) { null }
         }
     }
-    val results by key(active.key,query,node,kind,offset) {
-        produceState<Result<List<LibraryRow>>?>(null,active.key,query,node,kind,offset) {
+    val results by key(active.key,query,node,kind,offset,platform) {
+        produceState<Result<List<LibraryRow>>?>(null,active.key,query,node,kind,offset,platform) {
             value = null
             delay(180)
-            value = try { Result.success(store.page(active,query,node,kind,offset)) }
+            value = try { Result.success(store.page(active,query,node,kind,offset,platform)) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { Result.failure(e) }
         }
@@ -181,17 +183,19 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
         completed[LIBRARY_UID_PREFIX + row.id] == "roadmap-" + row.node
     var includeNotes by remember(query.isBlank()) { mutableStateOf(false) }
     var skip by remember(query) { mutableIntStateOf(0) }
-    LaunchedEffect(query,node,kind,offset,includeNotes,skip) { listState.scrollToItem(0) }
+    LaunchedEffect(query,node,kind,offset,platform,includeNotes,skip) { listState.scrollToItem(0) }
     val term = query.trim()
     val resume = prefs.getString("last_record","").orEmpty()
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { shelf = true }) { Text("سناریوها") }
-            Text("ویندوز " + active.version,Modifier.weight(1f).padding(top=12.dp),style = MaterialTheme.typography.bodySmall)
+            if ((active.counts["command"] ?: 0) > 0) TextButton(onClick = {
+                node = ""; query = ""; kind = "command"; platform = ""; offset = 0
+            }) { Text("دستورها · " + active.counts["command"]) }
             TextButton(onClick = { choose.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed")) }) { Text("به‌روزرسانی") }
         }
         Text(
-            (active.counts["lesson"] ?: 0).toString() + " درس · " +
+            "ویندوز " + active.version + " · " + (active.counts["lesson"] ?: 0) + " درس · " +
             (active.counts["tip"] ?: 0) + " نکته · " +
             (active.counts["reference"] ?: 0) + " کارت",
             style = MaterialTheme.typography.bodySmall
@@ -216,6 +220,13 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
                 node = currentNode?.row?.parent.orEmpty(); offset = 0; query = ""; kind = ""
             }) { Text("شاخه بالاتر") }
             TextButton(onClick = { node = ""; offset = 0; query = ""; kind = "" }) { Text("ریشه") }
+        }
+        if (kind == "command") {
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                commandPlatforms.forEach { (id,title) ->
+                    FilterChip(selected = platform == id, onClick = { platform = id; offset = 0 }, label = { Text(title) })
+                }
+            }
         }
         if (node.isNotEmpty()) Text(currentNode?.row?.title ?: "شاخه انتخاب‌شده",fontWeight = FontWeight.SemiBold)
         // The old Room reader, decks, plans and synced verified content remain reachable.

@@ -14,15 +14,20 @@ android {
         applicationId = "com.mindunlock.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 58
-        versionName = "0.6.43"
+        versionCode = 59
+        versionName = "0.6.44"
+        manifestPlaceholders["appLabel"] = "MindUnlock"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // GitHub App Client ID is a public identifier, not a credential or secret.
         buildConfigField("String", "GITHUB_APP_CLIENT_ID", "\"Iv23li8i213BD0rRdrpI\"")
     }
 
     buildTypes {
-        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
+        debug {
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            manifestPlaceholders["appLabel"] = "MindUnlock Preview"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

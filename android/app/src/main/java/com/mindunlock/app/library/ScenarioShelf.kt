@@ -29,7 +29,7 @@ internal fun ScenarioShelf(
 ) {
     var node by rememberSaveable { mutableStateOf(initialNode) }
     var mode by rememberSaveable { mutableStateOf("all") }
-    var term by remember { mutableStateOf("") }
+    var term by rememberSaveable { mutableStateOf("") }
     var offset by rememberSaveable { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf("") }
     val scroll = rememberLazyListState()
@@ -45,12 +45,9 @@ internal fun ScenarioShelf(
             else -> onExit()
         }
     }
-    if (selected.isNotEmpty()) {
-        LibraryReader(store,active,selected,userDb,prefs,onBack={selected=""},onOpen={open(it)},onNode=onTopic,fieldMode=true)
-        return
-    }
     val result by key(active.key,term,node,mode,offset) {
-        produceState<Result<List<LibraryRow>>?>(null) {
+        produceState<Result<List<LibraryRow>>?>(null, mode == "marked" && selected.isNotEmpty()) {
+            if (mode == "marked" && selected.isNotEmpty()) return@produceState
             delay(180)
             value = try {
                 Result.success(store.scenarios(active,term,node,mode,offset,userDb.bookmarkDao()))
@@ -58,9 +55,23 @@ internal fun ScenarioShelf(
             catch (e: Exception) { Result.failure(e) }
         }
     }
+    if (selected.isNotEmpty()) {
+        LibraryReader(store,active,selected,userDb,prefs,onBack={selected=""},onOpen={open(it)},onNode=onTopic,fieldMode=true)
+        return
+    }
     val rows = result?.getOrNull()
-    val resume = prefs.getString("last_scenario",null)
-    val filters = listOf("all" to "همه", "practice" to "دارای آزمون", "field" to "بدون آزمون", "marked" to "نشان‌شده")
+    LaunchedEffect(rows,offset) {
+        if (rows != null && rows.isEmpty() && offset > 0) offset = (offset - 30).coerceAtLeast(0)
+    }
+    val lastId = prefs.getString("last_scenario",null)
+    val available by produceState(false,active.key,lastId) {
+        value = !lastId.isNullOrBlank() && try {
+            store.detail(active,lastId)?.row?.kind in setOf("scenario","reference")
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { false }
+    }
+    val resume = lastId?.takeIf { available }
+    val filters = listOf("all" to "همه", "recent" to "تازه‌های این نسخه", "practice" to "دارای آزمون", "field" to "بدون آزمون", "marked" to "نشان‌شده")
     val topic by produceState<String>("",node,active.key) {
         value = if (node.isEmpty()) "" else try { store.detail(active,"node:$node")?.row?.title.orEmpty() }
         catch (e: CancellationException) { throw e }

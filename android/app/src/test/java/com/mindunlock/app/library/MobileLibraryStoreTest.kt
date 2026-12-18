@@ -38,11 +38,14 @@ class MobileLibraryStoreTest {
         }
         catalog.forEach { n -> add("node:" + n.id,"node",n.title,n.id,"catalog",n.title,mapOf("depth" to n.depth),n.parentId.orEmpty()) }
         val node = catalog.first().id
+        add("cmd:1","command","نمونه یک",node,"review_required","آزمایش",mapOf("platform" to "cmd"))
+        add("cmd:2","command","نمونه دو",node,"review_required","آزمایش",mapOf("platform" to "linux"))
+        add("cmd:3","command","نمونه قدیمی",node,"review_required","آزمایش")
         add("lesson:fixture","lesson","بررسی شبکه",node,"review_required","متن آزمایشی DNS")
         add("tip:fixture","tip","نکته",node,"reference","نکته آزمایشی",mapOf("lesson_id" to if (brokenLink) "missing" else "lesson:fixture"))
         val question = mapOf("question" to "کدام پاسخ آزمایشی است؟","options" to listOf("یک","دو"),"correct_index" to 0,"explanation" to "پاسخ آموزشی")
         add("question:fixture","question","سؤال",node,"review_required","",question)
-        add("scenario:fixture","scenario","سناریو",node,"review_required","",mapOf("questions" to listOf(question)))
+        add("scenario:scenarios069:fixture","scenario","سناریو",node,"review_required","",mapOf("questions" to listOf(question)))
         add("card:fixture","reference","دستور",node,"reference","",mapOf("risk" to "read","commands" to listOf(mapOf("shell" to "test","text" to "synthetic command"))))
         if (shelf) {
             val cardData = mapOf("risk" to "read", "commands" to emptyList<String>(), "case" to mapOf("symptom" to "تمرین"))
@@ -134,17 +137,39 @@ class MobileLibraryStoreTest {
             assertTrue(page.single().completed)
         } finally { db.close(); context.deleteDatabase("library-page.db") }
     }
+    @Test fun commandFilterRespectsPlatformTextScopeAndLegacyRows() = runBlocking {
+        val store = MobileLibraryStore(context,File(temp.root,"commands"))
+        val snap = store.install { fixture().inputStream() }
+        val node = RoadmapCatalog.load(context).first().id
+        assertEquals(3,store.page(snap,"","","command",0).size)
+        assertEquals("cmd:1",store.page(snap,"يك",node,"command",0,"cmd").single().id)
+        assertEquals("cmd:2",store.page(snap,"","","command",0,"linux").single().id)
+        assertTrue(store.page(snap,"یک","","command",0,"linux").isEmpty())
+        assertTrue(store.page(snap,"","absent","command",0,"cmd").isEmpty())
+        assertTrue(runCatching { store.page(snap,"","","command",0,"invalid") }.isFailure)
+        assertTrue(runCatching { store.page(snap,"","","tip",0,"cmd") }.isFailure)
+    }
+
+    @Test fun recentScenariosMatchOnlyTheActiveWindowsBuild() = runBlocking {
+        val store = MobileLibraryStore(context,File(temp.root,"recent"))
+        val snap = store.install { fixture().inputStream() }
+        assertEquals(1,store.scenarios(snap,"","","recent",0).size)
+        val later = store.install { fixture(version="0.22.70").inputStream() }
+        assertTrue(store.scenarios(later,"","","recent",0).isEmpty())
+        assertEquals(1,store.scenarios(later,"","","practice",0).size)
+    }
+
     @Test fun scenarioShelfLinksExercisesAndPagesDistinctCases() = runBlocking {
         val store = MobileLibraryStore(context,File(temp.root,"shelf"))
         val snap = store.install { fixture(shelf=true).inputStream() }
         val node = RoadmapCatalog.load(context).first().id
         val only = store.scenarios(snap,"",node,"practice",0).single()
-        assertEquals("scenario:fixture",only.id)
+        assertEquals("scenario:scenarios069:fixture",only.id)
         assertEquals("card:linked",store.scenarioReference(snap,only)?.row?.id)
         assertEquals(31,store.scenarios(snap,"شبكه DNS",node,"field",0).size)
         val rest = store.scenarios(snap,"",node,"all",30)
         assertEquals(5,rest.size)
-        assertEquals("scenario:fixture",rest.last().id)
+        assertEquals("scenario:scenarios069:fixture",rest.last().id)
         assertTrue(store.scenarios(snap,"%_",node,"all",0).isEmpty())
         assertTrue(store.scenarios(snap,"","absent","all",0).isEmpty())
         assertTrue(runCatching { store.scenarios(snap,"","","bad",0) }.isFailure)
@@ -152,10 +177,10 @@ class MobileLibraryStoreTest {
         val db = UserDatabase.open(context,"scenario-bookmarks.db")
         try {
             val dao = db.bookmarkDao()
-            dao.addIfAbsent(com.mindunlock.app.data.local.BookmarkEntity("library:scenario:fixture","roadmap-$node",1L))
+            dao.addIfAbsent(com.mindunlock.app.data.local.BookmarkEntity("library:scenario:scenarios069:fixture","roadmap-$node",1L))
             dao.addIfAbsent(com.mindunlock.app.data.local.BookmarkEntity("library:card:field1","roadmap-wrong",2L))
             assertEquals(only.id,store.scenarios(snap,"","","marked",0,dao).single().id)
-            dao.delete("library:scenario:fixture")
+            dao.delete("library:scenario:scenarios069:fixture")
             assertTrue(store.scenarios(snap,"","","marked",0,dao).isEmpty())
         } finally { db.close() }
     }

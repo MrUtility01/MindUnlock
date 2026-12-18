@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Test A05 scenario UI and private library v1 via physical SAF, offline reopen, pagination, bookmarks, RTL and large fonts. Continue A04 totals and tag filters. Resolve stable signing and safe migration before release. Windows live, process death, low RAM and official review open.",
+  "next_action": "Check preview side-by-side installation, SAF private import, 12 command filters, recent scenarios, bookmarks, RTL and offline reopen on hardware. Stable signing, verified user migration, live Windows sync, A04 totals and release review remain open.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -233,5 +233,12 @@
     "host_interactive": 808,
     "host_field": 484,
     "android_private_import_tested": false
+  },
+  "preview_candidate": {
+    "version": "0.6.44",
+    "code": 59,
+    "applicationId": "com.mindunlock.app.preview",
+    "basis": "52c4fc3c32c3fa0a126a3846e260891a39d30bb0",
+    "distribution": "debug only"
   }
 }
