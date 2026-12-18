@@ -1,0 +1,27 @@
+{
+  "sha": "3b60f3e72ed8c0bca56e1ac9884049c13ac99ca2",
+  "run": 50319360656,
+  "unit_passed": 268,
+  "apk_bytes": 11549403,
+  "apk_sha256": "acdb80e4f1093fe79a15cf5af67ad90dbf936e536825c0c21953d65a2bb46070",
+  "certificate_sha256": "862acde0153e2f92e00b0d3b65b7567c191612d96d1317ba88aaba3886d7ef78",
+  "artifact_id": 17236614830,
+  "artifact_expires": "2027-01-01T14:53:50Z",
+  "conclusion": "success",
+  "versionCode": 58,
+  "skipped": 0,
+  "errors": 0,
+  "failures": 0,
+  "device_tested": false,
+  "private_payload_in_apk": false,
+  "zip_digest": "sha256:4443a7bc5d318a95d6d20cc86d0e0ec4b25ed6c9122c54bb0175c29c42a0481a",
+  "host_checks": [
+    "artifact_hash",
+    "apk_hash",
+    "both_crc",
+    "catalog_equality",
+    "dex_scenario_shelf",
+    "private_content_asset_absent"
+  ],
+  "upgrade_from_0_6_42_same_signer": false
+}
