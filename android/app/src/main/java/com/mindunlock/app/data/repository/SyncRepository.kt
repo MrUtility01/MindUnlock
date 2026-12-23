@@ -102,8 +102,43 @@ class SyncRepository internal constructor(
 
     fun savedHost(): String {
         val host = prefs.getString("host", "") ?: ""
-        return if (host.isNotBlank() && prefs.getBoolean("https", false)) "https://$host" else host
+        return if (host.isNotBlank() && prefs.getBoolean("https", false)) "https://$host" else if (host.isBlank() || !prefs.contains("https")) host else "http://$host"
     }
+    suspend fun downloadLibrary(host: String, port: Int, username: String, password: String): Int = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val base = SyncEndpointPolicy.baseUrl(host, port)
+            ensureAuthenticated(base,username,password,request("$base/api/auth/status"))
+            val store = com.mindunlock.app.library.MobileLibraryStore(appContext)
+            val call = client.newCall(Request.Builder().url("$base/api/sync/mobile-library").build())
+            val file = File.createTempFile("mu-transfer-", ".zip", appContext.cacheDir)
+            try {
+                call.readCancellable { response ->
+                    check(response.code != 404) { "برای دریافت کل بانک، ویندوز را به ۰٫۲۲٫۹۵ ارتقا بده." }
+                    checkStatus(response)
+                    val body = checkNotNull(response.body)
+                    require(body.contentLength() in 1L..67108864L)
+                    body.byteStream().use { input ->
+                        file.outputStream().use { output ->
+                            val buf = ByteArray(65536)
+                            var total = 0L
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                total += n
+                                require(total <= body.contentLength())
+                                output.write(buf,0,n)
+                            }
+                            require(total == body.contentLength())
+                        }
+                    }
+                }
+                val installed = store.install { file.inputStream() }
+                prefs.edit().putString("host", SyncEndpointPolicy.cleanHost(host)).putBoolean("https",base.startsWith("https://")).putInt("port",port).apply()
+                installed.counts.values.sum()
+            } finally { file.delete() }
+        }
+    }
+
     fun savedPort(): Int = prefs.getInt("port", 82)
 
     suspend fun diagnoseConnection(
@@ -127,7 +162,9 @@ class SyncRepository internal constructor(
                 throw cancelled
             } catch (e: Exception) {
                 ConnectionDiagnostics(tcp, http, authenticated, false, when {
-                    e is IOException -> "ارتباط با ویندوز قطع شد. نشانی، پورت و گواهی را بررسی کنید."
+                    e is javax.net.ssl.SSLException -> "خطای TLS. برای سرور عادی ویندوز در شبکه خصوصی، گزینه HTTP محلی را انتخاب کنید. برای HTTPS گواهی و نام میزبان را بررسی کنید."
+                    e is java.net.SocketTimeoutException -> "زمان پاسخ تمام شد. پورت و وضعیت سرور را بررسی کنید."
+                    e is IOException -> "پاسخ سرویس معتبر نبود. پورت و نوع اتصال HTTP یا HTTPS را بررسی کنید."
                     else -> e.message ?: "بررسی اتصال ناموفق بود."
                 })
             }

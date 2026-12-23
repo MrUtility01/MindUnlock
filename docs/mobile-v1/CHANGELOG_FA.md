@@ -333,3 +333,6 @@
 - مبنای مستندات 3bd57cc در اجرای 49745039771 موفق بود. [ساخت 50319360656](https://github.com/MrUtility01/MindUnlock/actions/runs/50319360656) برای 3b60f3e با ۲۶۸ آزمون موفق و بدون شکست یا پرش تمام شد. شواهد در [BUILD_0_6_43.json](BUILD_0_6_43.json) ثبت شد. هش آرشیو و APK، سلامت ZIP، وجود ScenarioShelf در DEX و برابری فهرست بررسی شد.
 - در آزمایش مستقل میزبان با دادهٔ خصوصی ویندوز ۰٫۲۲٫۸۷، جمع ۸۰۸ تمرین و ۴۸۴ مورد عملی در ۴۴ صفحه، بدون تکرار شناسه و با ۸۰۸ پیوند به کارت مرتبط بررسی شد. هیچ‌یک از محتواهای خصوصی در APK یا مخزن ثبت نشده‌اند. این بررسی جای ورود از انتخابگر فایل گوشی را نمی‌گیرد.
 - گواهی موقت این ساخت با نسخهٔ تحویلی ۰٫۶٫۴۲ فرق دارد. برای حفظ داده، نصب قبلی را حذف نکنید. روی گوشی آزمایشی مستقل بررسی شود. ارتقا، آزمون فیزیکی و انتشار همچنان بازند.
+
+## 0.6.45
+Private LAN scheme selection and saved HTTP recovery, authenticated snapshot transfer with bounded validation, offline exam with persistence, browser handoff to Windows. Separate debug application ID. Device test pending.

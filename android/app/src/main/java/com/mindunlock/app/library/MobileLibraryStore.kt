@@ -406,6 +406,16 @@ internal class MobileLibraryStore(context: Context, private val root: File = Fil
                 }
             }
         }
+    suspend fun examIds(snapshot: LibrarySnapshot, node: String, wireless: Boolean, limit: Int): List<String> = withContext(Dispatchers.IO) {
+        val scope = if (wireless) " AND id LIKE 'wireless:question:%'" else if (node.isNotEmpty()) " AND node=?" else ""
+        val args = if (!wireless && node.isNotEmpty()) arrayOf(node) else emptyArray<String>()
+        readDb(snapshot.key).use { db ->
+            db.rawQuery("SELECT id FROM records WHERE kind='question' AND status='verified'" + scope + " ORDER BY random() LIMIT " + limit.coerceIn(1,100),args).use { c ->
+                buildList<String> { while(c.moveToNext()) add(c.getString(0)) }
+            }
+        }
+    }
+
     suspend fun detail(snapshot: LibrarySnapshot, id: String): LibraryDetail? = withContext(Dispatchers.IO) {
         readDb(snapshot.key).use { db ->
             db.rawQuery("SELECT id,node,kind,title,status,substr(body,1,160),parent,body,data FROM records WHERE id=?", arrayOf(id)).use { c ->

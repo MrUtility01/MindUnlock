@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Check preview side-by-side installation, SAF private import, 12 command filters, recent scenarios, bookmarks, RTL and offline reopen on hardware. Stable signing, verified user migration, live Windows sync, A04 totals and release review remain open.",
+  "next_action": "Verify LAN HTTP consent, full snapshot sync and offline exam on physical device. No private payload in Git.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -235,10 +235,10 @@
     "android_private_import_tested": false
   },
   "preview_candidate": {
-    "version": "0.6.44",
-    "code": 59,
-    "applicationId": "com.mindunlock.app.preview",
-    "basis": "52c4fc3c32c3fa0a126a3846e260891a39d30bb0",
+    "version": "0.6.45",
+    "code": 60,
+    "applicationId": "com.mindunlock.app.study45",
+    "basis": "30f1763c665d88cd33e28cf992fd16148e839689",
     "distribution": "debug only"
   }
 }

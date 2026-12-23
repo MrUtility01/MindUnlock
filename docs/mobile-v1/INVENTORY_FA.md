@@ -253,18 +253,18 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 
 | فایل Kotlin برنامه | بایت | خط |
 |---|---:|---:|
-| ui/StudyScreens.kt | 157809 | 2499 |
+| ui/StudyScreens.kt | 159774 | 2522 |
 | GrowthPathScreen.kt | 53635 | 202 |
+| library/MobileLibraryScreen.kt | 40137 | 668 |
 | data/remote/GitHubContentSyncRepository.kt | 39483 | 712 |
 | MainActivity.kt | 36602 | 604 |
-| library/MobileLibraryScreen.kt | 34721 | 580 |
 | data/local/UserDatabase.kt | 34581 | 563 |
 | MindMapScreen.kt | 32436 | 547 |
 | LearningEngineScreen.kt | 30710 | 484 |
-| library/MobileLibraryStore.kt | 29335 | 461 |
+| library/MobileLibraryStore.kt | 30017 | 471 |
 | ui/DashboardScreen.kt | 23419 | 350 |
+| data/repository/SyncRepository.kt | 22684 | 457 |
 | MindDumpScreen.kt | 22652 | 425 |
-| data/repository/SyncRepository.kt | 20206 | 420 |
 | QuickReference.kt | 19696 | 72 |
 | UserDataBackupCodec.kt | 19657 | 285 |
 | LaterTopicsScreen.kt | 19330 | 349 |

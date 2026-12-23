@@ -2143,6 +2143,7 @@ fun SettingsScreen(
 @Composable
 fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val windowsContext = LocalContext.current
     var host by remember { mutableStateOf(repository.savedHost()) }
     var port by remember { mutableStateOf(repository.savedPort().toString()) }
     var username by remember { mutableStateOf("admin") }
@@ -2230,7 +2231,11 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
         OutlinedTextField(port, { port = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth(), enabled = editable, label = { Text("پورت") }, singleLine = true)
         OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), enabled = editable, label = { Text("نام کاربری ویندوز") }, singleLine = true)
         OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), enabled = editable, label = { Text("رمز برنامهٔ ویندوز") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-        Text("پیش‌فرض HTTPS است. پورت را مطابق سرور وارد کنید. برای نسخهٔ قدیمی در شبکهٔ محلی، نشانی را با http:// شروع کنید.", style = MaterialTheme.typography.bodySmall)
+        Row {
+            OutlinedButton(enabled=editable, onClick={ host="http://"+host.trim().substringAfter("://").trimEnd('/').substringBefore(':') }) { Text("HTTP محلی") }
+            TextButton(enabled=editable, onClick={ host="https://"+host.trim().substringAfter("://").trimEnd('/').substringBefore(':') }) { Text("HTTPS") }
+        }
+        Text("برای سرور عادی ویندوز، ابتدا HTTP محلی و سپس IP رایانه و پورت جداگانه را وارد کن. پیش‌فرض HTTPS است. پورت را مطابق سرور وارد کنید. برای نسخهٔ قدیمی در شبکهٔ محلی، نشانی را با http:// شروع کنید.", style = MaterialTheme.typography.bodySmall)
         if (cleartext) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = legacyConsent, enabled = editable, onCheckedChange = { legacyConsent = it })
@@ -2247,6 +2252,24 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
                 }
             }, modifier = Modifier.fillMaxWidth()
         ) { if (diagnosticBusy) CircularProgressIndicator(Modifier.size(18.dp)) else Text("عیب‌یابی مرحله‌ای اتصال") }
+        Button(enabled=editable && endpointAllowed && host.isNotBlank() && password.isNotBlank(), modifier=Modifier.fillMaxWidth(), onClick={
+            busy=true
+            message="در حال دریافت و کنترل بانک دانشنامه…"
+            syncJob=scope.launch {
+                try {
+                    val count=repository.downloadLibrary(host,port.toInt(),username,password)
+                    message="دانشنامه به‌روز شد. $count رکورد در بخش مطالعه در دسترس است."
+                } catch (e:kotlinx.coroutines.CancellationException) { throw e }
+                catch(e:Exception) { message=e.message ?: "دریافت ناموفق بود. عیب‌یابی اتصال را اجرا کن." }
+                finally { busy=false; password=""; syncJob=null }
+            }
+        }) { Text("دریافت کامل دانشنامه، نکته‌ها و آزمون‌ها") }
+        OutlinedButton(enabled=editable && endpointAllowed && host.isNotBlank(), onClick={
+            try {
+                val url=com.mindunlock.app.data.repository.SyncEndpointPolicy.baseUrl(host,port.toInt())
+                windowsContext.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)))
+            } catch(e:Exception) { message="نشانی و مرورگر را بررسی کن." }
+        }) { Text("همه امکانات ویندوز در مرورگر") }
         diagnostic?.let { d ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {

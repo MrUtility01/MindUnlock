@@ -141,6 +141,11 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
         }
         return
     }
+    var inExam by rememberSaveable { mutableStateOf(false) }
+    if (inExam) {
+        OfflineExam(store,active,node) { inExam=false }
+        return
+    }
     if (shelf) {
         ScenarioShelf(store, active, userDb, prefs, node,
             onExit = { if (startScenarios) onExisting() else shelf = false },
@@ -187,7 +192,8 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
     val term = query.trim()
     val resume = prefs.getString("last_record","").orEmpty()
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { inExam=true }) { Text("آزمون") }
             TextButton(onClick = { shelf = true }) { Text("سناریوها") }
             if ((active.counts["command"] ?: 0) > 0) TextButton(onClick = {
                 node = ""; query = ""; kind = "command"; platform = ""; offset = 0
@@ -578,3 +584,85 @@ private fun LibraryPractice(uid: String,index: Int,question: JsonObject,userDb: 
 internal fun libraryCanMarkRead(kind: String): Boolean = kind in setOf(
     "lesson", "case", "tip", "reference", "command", "diagram"
 )
+
+@Composable
+private fun OfflineExam(store: MobileLibraryStore, active: LibrarySnapshot, node: String, exit: () -> Unit) {
+    val context=LocalContext.current
+    val prefs=remember { context.getSharedPreferences("offline_exam_v1",0) }
+    val key=active.digest
+    val scope=rememberCoroutineScope()
+    var ids by remember(key) { mutableStateOf(prefs.getString(key,"").orEmpty().split("\n").filter { it.isNotBlank() }) }
+    var index by remember(key) { mutableIntStateOf(prefs.getInt(key+"-index",0).coerceIn(0,maxOf(0,ids.lastIndex))) }
+    var answers by remember(key) { mutableStateOf(prefs.getString(key+"-answers","").orEmpty().split(",").mapNotNull { it.toIntOrNull() }.takeIf { it.size==ids.size } ?: List(ids.size){-1}) }
+    var done by remember(key) { mutableStateOf(prefs.getBoolean(key+"-done",false)) }
+    var score by remember(key) { mutableIntStateOf(prefs.getInt(key+"-score",0)) }
+    var size by remember { mutableIntStateOf(20) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    fun save() {
+        prefs.edit().putString(key,ids.joinToString("\n")).putInt(key+"-index",index)
+            .putString(key+"-answers",answers.joinToString(",")).putBoolean(key+"-done",done).putInt(key+"-score",score).apply()
+    }
+    fun start(chapter:String,radio:Boolean) {
+        busy=true
+        scope.launch {
+            try {
+                val list=store.examIds(active,chapter,radio,size)
+                if(list.isEmpty()) message="این فصل سؤال مستقیم ندارد. آزمون کل بانک را انتخاب کن."
+                else { ids=list;index=0;answers=List(list.size){-1};score=0;done=false;message="";save() }
+            } finally { busy=false }
+        }
+    }
+    BackHandler { exit() }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        TextButton(onClick=exit) { Text("بازگشت به دانشنامه") }
+        Text("آزمون آفلاین", style=MaterialTheme.typography.headlineSmall)
+        if(message.isNotEmpty()) Text(message)
+        if(ids.isEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                for(n in listOf(10,20,30,50,100)) FilterChip(selected=size==n,onClick={size=n},label={Text("$n سؤال")})
+            }
+            Button(enabled=!busy,onClick={start("",false)}) { Text("همه پرسش‌های تأییدشده") }
+            if(node.isNotEmpty()) OutlinedButton(enabled=!busy,onClick={start(node,false)}) { Text("فصل انتخابی") }
+            OutlinedButton(enabled=!busy,onClick={start("",true)}) { Text("وایرلس") }
+            Text(prefs.getString("history","").orEmpty())
+        } else {
+            if(done) Text("نتیجه  $score از "+ids.size,style=MaterialTheme.typography.titleLarge)
+            Text("سؤال "+(index+1)+" از "+ids.size+" · پاسخ داده شده "+answers.count { it>=0 })
+            val id=ids[index]
+            androidx.compose.runtime.key(id) {
+                val detail by produceState<LibraryDetail?>(null,id) { value=store.detail(active,id) }
+                detail?.data?.let { q ->
+                    Text(q.requiredText("question"))
+                    q.array("options").forEachIndexed { i,o ->
+                        OutlinedButton(modifier=Modifier.fillMaxWidth(),enabled=!done && !busy,onClick={
+                            answers=answers.mapIndexed { pos,v -> if(pos==index)i else v };save()
+                        }) { Text((if(answers[index]==i)"● " else "○ ")+o.asString) }
+                    }
+                    if(done) {
+                        val correct=q.integer("correct_index")
+                        Text("گزینه صحیح "+(correct+1)+" · "+q.array("options")[correct].asString)
+                        Text(q.requiredText("explanation"))
+                    }
+                }
+            }
+            Row {
+                TextButton(enabled=index>0 && !busy,onClick={index--;save()}) { Text("قبلی") }
+                TextButton(enabled=index<ids.lastIndex && !busy,onClick={index++;save()}) { Text("بعدی") }
+            }
+            if(!done) Button(enabled=!busy,onClick={
+                busy=true
+                scope.launch {
+                    try {
+                        var total=0
+                        for(i in ids.indices) if(answers[i]==checkNotNull(store.detail(active,ids[i])).data.integer("correct_index")) total++
+                        score=total;done=true;index=0;save()
+                        val history=java.util.Date().toString()+"  "+score+"/"+ids.size+"\n"+prefs.getString("history","").orEmpty()
+                        prefs.edit().putString("history",history.lines().take(20).joinToString("\n")).apply()
+                    } finally { busy=false }
+                }
+            }) { Text("پایان و تصحیح با احتساب سؤال‌های بی‌پاسخ") }
+            else Button(onClick={ids=emptyList();answers=emptyList();index=0;done=false;save()}) { Text("آزمون تازه") }
+        }
+    }
+}
