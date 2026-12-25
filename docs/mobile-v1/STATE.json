@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Verify private bundled Windows 0.22.97 content, shortcuts, and LAN sync on device.",
+  "next_action": "Verify the Windows 0.22.98 owner-approved private catalog and offline scored exams on a physical Android device.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -242,8 +242,8 @@
     "distribution": "debug only"
   },
   "windows_offline_tools": {
-    "candidate": "0.6.47",
-    "windows_source": "0.22.97",
+    "candidate": "0.6.48",
+    "windows_source": "0.22.98",
     "private_payload_in_git": false,
     "device_tested": false
   }
