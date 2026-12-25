@@ -336,3 +336,8 @@
 
 ## 0.6.45
 Private LAN scheme selection and saved HTTP recovery, authenticated snapshot transfer with bounded validation, offline exam with persistence, browser handoff to Windows. Separate debug application ID. Device test pending.
+
+## ۰٫۶٫۴۶
+
+- ابزارهای آفلاین ویندوز از صفحه دانشنامه در نسخه خصوصی باز می‌شوند. WebView تنها فایل‌های بسته‌شده را می‌خواند و اتصال عمومی، دسترسی فایل و رابط native ندارد.
+- بستهٔ شخصی از Git جداست. تأیید روی دستگاه و انتشار همچنان باز است.

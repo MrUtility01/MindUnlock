@@ -142,6 +142,11 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
         return
     }
     var inExam by rememberSaveable { mutableStateOf(false) }
+    var inWindowsTools by rememberSaveable { mutableStateOf(false) }
+    if (inWindowsTools) {
+        WindowsOfflineTools { inWindowsTools = false }
+        return
+    }
     if (inExam) {
         OfflineExam(store,active,node) { inExam=false }
         return
@@ -199,6 +204,11 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
                 node = ""; query = ""; kind = "command"; platform = ""; offset = 0
             }) { Text("دستورها · " + active.counts["command"]) }
             TextButton(onClick = { choose.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed")) }) { Text("به‌روزرسانی") }
+        }
+        if (remember(context) { context.assets.list("windows-tools")?.contains("index.html") == true }) {
+            OutlinedButton(onClick = { inWindowsTools = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("وایرلس، شبیه‌سازها و اطلس ویندوز")
+            }
         }
         Text(
             "ویندوز " + active.version + " · " + (active.counts["lesson"] ?: 0) + " درس · " +
@@ -664,5 +674,90 @@ private fun OfflineExam(store: MobileLibraryStore, active: LibrarySnapshot, node
             }) { Text("پایان و تصحیح با احتساب سؤال‌های بی‌پاسخ") }
             else Button(onClick={ids=emptyList();answers=emptyList();index=0;done=false;save()}) { Text("آزمون تازه") }
         }
+    }
+}
+private const val OFFLINE_HOST = "mindunlock-assets.invalid"
+private const val OFFLINE_PATH = "/windows-tools/"
+private const val OFFLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
+
+private fun offlineAsset(uri: android.net.Uri): String? {
+    if (uri.scheme != "https" || uri.host != OFFLINE_HOST || uri.port != -1) return null
+    val path = uri.path ?: return null
+    if (!path.startsWith(OFFLINE_PATH)) return null
+    val relative = path.removePrefix("/")
+    if (relative.split('/').any { !it.matches(Regex("[A-Za-z0-9._-]+")) || it == "." || it == ".." }) return null
+    return relative
+}
+
+@Composable
+private fun WindowsOfflineTools(onClose: () -> Unit) {
+    var browser by remember { mutableStateOf<android.webkit.WebView?>(null) }
+    fun back() {
+        browser?.takeIf { it.canGoBack() }?.goBack() ?: onClose()
+    }
+    BackHandler { back() }
+    Column(Modifier.fillMaxSize()) {
+        Row {
+            TextButton(onClick = ::back) { Text("بازگشت") }
+            TextButton(onClick = onClose) { Text("دانشنامه") }
+        }
+        androidx.compose.ui.viewinterop.AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                android.webkit.WebView(context).apply {
+                    browser = this
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.blockNetworkLoads = true
+                    settings.setSupportMultipleWindows(false)
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    webViewClient = object : android.webkit.WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: android.webkit.WebView, request: android.webkit.WebResourceRequest
+                        ): Boolean = offlineAsset(request.url) == null
+
+                        override fun shouldInterceptRequest(
+                            view: android.webkit.WebView, request: android.webkit.WebResourceRequest
+                        ): android.webkit.WebResourceResponse {
+                            val path = offlineAsset(request.url)
+                            val mime = when (path?.substringAfterLast('.')) {
+                                "html" -> "text/html"
+                                "css" -> "text/css"
+                                "js" -> "application/javascript"
+                                "json" -> "application/json"
+                                "txt", "sql", "csv" -> "text/plain"
+                                "png" -> "image/png"
+                                "svg" -> "image/svg+xml"
+                                "pcap" -> "application/octet-stream"
+                                else -> null
+                            }
+                            if (path != null && mime != null && request.method == "GET") {
+                                try {
+                                    val stream = context.assets.open(path)
+                                    return android.webkit.WebResourceResponse(
+                                        mime, "UTF-8", 200, "OK",
+                                        mapOf("Content-Security-Policy" to OFFLINE_CSP, "X-Content-Type-Options" to "nosniff"),
+                                        stream
+                                    )
+                                } catch (_: java.io.IOException) { /* Fall through to the local missing-file response. */ }
+                            }
+                            return android.webkit.WebResourceResponse(
+                                "text/plain", "UTF-8", 404, "Not Found", emptyMap(),
+                                "این صفحه در بسته آفلاین موجود نیست.".byteInputStream()
+                            )
+                        }
+                    }
+                    loadUrl("https://$OFFLINE_HOST${OFFLINE_PATH}index.html")
+                }
+            },
+            onReset = null,
+            onRelease = { view ->
+                view.stopLoading()
+                view.destroy()
+                browser = null
+            }
+        )
     }
 }

@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Verify LAN HTTP consent, full snapshot sync and offline exam on physical device. No private payload in Git.",
+  "next_action": "Verify bundled Windows offline tools, full library and LAN sync on a physical Android device.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -240,5 +240,11 @@
     "applicationId": "com.mindunlock.app.study45",
     "basis": "30f1763c665d88cd33e28cf992fd16148e839689",
     "distribution": "debug only"
+  },
+  "windows_offline_tools": {
+    "candidate": "0.6.46",
+    "windows_source": "0.22.95",
+    "private_payload_in_git": false,
+    "device_tested": false
   }
 }
