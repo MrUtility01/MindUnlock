@@ -255,7 +255,7 @@ StudyReadDao در هر بار اجرا از اتصال جدا و کوتاه‌ع
 |---|---:|---:|
 | ui/StudyScreens.kt | 159774 | 2522 |
 | GrowthPathScreen.kt | 53635 | 202 |
-| library/MobileLibraryScreen.kt | 45092 | 763 |
+| library/MobileLibraryScreen.kt | 46465 | 788 |
 | data/remote/GitHubContentSyncRepository.kt | 39483 | 712 |
 | MainActivity.kt | 36602 | 604 |
 | data/local/UserDatabase.kt | 34581 | 563 |

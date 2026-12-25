@@ -210,6 +210,20 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
                 Text("وایرلس، شبیه‌سازها و اطلس ویندوز")
             }
         }
+        var relatedOpen by remember { mutableStateOf(false) }
+        Box {
+            OutlinedButton(onClick = { relatedOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("مسیرهای زیرساخت، لاگ و امنیت")
+            }
+            DropdownMenu(expanded = relatedOpen, onDismissRequest = { relatedOpen = false }) {
+                relatedWindowsTopics.forEach { (title, id) ->
+                    DropdownMenuItem(text = { Text(title) }, onClick = {
+                        node = id; query = ""; kind = ""; platform = ""; offset = 0
+                        relatedOpen = false
+                    })
+                }
+            }
+        }
         Text(
             "ویندوز " + active.version + " · " + (active.counts["lesson"] ?: 0) + " درس · " +
             (active.counts["tip"] ?: 0) + " نکته · " +
@@ -761,3 +775,14 @@ private fun WindowsOfflineTools(onClose: () -> Unit) {
         )
     }
 }
+
+private val relatedWindowsTopics = listOf(
+    "مانیتورینگ و لاگ" to "path-21ddec33ab7f80105e716ad5",
+    "عملیات امنیت و جرم‌یابی" to "path-cc7bcd791e0ec9b308237bc0",
+    "ارزیابی مجاز کنترل‌ها" to "path-bd18e31f797f252c05a5add4",
+    "امنیت زیرساخت" to "path-dd037d9f8126cfc2bdcae44a",
+    "اتوماسیون زیرساخت" to "path-489a36a2c4b607b4bd1e04c6",
+    "تلفن و ارتباطات یکپارچه" to "path-bbf7e0fb51456f3d84a916a1",
+    "برنامه‌نویسی و اسکریپت" to "path-3332a99dab42a5f1859f3f71",
+    "مبانی بانک اطلاعاتی" to "path-5e7686d7c4b71915ef9797c2"
+)
