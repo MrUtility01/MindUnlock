@@ -26,7 +26,7 @@
 | LearningProfileScreen | profile | LearningProfileScreen.kt |
 | MindDumpScreen | inbox | MindDumpScreen.kt |
 | MindMapScreen | mindmap | MindMapScreen.kt |
-| MobileLibraryScreen | library, scenarios | library/MobileLibraryScreen.kt |
+| MobileLibraryScreen | library, libraryCases, libraryCommands, libraryExam, libraryLabs, libraryTips, scenarios | library/MobileLibraryScreen.kt |
 | MoreScreen | more | MainActivity.kt |
 | NotesScreen | notes | ui/StudyScreens.kt |
 | PlannerScreen | planner | ui/StudyScreens.kt |
