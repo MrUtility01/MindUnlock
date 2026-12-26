@@ -14,8 +14,8 @@ android {
         applicationId = "com.mindunlock.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 65
-        versionName = "0.6.50"
+        versionCode = 66
+        versionName = "0.6.51"
         manifestPlaceholders["appLabel"] = "MindUnlock"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // GitHub App Client ID is a public identifier, not a credential or secret.
@@ -24,7 +24,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".study50"
+            applicationIdSuffix = ".study51"
             versionNameSuffix = "-preview"
             manifestPlaceholders["appLabel"] = "MindUnlock Library"
         }

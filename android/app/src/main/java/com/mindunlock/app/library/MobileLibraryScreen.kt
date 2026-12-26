@@ -71,7 +71,9 @@ private fun passages(text: String): List<Passage> {
 }
 
 @Composable
-internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, onExisting: () -> Unit, startScenarios: Boolean = false) {
+internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, onExisting: () -> Unit, startScenarios: Boolean = false,
+    startKind: String = "", startExam: Boolean = false, existingLabel: String = "دانشنامه و مطالعه قبلی"
+) {
     val context = LocalContext.current
     val store = remember(context.applicationContext) { MobileLibraryStore(context) }
     val prefs = remember(context.applicationContext) { context.getSharedPreferences("mobile_library_reader_v1",0) }
@@ -82,7 +84,7 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
     var notice by remember { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var node by rememberSaveable { mutableStateOf("") }
-    var kind by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable(startKind) { mutableStateOf(startKind) }
     var platform by rememberSaveable(kind) { mutableStateOf("") }
     var offset by rememberSaveable { mutableIntStateOf(0) }
     var record by rememberSaveable(initialRecord) { mutableStateOf(initialRecord) }
@@ -109,7 +111,7 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
                     require(uri.scheme == "content")
                     val next = store.install { checkNotNull(context.contentResolver.openInputStream(uri)) }
                     snapshot = next
-                    record = ""; offset = 0; platform = ""; query = ""; kind = ""; node = ""
+                    record = ""; offset = 0; platform = ""; query = ""; kind = startKind; node = ""
                     notice = "بسته معتبر فعال شد. اطلاعات شخصی قبلی تغییر نکردند."
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { notice = "بسته پذیرفته نشد. ساختار، نسخه، حجم یا هش را بررسی کنید؛ نسخه قبلی محفوظ است." }
@@ -135,13 +137,13 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
             Text(if (shelf) "سناریوهای آفلاین" else "دانشنامه کامل ویندوز",style = MaterialTheme.typography.headlineSmall)
             Text("بسته خصوصی سازگار را یک بار انتخاب کنید. سپس تمام مطالب بدون اینترنت قابل مطالعه‌اند.")
             Button(onClick = { choose.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed")) }) { Text("انتخاب بسته دانشنامه") }
-            OutlinedButton(onClick = onExisting) { Text(if (shelf) "دانشنامه" else "دانشنامه و مطالعه قبلی") }
+            OutlinedButton(onClick = onExisting) { Text(if (shelf) "دانشنامه" else existingLabel) }
             if (shelf) ScenarioSample()
             if (notice.isNotBlank()) Text(notice)
         }
         return
     }
-    var inExam by rememberSaveable { mutableStateOf(false) }
+    var inExam by rememberSaveable(startExam) { mutableStateOf(startExam) }
     var inWindowsTools by rememberSaveable { mutableStateOf(false) }
     if (inWindowsTools) {
         WindowsOfflineTools { inWindowsTools = false }
@@ -199,6 +201,7 @@ internal fun MobileLibraryScreen(userDb: UserDatabase, initialRecord: String, on
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { inExam=true }) { Text("آزمون") }
+            if (startKind == "command") TextButton(onClick = onExisting) { Text(existingLabel) }
             TextButton(onClick = { shelf = true }) { Text("سناریوها") }
             if ((active.counts["command"] ?: 0) > 0) TextButton(onClick = {
                 node = ""; query = ""; kind = "command"; platform = ""; offset = 0

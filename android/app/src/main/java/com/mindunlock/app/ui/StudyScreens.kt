@@ -2267,9 +2267,9 @@ fun SyncScreen(repository: SyncRepository, onDone: () -> Unit) {
         OutlinedButton(enabled=editable && endpointAllowed && host.isNotBlank(), onClick={
             try {
                 val url=com.mindunlock.app.data.repository.SyncEndpointPolicy.baseUrl(host,port.toInt())
-                windowsContext.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)))
+                windowsContext.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url.trimEnd('/') + "/mobile-workspace")))
             } catch(e:Exception) { message="نشانی و مرورگر را بررسی کن." }
-        }) { Text("همه امکانات ویندوز در مرورگر") }
+        }) { Text("فضای کار ویندوز در مرورگر") }
         diagnostic?.let { d ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {

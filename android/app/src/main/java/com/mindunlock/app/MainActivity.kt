@@ -295,7 +295,12 @@ private fun MindUnlockRoot(
         "archive" -> "آرشیو دانش"
         "scenarios" -> "سناریوها"
         "library" -> "دانشنامه آفلاین یکپارچه"
-        "reference", "topicReferences" -> "مرجع سریع آفلاین"
+        "libraryCommands" -> "دستورات کامل آفلاین"
+        "libraryTips" -> "بانک نکته‌ها"
+        "libraryCases" -> "بانک خطا و تجربه"
+        "libraryLabs" -> "کارگاه‌ها و بسته‌های آفلاین"
+        "libraryExam" -> "آزمون دانشنامه"
+        "reference", "topicReferences" -> "کارت‌های مرجع سریع"
         "mindmap" -> "نقشه ذهنی و گراف دانش"
         "flashcards" -> "فلش‌کارت و مرور فاصله‌دار"
         "notes" -> "دفتر یادداشت"
@@ -412,7 +417,7 @@ private fun MindUnlockRoot(
                 NavigationBarItem(selected = screen == "home", onClick = { screen = "home" }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("خانه") })
                 NavigationBarItem(selected = screen in listOf("scenarios", "library", "courses", "subject", "chapter", "reader"), onClick = { libraryRecord = ""; screen = "library" }, icon = { Icon(MobileIcons.Book, null) }, label = { Text("مطالعه") })
                 NavigationBarItem(selected = screen in listOf("flashcards", "review"), onClick = { screen = "flashcards" }, icon = { Icon(MobileIcons.Bookmark, null) }, label = { Text("مرور") })
-                NavigationBarItem(selected = screen == "reference" || screen == "topicReferences", onClick = { screen = "reference" }, icon = { Icon(MobileIcons.Notes, null) }, label = { Text("مرجع") })
+                NavigationBarItem(selected = screen in listOf("libraryCommands", "reference", "topicReferences"), onClick = { screen = "libraryCommands" }, icon = { Icon(MobileIcons.Notes, null) }, label = { Text("مرجع") })
                 NavigationBarItem(selected = screen == "more", onClick = { screen = "more" }, icon = { Icon(MobileIcons.MoreHoriz, null) }, label = { Text("بیشتر") })
             }
         }
@@ -445,6 +450,11 @@ private fun MindUnlockRoot(
                 })
                 "scenarios" -> MobileLibraryScreen(userDatabase, "", onExisting = { screen = "library" }, startScenarios = true)
                 "library" -> MobileLibraryScreen(userDatabase, libraryRecord, onExisting = { screen = "courses" })
+                "libraryCommands" -> MobileLibraryScreen(userDatabase, "", onExisting = { screen = "reference" }, startKind = "command", existingLabel = "کارت‌های مرجع سریع")
+                "libraryTips" -> MobileLibraryScreen(userDatabase, "", onExisting = { screen = "library" }, startKind = "tip")
+                "libraryCases" -> MobileLibraryScreen(userDatabase, "", onExisting = { screen = "library" }, startKind = "case")
+                "libraryLabs" -> MobileLibraryScreen(userDatabase, "", onExisting = { screen = "labs" }, startKind = "lab_package")
+                "libraryExam" -> MobileLibraryScreen(userDatabase, "", onExisting = { screen = "exam" }, startExam = true)
                 "courses", "growth", "subject" -> RoadmapCatalogScreen(repository.database,
                     onOpenChapter = { id -> chapterOrigin = "courses"; selectedChapter = id; screen = "chapter" }, onSync = { screen = "sync" },
                     onReferences = { node -> referenceNode = node; screen = "topicReferences" })
@@ -516,15 +526,21 @@ private fun MoreScreen(onNavigate: (String) -> Unit) {
         ActionTile("سناریوها", "scenarios", onNavigate, Modifier.fillMaxWidth())
         ActionTile("دانشنامه کامل ویندوز", "library", onNavigate, Modifier.fillMaxWidth())
         ActionTile("مسیر رشد تخصصی IT", "growth", onNavigate, Modifier.fillMaxWidth())
-        ActionTile("مرجع سریع آفلاین IT", "reference", onNavigate, Modifier.fillMaxWidth())
+        ActionTile("دستورات کامل آفلاین", "libraryCommands", onNavigate, Modifier.fillMaxWidth())
+        ActionTile("کارت‌های مرجع سریع", "reference", onNavigate, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionTile("بانک نکته‌ها", "libraryTips", onNavigate, Modifier.weight(1f))
+            ActionTile("بانک خطا و تجربه", "libraryCases", onNavigate, Modifier.weight(1f))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionTile("تمرین", "quiz", onNavigate, Modifier.weight(1f))
-            ActionTile("آزمون", "exam", onNavigate, Modifier.weight(1f))
+            ActionTile("آزمون دانشنامه", "libraryExam", onNavigate, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActionTile("آزمایشگاه عملی", "labs", onNavigate, Modifier.weight(1f))
+            ActionTile("کارگاه‌ها و بسته‌ها", "libraryLabs", onNavigate, Modifier.weight(1f))
             ActionTile("مرور هوشمند", "review", onNavigate, Modifier.weight(1f))
         }
+        ActionTile("اتصال به فضای کار ویندوز", "sync", onNavigate, Modifier.fillMaxWidth())
         Text("مدیریت ذهن و برنامه‌ریزی", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionTile("برنامه‌ریز", "planner", onNavigate, Modifier.weight(1f))

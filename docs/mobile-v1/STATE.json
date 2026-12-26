@@ -43,7 +43,7 @@
     "G10": "open",
     "G11": "open"
   },
-  "next_action": "Verify private owner-approved Windows 0.23.0 catalog and scored exams on a physical Android device.",
+  "next_action": "Verify offline catalog shortcuts and connected Windows workspace on Android hardware.",
   "release": "not_released",
   "private_windows_payload_in_git": false,
   "device_tested": false,
@@ -242,7 +242,7 @@
     "distribution": "debug only"
   },
   "windows_offline_tools": {
-    "candidate": "0.6.50",
+    "candidate": "0.6.51",
     "windows_source": "0.23.0",
     "private_payload_in_git": false,
     "device_tested": false
